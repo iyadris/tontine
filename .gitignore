@@ -1,0 +1,83 @@
+# git-ignore profile: yadra-sdd
+# Yadra KSL monorepo + JVM T2 (app/ ou root/)
+
+# =====================================================================
+# Yadra (KSL_PROJECT_HOME)
+# =====================================================================
+.yadra/tmp/
+prompts/**
+# .yadra/sealed/ → versionner (empreintes T1)
+# ksl/ → versionner (contrat T1)
+# prompts/ : brouillon T1 local (feature.yadra.md régénérable via formalize)
+
+# =====================================================================
+# Kotlin / JVM / Spring Boot
+# =====================================================================
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+hs_err_pid*
+replay_pid*
+.kotlin/
+
+# =====================================================================
+# Maven / Gradle (app/, root/)
+# =====================================================================
+target/
+app/target/
+root/target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+!.mvn/wrapper/maven-wrapper.jar
+.gradle/
+build/
+!**/src/**/build/
+
+# =====================================================================
+# Node (outils Yadra / scripts locaux)
+# =====================================================================
+node_modules/
+
+# =====================================================================
+# IDEs
+# =====================================================================
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+.vscode/
+.cursor/
+.classpath
+.project
+.settings/
+bin/
+
+# =====================================================================
+# OS
+# =====================================================================
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+*~
+
+# =====================================================================
+# Logs, secrets, local
+# =====================================================================
+*.log
+logs/
+tmp/
+temp/
+.env
+.env.*
+!.env.example

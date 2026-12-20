@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>iyadris-tontine — Module association (flux &amp; packages)</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface2: #243044;
+      --text: #e7ecf3;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --accent-dim: #16a34a;
+      --tenant: #38bdf8;
+      --member: #a78bfa;
+      --event: #fb923c;
+      --llm: #f472b6;
+      --border: #334155;
+      --code-bg: #0d1117;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      font-size: 16px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #1a2332 0%, #0f1419 50%, #14231a 100%);
+      border-bottom: 3px solid var(--accent);
+      padding: 2.5rem 1.5rem 2rem;
+    }
+    .hero h1 { margin: 0 0 0.5rem; font-size: clamp(1.5rem, 4vw, 2rem); }
+    .hero .subtitle { color: var(--muted); max-width: 56rem; margin: 0; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+    .badge {
+      font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+      padding: 0.35rem 0.65rem; border-radius: 4px; border: 1px solid var(--border);
+    }
+  .badge-yadra { background: rgba(34, 197, 94, 0.12); color: var(--accent); }
+  .badge-kt { background: rgba(167, 139, 250, 0.12); color: var(--member); }
+    nav.toc {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(15, 20, 25, 0.92); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border); padding: 0.75rem 1.5rem; overflow-x: auto;
+    }
+    nav.toc ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.25rem; white-space: nowrap; }
+    nav.toc a { color: var(--muted); text-decoration: none; font-size: 0.875rem; font-weight: 500; }
+    nav.toc a:hover { color: var(--accent); }
+    main { max-width: 72rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+    section { margin-bottom: 3rem; scroll-margin-top: 4rem; }
+    h2 { font-size: 1.35rem; margin: 0 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.1rem; margin: 1.75rem 0 0.75rem; color: var(--accent); }
+    p, li { color: #cbd5e1; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem 1.5rem; margin: 1rem 0;
+    }
+    .card.tenant { border-left: 4px solid var(--tenant); }
+    .card.member { border-left: 4px solid var(--member); }
+    .card.event { border-left: 4px solid var(--event); }
+    .card.llm { border-left: 4px solid var(--llm); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 1rem 0; }
+    th, td { border: 1px solid var(--border); padding: 0.65rem 0.85rem; text-align: left; }
+    th { background: var(--surface2); }
+    code {
+      font-family: ui-monospace, monospace; font-size: 0.85em;
+      background: var(--code-bg); padding: 0.15em 0.4em; border-radius: 4px; color: #7dd3fc;
+    }
+    pre {
+      background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 1rem; overflow-x: auto; font-size: 0.82rem;
+    }
+    svg.flow { width: 100%; max-width: 900px; display: block; margin: 1rem auto; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <h1>Module <code>association</code> — iyadris-tontine</h1>
+    <p class="subtitle">
+      Tenant multi-association, membres, groupes (notifications), import photo via iyadris-inference,
+      réconciliation contacts, publication avec file Mongo vers le service notification externe.
+    </p>
+    <div class="badge-row">
+      <span class="badge badge-yadra">Yadra / KSL</span>
+      <span class="badge badge-kt">Kotlin · Boot 4.2 · Maven · Mongo</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <ul>
+      <li><a href="#packages">Packages</a></li>
+      <li><a href="#tenant">Multi-association</a></li>
+      <li><a href="#groups">Groupes</a></li>
+      <li><a href="#photo">Import photo</a></li>
+      <li><a href="#recon">Réconciliation</a></li>
+      <li><a href="#publish">Publication</a></li>
+      <li><a href="#specs">Specs</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <section id="packages">
+      <h2>1. Packages (hexagonal — appellation <code>*Api</code> conservée)</h2>
+      <pre><code>application/api/association/     AssociationApi, MemberApi, MemberPhotoImportApi, …
+application/usecase/association/   *Service implements *Api  (pas de segment "api" ici)
+domain/model/                  Member, Association, Group — sans @Document
+domain/spi/                    MemberRepositorySpi, RosterInterpretationSpi, OutboundEventSpi
+infrastructure/primary/rest/   Controllers + DTO HTTP
+infrastructure/secondary/
+  persistence/mongo/document/  *Document + mapper → domain
+  inference/                   IyadrisInferenceHttpAdapter → iyadris-inference
+  adapter/                     *SpiImpl</code></pre>
+      <p>Le REST public est distinct des interfaces <code>application/api</code> (contrats use case).</p>
+    </section>
+
+    <section id="tenant">
+      <h2>2. Multi-association</h2>
+      <div class="card tenant">
+        <p><strong>Résolution <code>associationId</code> :</strong></p>
+        <ol>
+          <li>Header <code>X-Association-Id</code> (priorité)</li>
+          <li>Sinon subdomain du <code>Host</code> → lookup <code>Association.subdomain</code></li>
+        </ol>
+        <p>Tous les agrégats du module portent <code>associationId</code>.</p>
+      </div>
+    </section>
+
+    <section id="groups">
+      <h2>3. Groupes &amp; membres (legacy confirmé)</h2>
+      <svg class="flow" viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#94a3b8"/>
+          </marker>
+        </defs>
+        <rect x="20" y="70" width="140" height="50" rx="6" fill="#243044" stroke="#38bdf8"/>
+        <text x="90" y="100" text-anchor="middle" fill="#e7ecf3" font-size="12">createAssociation</text>
+        <rect x="200" y="70" width="160" height="50" rx="6" fill="#243044" stroke="#22c55e"/>
+        <text x="280" y="95" text-anchor="middle" fill="#e7ecf3" font-size="11">Groupe General</text>
+        <text x="280" y="110" text-anchor="middle" fill="#94a3b8" font-size="10">defaultGroup=true</text>
+        <rect x="400" y="70" width="140" height="50" rx="6" fill="#243044" stroke="#a78bfa"/>
+        <text x="470" y="100" text-anchor="middle" fill="#e7ecf3" font-size="12">createMember</text>
+        <rect x="580" y="70" width="120" height="50" rx="6" fill="#243044" stroke="#a78bfa"/>
+        <text x="640" y="95" text-anchor="middle" fill="#e7ecf3" font-size="11">+ default</text>
+        <text x="640" y="110" text-anchor="middle" fill="#94a3b8" font-size="10">+ autres groupes</text>
+        <line x1="160" y1="95" x2="198" y2="95" stroke="#94a3b8" marker-end="url(#arr)"/>
+        <line x1="360" y1="95" x2="398" y2="95" stroke="#94a3b8" marker-end="url(#arr)"/>
+        <line x1="540" y1="95" x2="578" y2="95" stroke="#94a3b8" marker-end="url(#arr)"/>
+      </svg>
+      <p>Les <strong>groupes</strong> servent surtout aux <strong>notifications et messages groupés</strong>. Un membre peut appartenir à plusieurs groupes.</p>
+    </section>
+
+    <section id="photo">
+      <h2>4. Import photo + iyadris-inference</h2>
+      <div class="card llm">
+        <ol>
+          <li>Upload <strong>1..N</strong> photos/PDF → URLs objet (<code>media[]</code>).</li>
+          <li>Contrat git <code>contracts/inference/tontine.member-import.v1.json</code> → <code>profileInline</code> sur <code>POST /v1/inferences</code>.</li>
+          <li><code>MemberPhotoImportService</code> → <code>RosterInterpretationSpi</code> → adapter HTTP (pas de LLM dans l’app).</li>
+          <li>Extraction : <strong>nom</strong>, <strong>prénom</strong>, <strong>téléphone(s)</strong> (<code>multiMedia.mode: merge</code>).</li>
+          <li>Si <strong>ni nom ni prénom</strong> → <strong>skip</strong> (règle tontine) ; sinon membre + groupe par défaut.</li>
+        </ol>
+        <p>Doc : <code>docfirst/integrations/inference-http.md</code> · Service inference = repo séparé, hors BD tontine.</p>
+      </div>
+    </section>
+
+    <section id="recon">
+      <h2>5. Réconciliation quotidienne</h2>
+      <table>
+        <thead>
+          <tr><th>Champ</th><th>Règle</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>firstName</code> / <code>lastName</code></td><td>Listés si manquants</td></tr>
+          <tr><td><code>mobileMoney1</code></td><td>Idéal obligatoire</td></tr>
+          <tr><td><code>mobileMoney2</code></td><td>Optionnel, signalé si vide</td></tr>
+          <tr><td><code>whatsApp</code></td><td>Doit être renseigné <strong>même si</strong> = mobileMoney 1 ou mobileMoney 2</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Mobile Money</strong> : numéro de paiement mobile (MTN MoMo, Orange Money, etc.) — pas un libellé opérateur. Spec : <code>member-reconciliation</code>. Legacy : seul <code>phone</code> → remplacé en T2.</p>
+    </section>
+
+    <section id="publish">
+      <h2>6. Publier l’association</h2>
+      <label style="color:transparent;font-size:0">-</label>
+      <div class="card event">
+        <h3 style="margin-top:0;color:var(--event)">Checklist (évolutive)</h3>
+        <p><strong>v1 :</strong> publication si <strong>configuration membres valide</strong> (critères alignés réconciliation). Autres critères ajoutés plus tard sans casser le contrat.</p>
+        <h3 style="color:var(--event)">Après publish</h3>
+        <ol>
+          <li>Statut association → <strong>PUBLISHED</strong>.</li>
+          <li><code>OutboundEventSpi.enqueue(AssociationPublishedEvent)</code> → collection Mongo <strong>file d’intégration</strong> (pas d’appel direct push).</li>
+          <li>Consommateur (worker / notification-service) lit la file → <strong>push</strong> membres (hors périmètre tontine-app).</li>
+        </ol>
+      </div>
+      <svg class="flow" viewBox="0 0 720 120" xmlns="http://www.w3.org/2000/svg">
+        <rect x="30" y="35" width="130" height="50" rx="6" fill="#243044" stroke="#22c55e"/>
+        <text x="95" y="65" text-anchor="middle" fill="#e7ecf3" font-size="11">publish()</text>
+        <rect x="200" y="35" width="150" height="50" rx="6" fill="#243044" stroke="#fb923c"/>
+        <text x="275" y="65" text-anchor="middle" fill="#e7ecf3" font-size="11">Mongo outbound_events</text>
+        <rect x="390" y="35" width="160" height="50" rx="6" fill="#243044" stroke="#94a3b8"/>
+        <text x="470" y="65" text-anchor="middle" fill="#e7ecf3" font-size="11">notification-service</text>
+        <rect x="590" y="35" width="100" height="50" rx="6" fill="#243044" stroke="#f472b6"/>
+        <text x="640" y="65" text-anchor="middle" fill="#e7ecf3" font-size="11">push</text>
+        <line x1="160" y1="60" x2="198" y2="60" stroke="#94a3b8" marker-end="url(#arr)"/>
+        <line x1="350" y1="60" x2="388" y2="60" stroke="#94a3b8" marker-end="url(#arr)"/>
+        <line x1="550" y1="60" x2="588" y2="60" stroke="#94a3b8" marker-end="url(#arr)"/>
+      </svg>
+    </section>
+
+    <section id="specs">
+      <h2>7. Specs Yadra (module <code>association</code>)</h2>
+      <table>
+        <thead><tr><th>Spec</th><th>Responsabilité</th></tr></thead>
+        <tbody>
+          <tr><td><code>association-crud</code></td><td>Tenant, subdomain, création groupe General</td></tr>
+          <tr><td><code>member-crud</code></td><td>Membre, contacts mobileMoney 1/2/WhatsApp, multi-groupes</td></tr>
+          <tr><td><code>group-management</code></td><td>Groupes SYSTEM/CUSTOM, notifications</td></tr>
+          <tr><td><code>poste-management</code></td><td>Postes</td></tr>
+          <tr><td><code>member-poste-assignment</code></td><td>Affectations</td></tr>
+          <tr><td><code>member-photo-import</code></td><td>Contrat inference + HTTP multi-media</td></tr>
+          <tr><td><code>member-reconciliation</code></td><td>Liste quotidienne incomplets</td></tr>
+          <tr><td><code>association-publish</code></td><td>Checklist + file Mongo + événement</td></tr>
+        </tbody>
+      </table>
+      <p>Prompts : <code>prompts/tontine-service/modules/association/</code> · Inventaire : <code>docfirst/RETRO-INVENTORY.md</code></p>
+    </section>
+  </main>
+</body>
+</html>

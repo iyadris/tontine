@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Plateforme Iyadris — Communication inter-services (BPMN)</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface2: #243044;
+      --text: #e7ecf3;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --tontine: #a78bfa;
+      --payments: #38bdf8;
+      --notif: #fb923c;
+      --inference: #f472b6;
+      --storage: #94a3b8;
+      --border: #334155;
+      --code-bg: #0d1117;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      font-size: 16px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #1a2332 0%, #0f1419 60%, #231a2e 100%);
+      border-bottom: 3px solid var(--accent);
+      padding: 2.5rem 1.5rem 2rem;
+    }
+    .hero h1 { margin: 0 0 0.5rem; font-size: clamp(1.4rem, 4vw, 1.9rem); }
+    .hero .subtitle { color: var(--muted); max-width: 58rem; margin: 0; }
+    nav.toc {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(15, 20, 25, 0.92); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border); padding: 0.75rem 1.5rem; overflow-x: auto;
+    }
+    nav.toc ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.25rem; white-space: nowrap; }
+    nav.toc a { color: var(--muted); text-decoration: none; font-size: 0.875rem; font-weight: 500; }
+    nav.toc a:hover { color: var(--accent); }
+    main { max-width: 76rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+    section { margin-bottom: 3rem; scroll-margin-top: 4rem; }
+    h2 { font-size: 1.3rem; margin: 0 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.05rem; margin: 1.5rem 0 0.75rem; color: var(--accent); }
+    p, li { color: #cbd5e1; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem 1.5rem; margin: 1rem 0;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin: 1rem 0; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface2); }
+    code {
+      font-family: ui-monospace, monospace; font-size: 0.85em;
+      background: var(--code-bg); padding: 0.12em 0.35em; border-radius: 4px; color: #7dd3fc;
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.85rem; margin: 1rem 0; }
+    .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .dot { width: 12px; height: 12px; border-radius: 2px; }
+    svg.bpmn { width: 100%; display: block; margin: 1rem 0; border: 1px solid var(--border); border-radius: 8px; background: #0d1117; }
+    .note { font-size: 0.9rem; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 1rem; margin: 1rem 0; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <h1>Plateforme Iyadris — BPMN communication inter-services</h1>
+    <p class="subtitle">
+      Vue d’ensemble des échanges entre <strong>iyadris-tontine</strong>, <strong>iyadris-payments</strong>,
+      <strong>iyadris-inference</strong> et le <strong>service notification</strong> (externe).
+      Principe : <strong>aucune base de données partagée</strong> — HTTP, files d’intégration et stockage objet uniquement.
+    </p>
+  </header>
+
+  <nav class="toc">
+    <ul>
+      <li><a href="#principles">Principes</a></li>
+      <li><a href="#map">Cartographie</a></li>
+      <li><a href="#bpmn-publish">BPMN — Publication</a></li>
+      <li><a href="#bpmn-import">BPMN — Import photo</a></li>
+      <li><a href="#bpmn-pay">BPMN — Paiement</a></li>
+      <li><a href="#matrix">Matrice</a></li>
+      <li><a href="#shared">Parent / common</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <section id="principles">
+      <h2>1. Principes d’intégration</h2>
+      <ul>
+        <li>Chaque service possède <strong>sa propre persistance</strong> (souvent MongoDB dédiée).</li>
+        <li>Contrats documentés : OpenAPI / <code>docfirst/integrations/*.md</code> / <code>contracts/inference/*.json</code>.</li>
+        <li>Auth inter-services : JWT client credentials (ou mTLS) + <code>X-Caller-Service</code>.</li>
+        <li>Échec canal externe (notification, inference) ≠ rollback métier déjà commité (sauf cas explicites).</li>
+        <li>Pas de dépendance Maven circulaire entre services — partage via <strong>parent BOM</strong> ou <strong>libs fines</strong> plus tard.</li>
+      </ul>
+    </section>
+
+    <section id="map">
+      <h2>2. Cartographie (pools BPMN)</h2>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--tontine)"></i> iyadris-tontine</span>
+        <span><i class="dot" style="background:var(--payments)"></i> iyadris-payments</span>
+        <span><i class="dot" style="background:var(--inference)"></i> iyadris-inference</span>
+        <span><i class="dot" style="background:var(--notif)"></i> notification-service</span>
+        <span><i class="dot" style="background:var(--storage)"></i> stockage objet</span>
+      </div>
+      <svg class="bpmn" viewBox="0 0 920 320" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#94a3b8"/>
+          </marker>
+        </defs>
+        <!-- swimlane headers -->
+        <rect x="0" y="0" width="920" height="36" fill="#1a2332" stroke="#334155"/>
+        <text x="16" y="23" fill="#94a3b8" font-size="11">Services (pools) — messages en pointillés = async / file</text>
+        <!-- lanes -->
+        <rect x="0" y="36" width="920" height="70" fill="rgba(167,139,250,0.06)" stroke="#334155"/>
+        <text x="12" y="58" fill="#a78bfa" font-size="10" font-weight="600">TONTINE</text>
+        <rect x="140" y="48" width="100" height="36" rx="4" fill="#243044" stroke="#a78bfa"/>
+        <text x="190" y="70" text-anchor="middle" fill="#e7ecf3" font-size="10">REST API</text>
+        <rect x="280" y="48" width="110" height="36" rx="4" fill="#243044" stroke="#a78bfa"/>
+        <text x="335" y="70" text-anchor="middle" fill="#e7ecf3" font-size="10">Use cases</text>
+        <rect x="440" y="48" width="130" height="36" rx="4" fill="#243044" stroke="#fb923c"/>
+        <text x="505" y="65" text-anchor="middle" fill="#e7ecf3" font-size="9">Mongo</text>
+        <text x="505" y="78" text-anchor="middle" fill="#94a3b8" font-size="8">outbound_events</text>
+
+        <rect x="0" y="106" width="920" height="52" fill="rgba(244,114,182,0.06)" stroke="#334155"/>
+        <text x="12" y="128" fill="#f472b6" font-size="10" font-weight="600">INFERENCE</text>
+        <rect x="280" y="114" width="160" height="36" rx="4" fill="#243044" stroke="#f472b6"/>
+        <text x="360" y="136" text-anchor="middle" fill="#e7ecf3" font-size="10">POST /v1/inferences</text>
+
+        <rect x="0" y="158" width="920" height="52" fill="rgba(56,189,248,0.06)" stroke="#334155"/>
+        <text x="12" y="180" fill="#38bdf8" font-size="10" font-weight="600">PAYMENTS</text>
+        <rect x="280" y="166" width="160" height="36" rx="4" fill="#243044" stroke="#38bdf8"/>
+        <text x="360" y="188" text-anchor="middle" fill="#e7ecf3" font-size="10">Payment intent API</text>
+
+        <rect x="0" y="210" width="920" height="52" fill="rgba(251,146,60,0.06)" stroke="#334155"/>
+        <text x="12" y="232" fill="#fb923c" font-size="10" font-weight="600">NOTIFICATION</text>
+        <rect x="600" y="218" width="150" height="36" rx="4" fill="#243044" stroke="#fb923c"/>
+        <text x="675" y="240" text-anchor="middle" fill="#e7ecf3" font-size="10">push / WhatsApp</text>
+
+        <rect x="0" y="262" width="920" height="58" fill="rgba(148,163,184,0.06)" stroke="#334155"/>
+        <text x="12" y="284" fill="#94a3b8" font-size="10" font-weight="600">OBJECT STORAGE</text>
+        <rect x="140" y="272" width="120" height="36" rx="4" fill="#243044" stroke="#94a3b8"/>
+        <text x="200" y="294" text-anchor="middle" fill="#e7ecf3" font-size="10">médias import</text>
+
+        <!-- arrows -->
+        <line x1="335" y1="84" x2="335" y2="112" stroke="#f472b6" stroke-dasharray="4 2" marker-end="url(#arrow)"/>
+        <text x="345" y="100" fill="#f472b6" font-size="8">SPI HTTP</text>
+        <line x1="200" y1="84" x2="200" y2="290" stroke="#94a3b8" marker-end="url(#arrow)"/>
+        <text x="208" y="200" fill="#94a3b8" font-size="8" transform="rotate(90 208 200)">upload URL</text>
+        <line x1="280" y1="132" x2="230" y2="290" stroke="#94a3b8" stroke-dasharray="3 2" marker-end="url(#arrow)"/>
+        <line x1="335" y1="84" x2="360" y2="164" stroke="#38bdf8" marker-end="url(#arrow)"/>
+        <line x1="505" y1="84" x2="675" y2="216" stroke="#fb923c" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+        <text x="540" y="150" fill="#fb923c" font-size="8">consomme file</text>
+      </svg>
+    </section>
+
+    <section id="bpmn-publish">
+      <h2>3. BPMN — Publier l’association → notification</h2>
+      <svg class="bpmn" viewBox="0 0 900 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="a2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#94a3b8"/>
+          </marker>
+        </defs>
+        <text x="20" y="24" fill="#a78bfa" font-size="11" font-weight="600">Lane: tontine</text>
+        <circle cx="50" cy="70" r="16" fill="none" stroke="#22c55e" stroke-width="2"/>
+        <rect x="100" y="52" width="120" height="40" rx="18" fill="#243044" stroke="#a78bfa"/>
+        <text x="160" y="77" text-anchor="middle" fill="#e7ecf3" font-size="10">Checklist membres</text>
+        <rect x="260" y="52" width="110" height="40" rx="6" fill="#243044" stroke="#a78bfa"/>
+        <text x="315" y="77" text-anchor="middle" fill="#e7ecf3" font-size="10">publish()</text>
+        <rect x="400" y="52" width="140" height="40" rx="6" fill="#243044" stroke="#fb923c"/>
+        <text x="470" y="70" text-anchor="middle" fill="#e7ecf3" font-size="9">enqueue event</text>
+        <text x="470" y="82" text-anchor="middle" fill="#94a3b8" font-size="8">Mongo tontine</text>
+        <line x1="66" y1="70" x2="98" y2="70" stroke="#94a3b8" marker-end="url(#a2)"/>
+        <line x1="220" y1="70" x2="258" y2="70" stroke="#94a3b8" marker-end="url(#a2)"/>
+        <line x1="370" y1="70" x2="398" y2="70" stroke="#94a3b8" marker-end="url(#a2)"/>
+
+        <text x="20" y="130" fill="#fb923c" font-size="11" font-weight="600">Lane: notification (ou worker)</text>
+        <rect x="400" y="148" width="130" height="40" rx="6" fill="#243044" stroke="#fb923c"/>
+        <text x="465" y="173" text-anchor="middle" fill="#e7ecf3" font-size="10">poll / consume</text>
+        <rect x="570" y="148" width="120" height="40" rx="18" fill="#243044" stroke="#fb923c"/>
+        <text x="630" y="173" text-anchor="middle" fill="#e7ecf3" font-size="10">push membres</text>
+        <line x1="470" y1="92" x2="465" y2="146" stroke="#fb923c" stroke-dasharray="4 2" marker-end="url(#a2)"/>
+        <line x1="530" y1="168" x2="568" y2="168" stroke="#94a3b8" marker-end="url(#a2)"/>
+        <circle cx="750" cy="168" r="16" fill="none" stroke="#22c55e" stroke-width="2"/>
+        <line x1="690" y1="168" x2="732" y2="168" stroke="#94a3b8" marker-end="url(#a2)"/>
+      </svg>
+      <p class="note">La file <code>outbound_events</code> vit dans <strong>Mongo tontine</strong> ; le consommateur peut être un worker dédié ou le service notification — toujours sans lire les collections métier membres/associations des autres services.</p>
+    </section>
+
+    <section id="bpmn-import">
+      <h2>4. BPMN — Import photo membres (inference)</h2>
+      <svg class="bpmn" viewBox="0 0 900 220" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="a3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#94a3b8"/>
+          </marker>
+        </defs>
+        <text x="20" y="24" fill="#a78bfa" font-size="11" font-weight="600">Lane: tontine</text>
+        <circle cx="45" cy="65" r="14" fill="none" stroke="#22c55e" stroke-width="2"/>
+        <rect x="85" y="48" width="100" height="36" rx="6" fill="#243044" stroke="#94a3b8"/>
+        <text x="135" y="70" text-anchor="middle" fill="#e7ecf3" font-size="9">Upload N médias</text>
+        <rect x="210" y="48" width="150" height="36" rx="6" fill="#243044" stroke="#f472b6"/>
+        <text x="285" y="63" text-anchor="middle" fill="#e7ecf3" font-size="9">POST inference</text>
+        <text x="285" y="76" text-anchor="middle" fill="#94a3b8" font-size="8">profileInline</text>
+        <rect x="390" y="48" width="150" height="36" rx="6" fill="#243044" stroke="#a78bfa"/>
+        <text x="465" y="70" text-anchor="middle" fill="#e7ecf3" font-size="9">skip / créer membres</text>
+        <circle cx="590" cy="65" r="14" fill="none" stroke="#22c55e" stroke-width="2"/>
+        <line x1="59" y1="65" x2="83" y2="65" stroke="#94a3b8" marker-end="url(#a3)"/>
+        <line x1="185" y1="65" x2="208" y2="65" stroke="#94a3b8" marker-end="url(#a3)"/>
+        <line x1="360" y1="65" x2="388" y2="65" stroke="#94a3b8" marker-end="url(#a3)"/>
+        <line x1="540" y1="65" x2="574" y2="65" stroke="#94a3b8" marker-end="url(#a3)"/>
+
+        <text x="20" y="120" fill="#f472b6" font-size="11" font-weight="600">Lane: inference</text>
+        <rect x="210" y="135" width="150" height="40" rx="6" fill="#243044" stroke="#f472b6"/>
+        <text x="285" y="160" text-anchor="middle" fill="#e7ecf3" font-size="10">LLM + validate schema</text>
+        <line x1="285" y1="84" x2="285" y2="133" stroke="#f472b6" marker-end="url(#a3)"/>
+
+        <text x="20" y="195" fill="#94a3b8" font-size="11" font-weight="600">Contrat git</text>
+        <text x="140" y="195" fill="#7dd3fc" font-size="10">contracts/inference/tontine.member-import.v1.json</text>
+      </svg>
+      <p>Voir <code>docfirst/integrations/inference-http.md</code>.</p>
+    </section>
+
+    <section id="bpmn-pay">
+      <h2>5. BPMN — Paiement (tontine → payments)</h2>
+      <svg class="bpmn" viewBox="0 0 700 120" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="a4" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#94a3b8"/>
+          </marker>
+        </defs>
+        <rect x="40" y="40" width="130" height="40" rx="6" fill="#243044" stroke="#a78bfa"/>
+        <text x="105" y="65" text-anchor="middle" fill="#e7ecf3" font-size="10">PaymentIntentSpi</text>
+        <rect x="220" y="40" width="150" height="40" rx="6" fill="#243044" stroke="#38bdf8"/>
+        <text x="295" y="65" text-anchor="middle" fill="#e7ecf3" font-size="10">iyadris-payments</text>
+        <rect x="420" y="40" width="120" height="40" rx="18" fill="#243044" stroke="#38bdf8"/>
+        <text x="480" y="65" text-anchor="middle" fill="#e7ecf3" font-size="10">PSP MoMo/OM</text>
+        <line x1="170" y1="60" x2="218" y2="60" stroke="#94a3b8" marker-end="url(#a4)"/>
+        <line x1="370" y1="60" x2="418" y2="60" stroke="#94a3b8" marker-end="url(#a4)"/>
+      </svg>
+      <p>Référence : <code>iyadris-payments/docs/momo-cm-architecture-flow.html</code> — même règle : pas de logique PSP dans tontine.</p>
+    </section>
+
+    <section id="matrix">
+      <h2>6. Matrice des intégrations</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Appelant</th>
+            <th>Appelé</th>
+            <th>Protocole</th>
+            <th>Données</th>
+            <th>Doc / contrat</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>tontine</td>
+            <td>inference</td>
+            <td>HTTP sync (<code>POST /v1/inferences</code>)</td>
+            <td>URLs médias + <code>profileInline</code></td>
+            <td><code>docfirst/integrations/inference-http.md</code></td>
+          </tr>
+          <tr>
+            <td>tontine</td>
+            <td>payments</td>
+            <td>HTTP (SPI)</td>
+            <td>Intent paiement, montant, référence</td>
+            <td>iyadris-payments (KSL / OpenAPI)</td>
+          </tr>
+          <tr>
+            <td>tontine</td>
+            <td>notification</td>
+            <td>File Mongo → consommateur → HTTP (cible)</td>
+            <td><code>AssociationPublishedEvent</code>, push</td>
+            <td>À sceller côté notification-service</td>
+          </tr>
+          <tr>
+            <td>payments</td>
+            <td>inference</td>
+            <td>HTTP (futur)</td>
+            <td>Reçu image + profil inline payments.*</td>
+            <td>Contrat dans repo payments</td>
+          </tr>
+          <tr>
+            <td>*</td>
+            <td>object storage</td>
+            <td>HTTPS</td>
+            <td>Photos, pièces jointes</td>
+            <td>URL présignée — hors BPM métier</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="shared">
+      <h2>7. iyadris-parent / iyadris-common — quand sortir ?</h2>
+      <div class="card">
+        <h3 style="margin-top:0;color:var(--accent)">Recommandation (horizon 2026)</h3>
+        <p><strong>Maintenant — utile tôt :</strong></p>
+        <ul>
+          <li><strong>iyadris-parent</strong> (ou <code>iyadris-bom</code>) : versions Maven alignées (Kotlin, <strong>Spring Boot 4.2.x</strong>, dépendances test) — <em>plus tard</em>, quand plusieurs services sont actifs ; pas de urgence.</li>
+        </ul>
+        <p><strong>Attendre 2ᵉ–3ᵉ service stable en prod ou duplication réelle :</strong></p>
+        <ul>
+          <li><strong>iyadris-common</strong> : éviter le fourre-tout ; extraire seulement ce qui est <strong>vraiment identique</strong> (ex. types JWT caller, <code>CorrelationId</code>, erreurs HTTP transverses, client HTTP résilient minimal).</li>
+          <li><strong>Ne pas</strong> y mettre : DTOs métier tontine, agrégats, profils inference, adaptateurs notification.</li>
+        </ul>
+        <p><strong>Alternative à une grosse common :</strong></p>
+        <ul>
+          <li><code>iyadris-http-client</code> (auth service-to-service, retries)</li>
+          <li><code>iyadris-contracts</code> (optionnel, schemas OpenAPI générés — seulement si plusieurs consommateurs du même OpenAPI)</li>
+        </ul>
+        <p class="note"><strong>Décision actée :</strong> libs partagées <strong>reportées</strong> (rien ne presse). <strong>Ordre :</strong> (1) formalize + app/ tontine sur Boot 4.2.x, (2) parent BOM si besoin, (3) micro-libs au 3ᵉ doublon.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "profileId": "tontine.member-import.v1",
+  "schemaVersion": "iyadris.inference.output-profile/1",
+  "description": "Lignes extraites d'une ou plusieurs photos/PDF de liste de membres (manuscrite ou tableau).",
+  "multiMedia": {
+    "mode": "merge",
+    "maxItems": 10,
+    "orderMatters": true
+  },
+  "root": {
+    "name": "rows",
+    "kind": "array",
+    "items": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "firstName",
+          "type": "string",
+          "nullable": true,
+          "description": "Prénom"
+        },
+        {
+          "name": "lastName",
+          "type": "string",
+          "nullable": true,
+          "description": "Nom"
+        },
+        {
+          "name": "phoneNumbers",
+          "type": "string",
+          "array": true,
+          "nullable": false,
+          "description": "Un ou plusieurs numéros tels que sur la feuille"
+        }
+      ]
+    }
+  }
+}
