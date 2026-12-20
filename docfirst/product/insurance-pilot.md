@@ -1,0 +1,209 @@
+# Pilote assurance — spécification
+
+> Statut : **validée** (2026-12-20).
+> Source métier : le code legacy `IdeaProjects/tontine/tontine-app` (module `insurance`), corrigé par les décisions prises avec le porteur.
+> Les prompts Yadra de ce dépôt **ne sont pas** une source.
+
+## 1. Objectif
+
+Une application web minimale qui gère l'**assurance** et le **fonds de caisse** d'une seule association, pour **un seul utilisateur**. C'est un pilote : elle doit être soignée, ne rien coûter et se déployer sur Vercel.
+
+Hors périmètre : comptes utilisateurs, JWT, IAM, notifications, paiements Mobile Money, autres modules de la tontine.
+
+## 2. Choix techniques
+
+| Sujet | Choix |
+|---|---|
+| Application | Next.js 15 (App Router), React 19, TypeScript strict |
+| Interface | Tailwind 4, Radix (style shadcn), lucide-react, police Plus Jakarta Sans |
+| Palette | **Bleu Azur** (§9), en clair et en sombre |
+| Langues | FR + EN, avec un sélecteur. Les textes sont dans des dictionnaires typés, aucune chaîne en dur dans les écrans |
+| Données | SQLite via **Turso** (offre gratuite) en production, un fichier `.db` local en développement, client `@libsql/client`, SQL explicite sans ORM |
+| Accès | Un mot de passe fixe (`APP_PASSWORD`) et un cookie signé HMAC (`APP_SECRET`), vérifiés dans le `middleware` |
+| Hébergement | Vercel (offre Hobby) |
+| Tests | Vitest, façon FluentCaseTest, sans aucun mock (§8) |
+| Montants | Entiers en **FCFA** (pas de centimes) |
+
+## 3. Architecture (hexagonale stricte, version TypeScript)
+
+```
+src/
+  insurance/
+    domain/          # modèle, règles pures, Validator ; ne dépend de rien (ni Next, ni libsql)
+    application/
+      api/           # ports entrants : InsuranceConfigApi, InsurableEventApi, AidRequestApi,
+                     #   MemberApi, ContributionApi, CashFundApi, InsuranceReportApi
+      spi/           # ports sortants : *Repository, Clock
+      workflow/      # implémentations des Api (cas d'usage)
+    infra/
+      libsql/        # adapters SPI en SQL explicite, avec les migrations
+      memory/        # adapters SPI en mémoire (tests, démo)
+      converter/     # domaine <-> vues (DTO d'écran)
+  ui/                # design system : tokens, composants
+  i18n/              # dictionnaires fr.ts / en.ts
+app/                 # routes, server actions : BFF mince, sans aucune règle métier
+```
+
+- Le domaine et l'application ne connaissent ni Next ni SQL.
+- Le temps passe par un port `Clock`, pour pouvoir tester « dans 3 mois ».
+- On ne crée pas de composant vide : un `Validator` seulement là où il y a des règles, un `Converter` seulement là où il y a une frontière.
+
+## 4. Modèle de domaine
+
+Un **mois** se note `YYYY-MM`.
+
+| Entité | Champs principaux |
+|---|---|
+| **Member** | id, nom, téléphone, statut `ACTIVE`/`INACTIVE`, **poste**, mois d'entrée |
+| **CeilingVersion** (historique du plafond) | mois d'effet, montant |
+| **InsurableEvent** | id, libellé (unique), montant de l'aide, délai en mois, actif à partir du, statut `ACTIVE`/`INACTIVE`, part fixe (facultative) |
+| **AidRequest** (demande d'aide) | id, événement, bénéficiaire, date de l'événement, **délai retenu**, statut, solde du bénéficiaire à la soumission, valideur (membre), date de validation, motif de rejet, et à l'encaissement une **photo figée** : part par membre, nombre de membres actifs, montant versé, mois d'encaissement, mois de fin |
+| **InsuranceMovement** (journal assurance) | id, membre, mois, date, type `OPENING`/`CONTRIBUTION`/`DEDUCTION`/`FROM_FUND`, montant, solde après, demande liée, note |
+| **CashFund** (un seul) | montant mensuel suggéré, date de création |
+| **FundMovement** (journal fonds) | id, membre, mois, date, type `CONTRIBUTION`/`TO_INSURANCE`, montant, mouvement assurance lié, note |
+
+Le **solde assurance** d'un membre est la somme de son journal, et le solde après chaque mouvement est conservé. Même principe pour le **solde fonds**.
+
+Postes d'un membre (fixes, sans historique ni date) : `MEMBER` (membre, par défaut), `PRESIDENT`, `TREASURER` (trésorier), `SECRETARY_GENERAL`, `AUDITOR` (commissaire aux comptes), `CENSOR` (censeur). Plusieurs membres peuvent occuper le même poste.
+
+Statuts d'une demande d'aide : `PENDING` → `VALIDATED` → `PAID` (encaissée), ou `REJECTED`.
+
+## 5. Règles métier
+
+### Valeur assurable
+
+- **R1.** Valeur assurable du mois *m* = **plafond en vigueur en *m*** − **somme des parts par membre** des aides encaissées encore dans leur délai.
+  Une aide encaissée au mois *e*, avec un délai *d*, compte pour les mois *e* à *e + d − 1*.
+- **R2.** Exemple de référence (scénario de test), avec un plafond de 100k et trois aides encaissées au mois 0 :
+
+  | Aide | Part par membre | Délai |
+  |---|---|---|
+  | a | 20k | 3 mois |
+  | b | 10k | 1 mois |
+  | c | 50k | 5 mois |
+
+  La valeur assurable vaut alors **20k** au mois 0, **30k** au mois 1, **50k** aux mois 3 et 4, et **100k** au mois 5.
+- **R3.** La valeur se **calcule à la lecture** : aucune tâche planifiée.
+- **R4.** Un membre est **assurable** si son solde assurance est au moins égal à la valeur assurable du moment. Le manque à combler vaut `max(0, valeur − solde)`.
+
+### Plafond
+
+- **R5.** Le plafond se modifie **à partir d'un mois choisi**, jamais antérieur au mois courant, et l'historique est conservé.
+- **R6.** Il ne change **jamais** les aides en cours : leurs parts sont figées depuis l'encaissement.
+
+### Événements assurables
+
+- **R7.** Un événement se configure avec un libellé unique, un montant supérieur à 0, un délai en mois entiers (0 ou plus), une date d'activation facultative et un statut.
+- **R8.** **Option « part fixe »** : on saisit une part par membre. Le montant versé au bénéficiaire devient alors `part × nombre de membres actifs`, et le formulaire l'affiche.
+- **R9.** Un événement est utilisable à une date s'il est `ACTIVE` et que cette date tombe le jour d'activation ou après.
+- **R10.** Un événement est **verrouillé** (montant, délai et part non modifiables) tant qu'une de ses aides est encaissée et encore dans son délai, ou qu'une de ses demandes est `PENDING` ou `VALIDATED`. Seuls le libellé et le statut restent modifiables.
+
+### Demandes d'aide
+
+- **R11.** Créer une demande exige un événement utilisable à la date de l'événement et un bénéficiaire actif. Son solde est relevé à ce moment-là.
+- **R11b.** À la création de la demande, le délai **prévu par l'événement** est proposé. On peut en choisir un autre (nombre entier de mois, 0 ou plus) pour cette aide seulement, à condition de **confirmer explicitement** (« Je confirme un délai de X mois au lieu des Y prévus »). Le délai retenu est enregistré avec la demande et fixe le mois de fin à l'encaissement (R1). L'événement garde son délai prévu.
+- **R12.** **Valider** exige que la demande ne soit ni `PAID` ni `REJECTED`, que le bénéficiaire soit **assurable** au moment de la validation, et qu'on choisisse un **membre valideur** actif dont le poste est **trésorier** ou **commissaire aux comptes**. Le valideur ne peut pas être le bénéficiaire. L'écran demande une **confirmation explicite** qui affiche le nom du valideur.
+- **R13.** **Rejeter** exige que la demande ne soit pas `PAID`, et qu'on indique un motif et le membre qui rejette. Ce membre doit lui aussi être trésorier ou commissaire aux comptes.
+- **R14.** **Encaisser** exige une demande `VALIDATED`. On fige alors la photo de l'aide :
+  - en mode normal, part = `montant ÷ membres actifs`, arrondie au franc supérieur ;
+  - en mode part fixe, montant versé = `part × membres actifs`.
+
+  On crée une `DEDUCTION` de la part pour **chaque membre actif**, bénéficiaire compris ; le solde peut devenir négatif. La valeur assurable baisse ensuite selon R1.
+- **R15.** Modifier plus tard le montant de l'événement ne change aucune aide déjà encaissée.
+
+### Membres et cotisations d'assurance
+
+- **R16.** On ajoute un membre à la main ou par **import** (CSV : nom, téléphone, montant assurable d'ouverture, poste facultatif). Le poste se modifie depuis la fiche du membre. L'import se fait pour un **mois choisi** : chaque ligne crée un mouvement `OPENING` daté de ce mois.
+- **R17.** Les cotisations d'assurance sont des **montants libres**, saisis pour un membre et un mois.
+
+### Fonds de caisse
+
+- **R18.** Il n'y a **qu'un seul** fonds, créé avec un **montant mensuel suggéré**.
+- **R19.** Les membres versent chaque mois ce qu'ils veulent, sans plafond ni obligation. L'écran compare simplement le versé au suggéré.
+- **R20.** Un nouveau membre verse le suggéré **à partir de son mois d'entrée**, sans rattrapage.
+- **R21.** Le fonds n'a **aucun effet** sur l'assurance, sauf en **force majeure** : on transfère un montant du fonds d'un membre vers son assurance. Le transfert crée une sortie `TO_INSURANCE` dans le fonds et une entrée `FROM_FUND` dans l'assurance. C'est une **simple trace** : rien n'est réclamé au membre ensuite.
+
+### Rapports
+
+- **R22.** **Synthèse de l'association** (mois choisi et 12 derniers mois) :
+  - plafond et valeur assurable, avec la liste des aides en cours et leur mois de fin ;
+  - nombre de membres et nombre d'assurables, avec le taux ;
+  - total des cotisations, total **réel** des déductions, solde net **réel** (les soldes négatifs comptent) ;
+  - demandes par statut, montants **réellement** versés.
+- **R23.** **Synthèse par membre** : solde, assurable ou non, manque à combler, cotisations et déductions du mois et cumulées, demandes, fonds de caisse.
+
+## 6. Écrans
+
+| Écran | Contenu |
+|---|---|
+| Connexion | Écran partagé en deux : un visuel, et le champ du mot de passe |
+| Tableau de bord | Valeur assurable du mois et son évolution prévue (les marches de R2), assurables / total, demandes à traiter, solde du fonds |
+| Membres | Liste, recherche, ajout, **import CSV pour un mois choisi** |
+| Fiche membre | Assurance mois par mois, demandes, fonds de caisse, transfert de force majeure |
+| Saisie du mois | Une ligne par membre : cotisation assurance et versement au fonds, enregistrés en une fois |
+| Historique : grille | Membres × mois (versé, solde, assurable en couleur), et la valeur assurable de chaque mois |
+| Historique : journal | Un mois donné : tout ce qui s'est passé, avec les totaux |
+| Événements assurables | Configuration (R7 à R10), cadenas visible quand un événement est verrouillé |
+| Demandes d'aide | Colonnes `PENDING` / `VALIDATED` / `PAID` / `REJECTED` ; valider (avec le valideur), rejeter, encaisser (avec un aperçu de la photo avant de confirmer) |
+| Fonds de caisse | Montant suggéré, versements du mois, solde par membre |
+| Rapports | Association, et membre |
+| Configuration | Historique du plafond et ajout d'une nouvelle version, montant suggéré du fonds |
+
+Le logo porte un petit bonnet de Noël du 1er décembre au 6 janvier inclus ; il disparaît seul ensuite.
+
+Sur tous les écrans : sélecteur FR/EN, mode clair/sombre, mise en page adaptée au mobile, et des états vides, de chargement et d'erreur dessinés.
+
+## 7. Écarts volontaires avec le legacy
+
+| Legacy | Pilote |
+|---|---|
+| Une seule `nextUpdateDate`, écrasée à chaque encaissement : la valeur revient entièrement à la base | Chaque aide a sa propre baisse et sa propre durée (R1) |
+| Retour à la base par une tâche planifiée | Calcul à la lecture (R3) |
+| Une seule valeur de base, modifiable sans historique | Plafond versionné par mois, sans effet sur les aides en cours (R5, R6) |
+| Part recalculée à partir du montant courant de l'événement | Photo figée à l'encaissement (R14, R15) |
+| Pas d'option part fixe | Option part fixe (R8) |
+| Validation par des groupes, avec notifications | L'utilisateur valide en choisissant le membre valideur (R12) |
+| Types fixes `GENERAL`, `DRINK`, `ANNIVERSARY`, `BABYBORN` | Libellé libre, configuré à l'écran (R7) |
+| Rapport : `totalDeductions` et `allocatedAmount` toujours à 0, `netBalance` ignore les soldes négatifs | Calculs réels (R22) |
+| Pas de fonds de caisse | Fonds de caisse (R18 à R21) |
+| Pas d'import avec un montant d'ouverture | Import pour un mois choisi (R16) |
+
+## 8. Stratégie de test (façon FluentCaseTest, sans mock)
+
+- `InsuranceUseCase` est une classe **abstraite** qui contient tous les scénarios, chacun en Given/When/Then. Les noms de test sont des phrases.
+- `InsuranceUseCaseUT` : `tester = new InsuranceUnitTester()`, avec les vrais workflows, les adapters en mémoire et un `Clock` contrôlé.
+- `InsuranceUseCaseIT` : `tester = new InsuranceIntegrationTester()`, avec les vrais adapters libsql sur une base SQLite jetable, appelés à travers les server actions et les routes.
+- `InsuranceTesterResult` fournit les assertions métier chaînables, par exemple `.assurableValueIs(30_000).memberIsAssurable("amina")`.
+- Le nombre de tests UT doit être égal au nombre de tests IT, et égal au nombre de scénarios.
+- Scénarios minimum : R2 (les marches), R6, R8, R10, R12 (membre non assurable refusé, poste du valideur), R14 (déduction pour tous, solde négatif), R15, R16, R21, R22.
+
+## 9. Palette Bleu Azur
+
+| Rôle | Clair | Sombre |
+|---|---|---|
+| Primaire | `#0B7BEA` | `#3D9BFF` |
+| Primaire foncé | `#0760B8` | `#A8D3FF` |
+| Primaire clair | `#E5F2FF` | `#102A47` |
+| Accent | `#7CC4FF` | `#7CC4FF` |
+| Fond | `#F3F8FE` | `#0A1828` |
+| Carte | `#FFFFFF` | `#0F2136` |
+| Menu | `#E5F2FF` | `#0D1E32` |
+| Texte | `#0E2238` | `#E4EEF9` |
+| OK / Payé | `#16A34A` | `#4ADE80` |
+| Attention / Reste dû | `#C2410C` | `#FB923C` |
+| Danger / Sinistre | `#E5484D` | `#FF6B6F` |
+
+Page de référence : https://claude.ai/artifact/7H5DrgNrUwtV6e38L93ZBR
+
+## 10. Décisions complémentaires
+
+Confirmées le 2026-12-20 :
+
+1. La **part** s'arrondit au franc supérieur, pour que la somme des parts couvre l'aide. Le legacy, lui, arrondit au plus proche avec 2 décimales.
+2. Le **bénéficiaire** subit lui aussi la déduction, comme dans le legacy.
+3. Le **valideur** ne peut pas être le bénéficiaire, et doit être trésorier ou commissaire aux comptes (décidé le 2026-12-20). Même règle pour le rejet.
+4. On ne **supprime** jamais un membre : on le passe en `INACTIVE`, et on peut le réactiver. Un membre inactif ne cotise plus et ne subit plus de déduction.
+
+5. On ne peut pas **antidater** un changement de plafond.
+6. Le **solde du fonds** d'un membre ne peut jamais devenir négatif (transfert de force majeure plafonné au solde).
+7. Le **compte assurance** d'un membre, lui, **peut** être négatif (déductions R14).

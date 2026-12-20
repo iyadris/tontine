@@ -1,0 +1,187 @@
+import clsx, { type ClassValue } from "clsx";
+import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
+import { twMerge } from "tailwind-merge";
+
+export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
+
+// ---------- Mise en page ----------
+
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-4 pb-6">
+      <div>
+        <h1 className="text-[28px] font-extrabold leading-tight tracking-tight sm:text-[34px]">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-[62ch] text-mute">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+export function Card({ className, children, ...rest }: ComponentProps<"section">) {
+  return (
+    <section className={cn("rounded-2xl border border-line bg-card p-5 shadow-[0_1px_2px_rgba(14,34,56,.04)]", className)} {...rest}>
+      {children}
+    </section>
+  );
+}
+
+export function CardTitle({ children, hint, right }: { children: ReactNode; hint?: string; right?: ReactNode }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h2 className="text-[17px] font-bold">{children}</h2>
+        {hint && <p className="mt-0.5 text-sm text-mute">{hint}</p>}
+      </div>
+      {right}
+    </div>
+  );
+}
+
+export function Stat({
+  label,
+  value,
+  detail,
+  tone = "default",
+  icon,
+}: {
+  label: string;
+  value: ReactNode;
+  detail?: ReactNode;
+  tone?: "default" | "hero";
+  icon?: ReactNode;
+}) {
+  const hero = tone === "hero";
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-1 rounded-2xl border p-5",
+        hero ? "border-primary bg-primary text-on-primary" : "border-line bg-card",
+      )}
+    >
+      <div className={cn("flex items-center gap-2 text-sm font-medium", hero ? "opacity-85" : "text-mute")}>
+        {icon}
+        {label}
+      </div>
+      <div className="tabular text-[26px] font-extrabold leading-tight tracking-tight">{value}</div>
+      {detail && <div className={cn("text-sm", hero ? "opacity-85" : "text-mute")}>{detail}</div>}
+    </div>
+  );
+}
+
+export function EmptyState({ icon, title, hint, action }: { icon: ReactNode; title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line bg-card px-6 py-12 text-center">
+      <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary-soft text-primary">{icon}</div>
+      <p className="font-semibold">{title}</p>
+      {hint && <p className="max-w-[46ch] text-sm text-mute">{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
+// ---------- Éléments ----------
+
+type Tone = "neutral" | "primary" | "ok" | "warn" | "bad";
+const toneClass: Record<Tone, string> = {
+  neutral: "bg-primary-soft/60 text-mute",
+  primary: "bg-primary-soft text-primary-strong",
+  ok: "bg-[color-mix(in_srgb,var(--ok)_14%,transparent)] text-ok",
+  warn: "bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-warn",
+  bad: "bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] text-bad",
+};
+
+export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold", toneClass[tone], className)}>
+      {children}
+    </span>
+  );
+}
+
+const buttonBase =
+  "inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+export const buttonVariants = {
+  primary: `${buttonBase} bg-primary text-on-primary hover:bg-primary-strong`,
+  soft: `${buttonBase} bg-primary-soft text-primary-strong hover:bg-primary-softer`,
+  ghost: `${buttonBase} text-ink hover:bg-primary-soft`,
+  danger: `${buttonBase} bg-[color-mix(in_srgb,var(--bad)_12%,transparent)] text-bad hover:bg-[color-mix(in_srgb,var(--bad)_20%,transparent)]`,
+};
+
+export function Button({ variant = "primary", className, ...rest }: ComponentProps<"button"> & { variant?: keyof typeof buttonVariants }) {
+  return <button className={cn(buttonVariants[variant], className)} {...rest} />;
+}
+
+export function ButtonLink({ variant = "primary", className, ...rest }: ComponentProps<typeof Link> & { variant?: keyof typeof buttonVariants }) {
+  return <Link className={cn(buttonVariants[variant], className)} {...rest} />;
+}
+
+const inputClass =
+  "min-h-11 w-full rounded-xl border border-line bg-card px-3 text-[16px] text-ink placeholder:text-mute/70 focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/20";
+
+export function Input({ className, ...rest }: ComponentProps<"input">) {
+  return <input className={cn(inputClass, className)} {...rest} />;
+}
+
+export function Select({ className, ...rest }: ComponentProps<"select">) {
+  return <select className={cn(inputClass, "pr-8", className)} {...rest} />;
+}
+
+export function Textarea({ className, ...rest }: ComponentProps<"textarea">) {
+  return <textarea className={cn(inputClass, "min-h-28 py-2 font-mono text-sm", className)} {...rest} />;
+}
+
+export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
+  return (
+    <label className={cn("flex flex-col gap-1.5", className)}>
+      <span className="text-sm font-semibold">{label}</span>
+      {children}
+      {hint && <span className="text-xs text-mute">{hint}</span>}
+    </label>
+  );
+}
+
+export function Avatar({ name, className }: { name: string; className?: string }) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+  return (
+    <span className={cn("grid h-9 w-9 flex-none place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary-strong", className)}>
+      {initials || "?"}
+    </span>
+  );
+}
+
+export function Table({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("overflow-x-auto rounded-2xl border border-line bg-card", className)}>
+      <table className="w-full border-collapse text-[15px]">{children}</table>
+    </div>
+  );
+}
+
+export const th = "border-b border-line px-4 py-3 text-left text-xs font-semibold text-mute";
+export const td = "border-b border-line/70 px-4 py-3 align-middle";
+
+export function Segmented({ items }: { items: { href: string; label: string; active: boolean }[] }) {
+  return (
+    <nav className="inline-flex rounded-xl border border-line bg-card p-1">
+      {items.map((it) => (
+        <Link
+          key={it.href}
+          href={it.href}
+          className={cn(
+            "inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-semibold",
+            it.active ? "bg-primary text-on-primary" : "text-mute hover:text-ink",
+          )}
+        >
+          {it.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

@@ -1,0 +1,219 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { DomainError } from "@/insurance/domain/errors";
+import type { EventStatus, MemberRole, MemberStatus } from "@/insurance/domain/model";
+import { getDict } from "@/i18n";
+import { fmt, money } from "@/i18n/format";
+import { insurance } from "@/server/container";
+import { createSessionToken, passwordMatches, SESSION_COOKIE, SESSION_MAX_AGE } from "@/server/session";
+import type { ActionResult } from "@/ui/client";
+
+// ---------- Outils (BFF mince : lecture du formulaire, traduction des erreurs) ----------
+
+const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
+const int = (fd: FormData, k: string) => {
+  const raw = str(fd, k).replace(/[\s\u00a0\u202f]/g, "");
+  return raw === "" ? 0 : Number(raw);
+};
+const ok = (message: string): ActionResult => ({ ok: true, message, at: Date.now() });
+
+async function run(work: () => Promise<string>): Promise<ActionResult> {
+  const d = await getDict();
+  try {
+    const message = await work();
+    revalidatePath("/", "layout");
+    return ok(message);
+  } catch (error) {
+    if (error instanceof DomainError) {
+      const params = Object.fromEntries(
+        Object.entries(error.params).map(([k, v]) => [k, typeof v === "number" ? money(d, v) : v]),
+      );
+      return { ok: false, message: fmt(d.errors[error.code], params), at: Date.now() };
+    }
+    console.error(error);
+    return { ok: false, message: d.errors.UNKNOWN, at: Date.now() };
+  }
+}
+
+// ---------- Session et préférences ----------
+
+export async function login(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const d = await getDict();
+  const password = process.env.APP_PASSWORD;
+  const secret = process.env.APP_SECRET;
+  if (!password || !secret) return { ok: false, message: d.login.missingConfig, at: Date.now() };
+  if (!(await passwordMatches(str(fd, "password"), password))) return { ok: false, message: d.login.wrong, at: Date.now() };
+  (await cookies()).set(SESSION_COOKIE, await createSessionToken(secret), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: SESSION_MAX_AGE,
+    path: "/",
+  });
+  redirect("/");
+}
+
+export async function logout() {
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect("/login");
+}
+
+export async function setPreference(fd: FormData) {
+  const jar = await cookies();
+  const lang = str(fd, "lang");
+  const theme = str(fd, "theme");
+  const opts = { maxAge: 60 * 60 * 24 * 365, path: "/", sameSite: "lax" as const };
+  if (lang === "fr" || lang === "en") jar.set("lang", lang, opts);
+  if (theme === "light" || theme === "dark") jar.set("theme", theme, opts);
+  if (theme === "system") jar.delete("theme");
+  revalidatePath("/", "layout");
+}
+
+// ---------- Membres ----------
+
+export async function addMember(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    const api = await insurance();
+    await api.members.add({
+      name: str(fd, "name"),
+      phone: str(fd, "phone") || null,
+      role: (str(fd, "role") || "MEMBER") as MemberRole,
+      joinedMonth: str(fd, "joinedMonth"),
+      openingInsurance: int(fd, "opening"),
+    });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function importMembers(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    const rows = JSON.parse(str(fd, "rows") || "[]") as { name: string; phone: string | null; role?: MemberRole; openingInsurance: number }[];
+    const created = await (await insurance()).members.importMembers({ month: str(fd, "month"), rows });
+    return fmt((await getDict()).import.done, { n: created.length });
+  });
+}
+
+export async function updateMember(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).members.update(str(fd, "id"), {
+      name: str(fd, "name"),
+      phone: str(fd, "phone") || null,
+      role: (str(fd, "role") || "MEMBER") as MemberRole,
+    });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function setMemberStatus(fd: FormData) {
+  await (await insurance()).members.setStatus(str(fd, "id"), str(fd, "status") as MemberStatus);
+  revalidatePath("/", "layout");
+}
+
+// ---------- Cotisations et fonds ----------
+
+export async function recordMonth(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    const ids = fd.getAll("memberId").map(String);
+    const result = await (await insurance()).contributions.recordMonth({
+      month: str(fd, "month"),
+      entries: ids.map((id) => ({ memberId: id, insurance: int(fd, `ins_${id}`), fund: int(fd, `fund_${id}`) })),
+    });
+    return fmt((await getDict()).entries.recorded, { i: result.insurance, f: result.fund });
+  });
+}
+
+export async function transferFund(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).contributions.transferFundToInsurance({
+      memberId: str(fd, "memberId"),
+      amount: int(fd, "amount"),
+      note: str(fd, "note") || null,
+    });
+    return (await getDict()).member.transferred;
+  });
+}
+
+// ---------- Configuration ----------
+
+export async function setCeiling(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).config.setCeiling({ effectiveMonth: str(fd, "effectiveMonth"), amount: int(fd, "amount") });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function setupFund(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).config.setupFund({ suggestedMonthly: int(fd, "suggestedMonthly") });
+    return (await getDict()).common.saved;
+  });
+}
+
+// ---------- Événements assurables ----------
+
+const eventInput = (fd: FormData) => ({
+  label: str(fd, "label"),
+  amount: fd.get("useFixed") ? 0 : int(fd, "amount"),
+  delayMonths: int(fd, "delayMonths"),
+  activeFrom: str(fd, "activeFrom") || null,
+  fixedShare: fd.get("useFixed") ? int(fd, "fixedShare") : null,
+});
+
+export async function createEvent(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).events.create(eventInput(fd));
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function updateEvent(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).events.update(str(fd, "id"), eventInput(fd));
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function setEventStatus(fd: FormData) {
+  await (await insurance()).events.setStatus(str(fd, "id"), str(fd, "status") as EventStatus);
+  revalidatePath("/", "layout");
+}
+
+// ---------- Demandes d'aide ----------
+
+export async function createAid(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).aids.create({
+      eventId: str(fd, "eventId"),
+      memberId: str(fd, "memberId"),
+      eventDate: str(fd, "eventDate"),
+      delayMonths: str(fd, "delayMonths") === "" ? undefined : Number(str(fd, "delayMonths")),
+      delayChangeConfirmed: fd.get("delayChangeConfirmed") === "1",
+    });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function validateAid(_: ActionResult, fd: FormData) {
+  if (!fd.get("confirm")) return { ok: false, message: (await getDict()).aids.confirmRequired, at: Date.now() };
+  return run(async () => {
+    await (await insurance()).aids.validate(str(fd, "id"), str(fd, "validatorId"));
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function rejectAid(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).aids.reject(str(fd, "id"), { rejectedById: str(fd, "rejectedById"), reason: str(fd, "reason") });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function payAid(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).aids.pay(str(fd, "id"));
+    return (await getDict()).common.saved;
+  });
+}

@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+/* Palette Bleu Azur — clair */
+:root {
+  color-scheme: light;
+  --p: #0b7bea;
+  --p7: #0760b8;
+  --p50: #e5f2ff;
+  --p100: #cfe6ff;
+  --acc: #7cc4ff;
+  --bg: #f3f8fe;
+  --card: #ffffff;
+  --line: #dce8f6;
+  --side: #e5f2ff;
+  --side-ink: #24476b;
+  --ink: #0e2238;
+  --mute: #5c7590;
+  --ok: #16a34a;
+  --warn: #c2410c;
+  --bad: #e5484d;
+  --on-p: #ffffff;
+}
+
+/* Sombre : choix explicite, ou préférence système quand aucun choix */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --p: #3d9bff;
+    --p7: #a8d3ff;
+    --p50: #102a47;
+    --p100: #17385c;
+    --acc: #7cc4ff;
+    --bg: #0a1828;
+    --card: #0f2136;
+    --line: #1a3352;
+    --side: #0d1e32;
+    --side-ink: #a9c1db;
+    --ink: #e4eef9;
+    --mute: #839bb5;
+    --ok: #4ade80;
+    --warn: #fb923c;
+    --bad: #ff6b6f;
+    --on-p: #04121f;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --p: #3d9bff;
+  --p7: #a8d3ff;
+  --p50: #102a47;
+  --p100: #17385c;
+  --acc: #7cc4ff;
+  --bg: #0a1828;
+  --card: #0f2136;
+  --line: #1a3352;
+  --side: #0d1e32;
+  --side-ink: #a9c1db;
+  --ink: #e4eef9;
+  --mute: #839bb5;
+  --ok: #4ade80;
+  --warn: #fb923c;
+  --bad: #ff6b6f;
+  --on-p: #04121f;
+}
+
+@theme inline {
+  --color-primary: var(--p);
+  --color-primary-strong: var(--p7);
+  --color-primary-soft: var(--p50);
+  --color-primary-softer: var(--p100);
+  --color-accent: var(--acc);
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-side: var(--side);
+  --color-side-ink: var(--side-ink);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-on-primary: var(--on-p);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  * {
+    min-width: 0;
+  }
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--p) 55%, transparent);
+    outline-offset: 2px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

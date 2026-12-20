@@ -1,0 +1,158 @@
+import Link from "next/link";
+import { addMonths, monthOf } from "@/insurance/domain/month";
+import { getDict } from "@/i18n";
+import { dateLabel, money, monthLabel } from "@/i18n/format";
+import { insurance } from "@/server/container";
+import { Card, CardTitle, PageHeader, Segmented, td, th } from "@/ui";
+import { MonthPicker, pickMonth } from "@/ui/month-picker";
+
+export const dynamic = "force-dynamic";
+
+
+export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ view?: string; month?: string }> }) {
+  const sp = await searchParams;
+  const view = sp.view === "journal" ? "journal" : "grid";
+  const d = await getDict();
+  const current = monthOf(new Date());
+  const month = pickMonth(sp.month, current, current);
+  const api = await insurance();
+  const k = (n: number) => (n === 0 ? "—" : n >= 1000 && n % 100 === 0 ? `${(n / 1000).toLocaleString(d.locale)}k` : n.toLocaleString(d.locale));
+
+  return (
+    <>
+      <PageHeader
+        title={d.history.title}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmented
+              items={[
+                { href: `/history?view=grid&month=${month}`, label: d.history.grid, active: view === "grid" },
+                { href: `/history?view=journal&month=${month}`, label: d.history.journal, active: view === "journal" },
+              ]}
+            />
+            <MonthPicker d={d} month={month} max={current} base="/history" extra={{ view }} />
+          </div>
+        }
+      />
+      {view === "grid" ? <Grid month={month} /> : <Journal month={month} />}
+    </>
+  );
+
+  async function Grid({ month }: { month: string }) {
+    const g = await api.reports.grid({ from: addMonths(month, -5), to: month });
+    return (
+      <>
+        <p className="mb-3 text-sm text-mute">{d.history.gridHint}</p>
+        <div className="overflow-x-auto rounded-2xl border border-line bg-card">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr>
+                <th className={`${th} sticky left-0 bg-card`}>{d.common.member}</th>
+                {g.months.map((m) => (
+                  <th key={m} className={`${th} whitespace-nowrap text-center`}>
+                    {monthLabel(d, m, "short")}
+                  </th>
+                ))}
+              </tr>
+              <tr className="bg-primary-soft/60">
+                <td className={`${td} sticky left-0 bg-primary-soft font-semibold text-primary-strong`}>{d.history.valueRow}</td>
+                {g.values.map((v) => (
+                  <td key={v.month} className={`${td} tabular text-center font-bold text-primary-strong`}>
+                    {money(d, v.value)}
+                  </td>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {g.rows.map((r) => (
+                <tr key={r.member.id} className={r.member.status === "INACTIVE" ? "opacity-55" : ""}>
+                  <td className={`${td} sticky left-0 whitespace-nowrap bg-card font-semibold`}>
+                    <Link href={`/members/${r.member.id}`} className="hover:text-primary">
+                      {r.member.name}
+                    </Link>
+                  </td>
+                  {r.cells.map((c) =>
+                    c.member ? (
+                      <td key={c.month} className={`${td} text-center`}>
+                        <div className="tabular text-xs text-mute">
+                          {k(c.insurance)} · {k(c.fund)}
+                        </div>
+                        <div
+                          className={`tabular mt-1 inline-block rounded-md px-1.5 py-0.5 text-[13px] font-semibold ${
+                            c.assurable ? "bg-[color-mix(in_srgb,var(--ok)_14%,transparent)] text-ok" : c.balance < 0 ? "bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] text-bad" : "bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-warn"
+                          }`}
+                        >
+                          {money(d, c.balance)}
+                        </div>
+                      </td>
+                    ) : (
+                      <td key={c.month} className={`${td} text-center text-xs text-mute/70`}>
+                        {d.history.notMember}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  }
+
+  async function Journal({ month }: { month: string }) {
+    const j = await api.reports.journal(month);
+    const kinds = Object.keys(j.totals) as (keyof typeof j.totals)[];
+    return (
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="overflow-x-auto rounded-2xl border border-line bg-card">
+          {j.entries.length === 0 ? (
+            <p className="p-8 text-center text-mute">{d.history.journalEmpty}</p>
+          ) : (
+            <table className="w-full text-[15px]">
+              <thead>
+                <tr>
+                  <th className={th}>{d.common.date}</th>
+                  <th className={th}>{d.common.member}</th>
+                  <th className={th}>{d.common.status}</th>
+                  <th className={`${th} text-right`}>{d.common.amount}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {j.entries.map((e, i) => (
+                  <tr key={i}>
+                    <td className={`${td} whitespace-nowrap text-mute`}>{dateLabel(d, e.at)}</td>
+                    <td className={`${td} font-semibold`}>{e.memberName}</td>
+                    <td className={td}>
+                      {d.history.kinds[e.kind]}
+                      {e.note && <div className="text-xs text-mute">{e.note}</div>}
+                    </td>
+                    <td className={`${td} tabular text-right font-semibold ${e.amount < 0 ? "text-bad" : e.kind === "AID_PAID" ? "text-primary-strong" : "text-ok"}`}>
+                      {e.amount > 0 && e.kind !== "AID_PAID" ? "+" : ""}
+                      {money(d, e.amount)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+        <Card className="h-fit">
+          <CardTitle>{d.history.totals}</CardTitle>
+          <dl className="flex flex-col gap-2 text-sm">
+            <div className="flex justify-between rounded-xl bg-primary-soft px-3 py-2 font-semibold text-primary-strong">
+              <dt>{d.history.valueRow}</dt>
+              <dd className="tabular">{money(d, j.assurableValue)}</dd>
+            </div>
+            {kinds.map((kind) => (
+              <div key={kind} className="flex justify-between px-3 py-1">
+                <dt className="text-mute">{d.history.kinds[kind]}</dt>
+                <dd className="tabular font-semibold">{money(d, j.totals[kind])}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      </div>
+    );
+  }
+}
