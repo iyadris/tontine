@@ -224,6 +224,7 @@ export const fr = {
     balanceAt: "Solde à la demande : {a}",
     notAssurableNow: "Bénéficiaire non assurable aujourd'hui",
     empty: "Aucune demande.",
+    emptyTab: "Aucune demande à cette étape.",
     noEvents: "Créez d'abord un événement assurable.",
     chooseValidator: "Choisir le valideur",
     validatorHint: "Trésorier ou commissaire aux comptes",

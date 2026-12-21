@@ -226,6 +226,7 @@ export const en: Dict = {
     balanceAt: "Balance at request: {a}",
     notAssurableNow: "Beneficiary not assurable today",
     empty: "No requests.",
+    emptyTab: "No requests at this stage.",
     noEvents: "Create an insurable event first.",
     chooseValidator: "Choose the validator",
     validatorHint: "Treasurer or auditor",

@@ -1,4 +1,5 @@
-import { Banknote, HandCoins, Plus, X } from "lucide-react";
+import Link from "next/link";
+import { Banknote, HandCoins, Inbox, X } from "lucide-react";
 import { addMonths, isoDateOf } from "@/insurance/domain/month";
 import type { AidView, MemberView } from "@/insurance/application/api";
 import type { Payout } from "@/insurance/domain/model";
@@ -6,7 +7,7 @@ import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
-import { Badge, ButtonLink, Card, CardTitle, EmptyState, Field, Input, PageHeader, Select } from "@/ui";
+import { Badge, ButtonLink, Card, CardTitle, EmptyState, Input, PageHeader, Select, cn } from "@/ui";
 import { canValidateAids } from "@/insurance/domain/rules";
 import { payAid, rejectAid } from "../../actions";
 import { CreateAidForm } from "./create-aid-form";
@@ -15,9 +16,12 @@ import { ValidateForm } from "./validate-form";
 export const dynamic = "force-dynamic";
 
 const columns = ["PENDING", "VALIDATED", "PAID", "REJECTED"] as const;
-const tone = { PENDING: "warn", VALIDATED: "primary", PAID: "ok", REJECTED: "bad" } as const;
 
-export default async function AidsPage() {
+type Status = (typeof columns)[number];
+
+export default async function AidsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab: rawTab } = await searchParams;
+  const tab: Status = (columns as readonly string[]).includes(rawTab ?? "") ? (rawTab as Status) : "PENDING";
   const d = await getDict();
   const api = await insurance();
   const [aids, events, members] = await Promise.all([api.aids.list(), api.events.list(), api.members.list()]);
@@ -57,21 +61,49 @@ export default async function AidsPage() {
         {aids.length === 0 ? (
           <EmptyState icon={<HandCoins className="h-6 w-6" />} title={d.aids.empty} />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
-            {columns.map((status) => {
-              const list = aids.filter((a) => a.status === status);
-              return (
-                <section key={status} className="flex flex-col gap-3 rounded-2xl bg-primary-soft/40 p-3">
-                  <h2 className="flex items-center justify-between px-1 text-sm font-bold">
-                    {d.aids.columns[status]}
-                    <Badge tone={tone[status]}>{list.length}</Badge>
-                  </h2>
+          <div className="flex min-w-0 flex-col gap-4">
+            <nav aria-label={d.aids.title}>
+              <div className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-card p-1 sm:inline-flex">
+                {columns.map((status) => {
+                  const count = aids.filter((a) => a.status === status).length;
+                  const current = status === tab;
+                  return (
+                    <Link
+                      key={status}
+                      href={`/aids?tab=${status}`}
+                      scroll={false}
+                      aria-current={current ? "page" : undefined}
+                      className={cn(
+                        "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors",
+                        current ? "bg-primary text-on-primary" : "text-mute hover:bg-primary-soft/60 hover:text-ink",
+                      )}
+                    >
+                      {d.aids.columns[status]}
+                      <span
+                        className={cn(
+                          "inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold",
+                          current ? "bg-white/25 text-on-primary" : "bg-primary-soft text-primary-strong",
+                        )}
+                      >
+                        {count}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </nav>
+            {(() => {
+              const list = aids.filter((a) => a.status === tab);
+              return list.length === 0 ? (
+                <EmptyState icon={<Inbox className="h-6 w-6" />} title={d.aids.emptyTab} />
+              ) : (
+                <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                   {list.map((a) => (
                     <AidCard key={a.id} d={d} aid={a} active={active} preview={previews.get(a.id)} />
                   ))}
-                </section>
+                </div>
               );
-            })}
+            })()}
           </div>
         )}
       </div>
@@ -85,7 +117,7 @@ function AidCard({ d, aid, active, preview }: { d: Dict; aid: AidView; active: M
     .filter((m) => m.id !== aid.memberId && canValidateAids(m.role))
     .map((m) => ({ id: m.id, name: m.name, role: d.roles[m.role] }));
   return (
-    <article className="rounded-xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(14,34,56,.05)]">
+    <article className="rounded-2xl border border-line bg-card p-5 shadow-[0_1px_2px_rgba(14,34,56,.05)]">
       <div className="font-bold">{aid.eventLabel}</div>
       <div className="text-sm">{aid.memberName}</div>
       <div className="mt-1 text-xs text-mute">
