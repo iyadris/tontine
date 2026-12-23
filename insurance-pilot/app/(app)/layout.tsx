@@ -1,6 +1,9 @@
 import {
   BarChart3,
+  Briefcase,
   CalendarRange,
+  DatabaseBackup,
+  FilePenLine,
   HandCoins,
   LayoutDashboard,
   LogOut,
@@ -11,6 +14,7 @@ import {
   ShieldCheck,
   Sun,
   Users,
+  Wallet,
   WalletCards,
 } from "lucide-react";
 import { cookies } from "next/headers";
@@ -27,16 +31,40 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const lang = await getLang();
   const theme = (await cookies()).get("theme")?.value ?? "system";
   const icon = "h-[18px] w-[18px] flex-none";
-  const nav = [
-    { href: "/", label: d.nav.dashboard, icon: <LayoutDashboard className={icon} /> },
-    { href: "/members", label: d.nav.members, icon: <Users className={icon} /> },
-    { href: "/entries", label: d.nav.entries, icon: <WalletCards className={icon} /> },
-    { href: "/history", label: d.nav.history, icon: <CalendarRange className={icon} /> },
-    { href: "/aids", label: d.nav.aids, icon: <HandCoins className={icon} /> },
-    { href: "/events", label: d.nav.events, icon: <ShieldCheck className={icon} /> },
-    { href: "/fund", label: d.nav.fund, icon: <PiggyBank className={icon} /> },
-    { href: "/reports", label: d.nav.reports, icon: <BarChart3 className={icon} /> },
-    { href: "/settings", label: d.nav.settings, icon: <Settings className={icon} /> },
+  const groups = [
+    {
+      label: d.nav.groups.follow,
+      items: [
+        { href: "/", label: d.nav.dashboard, icon: <LayoutDashboard className={icon} /> },
+        { href: "/history", label: d.nav.history, icon: <CalendarRange className={icon} /> },
+        { href: "/reports", label: d.nav.reports, icon: <BarChart3 className={icon} /> },
+      ],
+    },
+    {
+      label: d.nav.groups.operations,
+      items: [
+        { href: "/members", label: d.nav.members, icon: <Users className={icon} /> },
+        { href: "/entries", label: d.nav.entries, icon: <WalletCards className={icon} /> },
+        { href: "/fund", label: d.nav.fund, icon: <PiggyBank className={icon} /> },
+      ],
+    },
+    {
+      label: d.nav.groups.requests,
+      items: [
+        { href: "/aids", label: d.nav.aids, icon: <HandCoins className={icon} /> },
+        { href: "/withdrawals", label: d.nav.withdrawals, icon: <Wallet className={icon} /> },
+        { href: "/changes", label: d.nav.changes, icon: <FilePenLine className={icon} /> },
+      ],
+    },
+    {
+      label: d.nav.groups.setup,
+      items: [
+        { href: "/events", label: d.nav.events, icon: <ShieldCheck className={icon} /> },
+        { href: "/positions", label: d.nav.positions, icon: <Briefcase className={icon} /> },
+        { href: "/members/import", label: d.nav.takeover, icon: <DatabaseBackup className={icon} /> },
+        { href: "/settings", label: d.nav.settings, icon: <Settings className={icon} /> },
+      ],
+    },
   ];
   const pill = (active: boolean) =>
     cn("grid h-9 min-w-9 place-items-center rounded-lg px-2 text-xs font-bold", active ? "bg-card text-primary shadow-sm" : "text-side-ink hover:text-ink");
@@ -51,14 +79,19 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             <div className="text-xs text-side-ink">{d.app.pilot}</div>
           </div>
         </div>
-        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:flex-col lg:overflow-visible">
-          {nav.map((n) => (
-            <NavLink key={n.href} href={n.href} icon={n.icon}>
-              {n.label}
-            </NavLink>
+        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-4 lg:overflow-y-auto">
+          {groups.map((g) => (
+            <div key={g.label} className="flex gap-1 lg:flex-col lg:gap-0.5">
+              <div className="hidden px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-side-ink/70 lg:block">{g.label}</div>
+              {g.items.map((n) => (
+                <NavLink key={n.href} href={n.href} icon={n.icon}>
+                  {n.label}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
-        <div className="mt-auto hidden flex-col gap-3 px-1 lg:flex">
+        <div className="hidden flex-col gap-3 border-t border-primary-softer/70 px-1 pt-3 lg:flex">
           <form action={setPreference} className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-side-ink">{d.nav.language}</span>
             <div className="flex rounded-xl bg-primary-softer/60 p-1">

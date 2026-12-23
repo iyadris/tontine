@@ -70,13 +70,14 @@ export function SubmitButton({
 
 export function NavLink({ href, icon, children }: { href: string; icon: ReactNode; children: ReactNode }) {
   const path = usePathname();
-  const active = href === "/" ? path === "/" : path.startsWith(href);
+  // Le lien le plus précis gagne : « Membres » n'est pas actif sur « Reprise des données ».
+  const active = href === "/" ? path === "/" : (path === href || path.startsWith(`${href}/`)) && !(href === "/members" && path.startsWith("/members/import"));
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex min-h-11 flex-none items-center gap-3 whitespace-nowrap rounded-xl px-3 text-[15px] font-medium transition-colors",
+        "flex min-h-10 flex-none items-center gap-3 whitespace-nowrap rounded-xl px-3 text-[14.5px] font-medium transition-colors",
         active ? "bg-primary text-on-primary shadow-sm" : "text-side-ink hover:bg-primary-softer/70",
       )}
     >

@@ -1,27 +1,23 @@
-import Link from "next/link";
-import { Banknote, HandCoins, Inbox, X } from "lucide-react";
+import { Banknote, HandCoins, History, Inbox } from "lucide-react";
 import { addMonths, isoDateOf } from "@/insurance/domain/month";
-import type { AidView, MemberView } from "@/insurance/application/api";
+import type { AidView } from "@/insurance/application/api";
 import type { Payout } from "@/insurance/domain/model";
 import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
-import { Badge, ButtonLink, Card, CardTitle, EmptyState, Input, PageHeader, Select, cn } from "@/ui";
-import { canValidateAids } from "@/insurance/domain/rules";
-import { payAid, rejectAid } from "../../actions";
+import { Badge, ButtonLink, Card, CardTitle, EmptyState, PageHeader, pickTab, StatusTabs } from "@/ui";
+import { RejectForm, ValidatorForm } from "@/ui/validator-form";
+import { validatorsFrom, type Validator } from "@/ui/validators";
+import { payAid, rejectAid, validateAid } from "../../actions";
 import { CreateAidForm } from "./create-aid-form";
-import { ValidateForm } from "./validate-form";
 
 export const dynamic = "force-dynamic";
 
 const columns = ["PENDING", "VALIDATED", "PAID", "REJECTED"] as const;
 
-type Status = (typeof columns)[number];
-
 export default async function AidsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab: rawTab } = await searchParams;
-  const tab: Status = (columns as readonly string[]).includes(rawTab ?? "") ? (rawTab as Status) : "PENDING";
+  const tab = pickTab((await searchParams).tab, columns);
   const d = await getDict();
   const api = await insurance();
   const [aids, events, members] = await Promise.all([api.aids.list(), api.events.list(), api.members.list()]);
@@ -62,36 +58,12 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
           <EmptyState icon={<HandCoins className="h-6 w-6" />} title={d.aids.empty} />
         ) : (
           <div className="flex min-w-0 flex-col gap-4">
-            <nav aria-label={d.aids.title}>
-              <div className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-card p-1 sm:inline-flex">
-                {columns.map((status) => {
-                  const count = aids.filter((a) => a.status === status).length;
-                  const current = status === tab;
-                  return (
-                    <Link
-                      key={status}
-                      href={`/aids?tab=${status}`}
-                      scroll={false}
-                      aria-current={current ? "page" : undefined}
-                      className={cn(
-                        "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors",
-                        current ? "bg-primary text-on-primary" : "text-mute hover:bg-primary-soft/60 hover:text-ink",
-                      )}
-                    >
-                      {d.aids.columns[status]}
-                      <span
-                        className={cn(
-                          "inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold",
-                          current ? "bg-white/25 text-on-primary" : "bg-primary-soft text-primary-strong",
-                        )}
-                      >
-                        {count}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </nav>
+            <StatusTabs
+              label={d.aids.title}
+              current={tab}
+              href={(k) => `/aids?tab=${k}`}
+              items={columns.map((status) => ({ key: status, label: d.aids.columns[status], count: aids.filter((a) => a.status === status).length }))}
+            />
             {(() => {
               const list = aids.filter((a) => a.status === tab);
               return list.length === 0 ? (
@@ -99,7 +71,7 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
               ) : (
                 <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                   {list.map((a) => (
-                    <AidCard key={a.id} d={d} aid={a} active={active} preview={previews.get(a.id)} />
+                    <AidCard key={a.id} d={d} aid={a} validators={validatorsFrom(active)} preview={previews.get(a.id)} />
                   ))}
                 </div>
               );
@@ -111,17 +83,24 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
   );
 }
 
-function AidCard({ d, aid, active, preview }: { d: Dict; aid: AidView; active: MemberView[]; preview?: Payout }) {
-  // R12 : trésorier ou commissaire aux comptes, jamais le bénéficiaire.
-  const validators = active
-    .filter((m) => m.id !== aid.memberId && canValidateAids(m.role))
-    .map((m) => ({ id: m.id, name: m.name, role: d.roles[m.role] }));
+function AidCard({ d, aid, validators, preview }: { d: Dict; aid: AidView; validators: Validator[]; preview?: Payout }) {
+  // R26 : un membre d'un poste autorisé, jamais le bénéficiaire.
+  const allowed = validators.filter((v) => v.id !== aid.memberId);
   return (
     <article className="rounded-2xl border border-line bg-card p-5 shadow-[0_1px_2px_rgba(14,34,56,.05)]">
-      <div className="font-bold">{aid.eventLabel}</div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="font-bold">{aid.eventLabel}</div>
+        {aid.origin === "IMPORTED" && (
+          <Badge>
+            <History className="h-3 w-3" />
+            {d.aids.imported}
+          </Badge>
+        )}
+      </div>
       <div className="text-sm">{aid.memberName}</div>
       <div className="mt-1 text-xs text-mute">
-        {dateLabel(d, aid.eventDate)} · {fmt(d.aids.balanceAt, { a: money(d, aid.balanceAtSubmission) })}
+        {dateLabel(d, aid.eventDate)}
+        {aid.origin === "REQUEST" && <> · {fmt(d.aids.balanceAt, { a: money(d, aid.balanceAtSubmission) })}</>}
       </div>
       <div className={`mt-1 text-xs ${aid.delayMonths !== aid.plannedDelayMonths ? "font-semibold text-warn" : "text-mute"}`}>
         {aid.delayMonths !== aid.plannedDelayMonths
@@ -132,8 +111,8 @@ function AidCard({ d, aid, active, preview }: { d: Dict; aid: AidView; active: M
       {aid.status === "PENDING" && (
         <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
           {!aid.beneficiaryAssurableNow && <Badge tone="warn">{d.aids.notAssurableNow}</Badge>}
-          <ValidateForm d={d} aidId={aid.id} validators={validators} />
-          <RejectForm d={d} aid={aid} members={active} />
+          <ValidatorForm d={d} action={validateAid} id={aid.id} validators={allowed} confirmPrefix={fmt(d.aids.confirmValidate, { name: "" })} submitLabel={d.aids.validate} />
+          <RejectForm d={d} action={rejectAid} id={aid.id} validators={validators} />
         </div>
       )}
 
@@ -163,7 +142,7 @@ function AidCard({ d, aid, active, preview }: { d: Dict; aid: AidView; active: M
               </SubmitButton>
             </ActionForm>
           )}
-          <RejectForm d={d} aid={aid} members={active} />
+          <RejectForm d={d} action={rejectAid} id={aid.id} validators={validators} />
         </div>
       )}
 
@@ -174,9 +153,11 @@ function AidCard({ d, aid, active, preview }: { d: Dict; aid: AidView; active: M
             s: money(d, aid.payout.sharePerMember),
             m: monthLabel(d, addMonths(aid.payout.endMonth, -1)),
           })}
-          <span className="block text-mute">
-            {d.aids.validator} : {aid.validatorName}
-          </span>
+          {aid.validatorName && (
+            <span className="block text-mute">
+              {d.aids.validator} : {aid.validatorName}
+            </span>
+          )}
         </p>
       )}
 
@@ -186,31 +167,5 @@ function AidCard({ d, aid, active, preview }: { d: Dict; aid: AidView; active: M
         </p>
       )}
     </article>
-  );
-}
-
-function RejectForm({ d, aid, members }: { d: Dict; aid: AidView; members: MemberView[] }) {
-  return (
-    <details>
-      <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-semibold text-bad">{d.aids.reject}</summary>
-      <ActionForm action={rejectAid} className="mt-2 flex flex-col gap-2">
-        <input type="hidden" name="id" value={aid.id} />
-        <Select id={`rejector-${aid.id}`} name="rejectedById" aria-label={d.aids.rejecterHint} required>
-          {members
-            .filter((m) => canValidateAids(m.role))
-            .map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} · {d.roles[m.role]}
-              </option>
-            ))}
-        </Select>
-        <span className="text-xs text-mute">{d.aids.rejecterHint}</span>
-        <Input id={`reason-${aid.id}`} name="reason" placeholder={d.aids.reason} required />
-        <SubmitButton variant="danger">
-          <X className="h-4 w-4" />
-          {d.aids.reject}
-        </SubmitButton>
-      </ActionForm>
-    </details>
   );
 }

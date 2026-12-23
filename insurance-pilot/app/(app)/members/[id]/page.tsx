@@ -7,7 +7,6 @@ import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Avatar, Badge, Button, ButtonLink, Card, CardTitle, Field, Input, PageHeader, Stat, Table, td, th } from "@/ui";
-import { RoleSelect } from "@/ui/role-select";
 import { setMemberStatus, transferFund, updateMember } from "../../../actions";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +34,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
       </div>
       <PageHeader
         title={m.name}
-        subtitle={[d.roles[m.role], m.phone, `${d.members.joinedMonth} : ${monthLabel(d, m.joinedMonth)}`].filter(Boolean).join(" · ")}
+        subtitle={[m.positions.map((p) => p.label).join(", "), m.phone, `${d.members.joinedMonth} : ${monthLabel(d, m.joinedMonth)}`].filter(Boolean).join(" · ")}
         actions={
           <form action={setMemberStatus}>
             <input type="hidden" name="id" value={m.id} />
@@ -51,7 +50,13 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           icon={<ShieldCheck className="h-4 w-4" />}
           label={d.members.balance}
           value={money(d, m.balance)}
-          detail={m.assurable ? d.members.assurable : fmt(d.members.missing, { a: money(d, m.missing) })}
+          detail={
+            m.assurable
+              ? m.excess > 0
+                ? `${d.members.assurable} · ${fmt(d.members.excess, { a: money(d, m.excess) })}`
+                : d.members.assurable
+              : fmt(d.members.missing, { a: money(d, m.missing) })
+          }
         />
         <Stat icon={<TrendingUp className="h-4 w-4" />} label={d.member.totalContributions} value={money(d, s.totalContributions)} />
         <Stat icon={<TrendingDown className="h-4 w-4" />} label={d.member.totalDeductions} value={money(d, s.totalDeductions)} />
@@ -73,6 +78,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                   <th className={th}>{d.common.month}</th>
                   <th className={`${th} text-right`}>{d.member.contributions}</th>
                   <th className={`${th} text-right`}>{d.member.deductions}</th>
+                  <th className={`${th} text-right`}>{d.member.withdrawalsCol}</th>
                   <th className={`${th} text-right`}>{d.member.balanceEnd}</th>
                   <th className={`${th} text-right`}>{d.member.value}</th>
                   <th className={`${th} text-right`}>{d.member.fundIn}</th>
@@ -89,6 +95,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                       {l.fromFund > 0 && <div className="text-xs text-mute">{d.member.fromFund}</div>}
                     </td>
                     <td className={`${td} tabular text-right text-bad`}>{dash(l.deductions, "−")}</td>
+                    <td className={`${td} tabular text-right text-bad`}>{dash(l.withdrawals, "−")}</td>
                     <td className={`${td} tabular text-right font-semibold`}>
                       <span className={l.assurable ? "text-ok" : l.balanceEnd < 0 ? "text-bad" : "text-warn"}>{money(d, l.balanceEnd)}</span>
                     </td>
@@ -113,7 +120,36 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                       <div className="font-semibold">{a.eventLabel}</div>
                       <div className="text-sm text-mute">{dateLabel(d, a.eventDate)}</div>
                     </div>
-                    <Badge tone={statusTone[a.status]}>{d.aids.columns[a.status]}</Badge>
+                    <Badge tone={statusTone[a.status]}>{a.origin === "IMPORTED" ? d.aids.imported : d.aids.columns[a.status]}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[17px] font-bold">{d.member.withdrawals}</h2>
+              {m.excess > 0 && m.status === "ACTIVE" && (
+                <ButtonLink href={`/withdrawals?member=${m.id}`} variant="soft">
+                  {d.member.requestWithdrawal}
+                </ButtonLink>
+              )}
+            </div>
+            {s.withdrawals.length === 0 ? (
+              <p className="text-sm text-mute">{d.member.noWithdrawals}</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {s.withdrawals.map((w) => (
+                  <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-card px-4 py-3">
+                    <div>
+                      <div className="tabular font-semibold">{money(d, w.amount)}</div>
+                      <div className="text-sm text-mute">
+                        {fmt(d.withdrawals.requestedOn, { d: dateLabel(d, w.createdAt) })}
+                        {w.note && ` · ${w.note}`}
+                      </div>
+                    </div>
+                    <Badge tone={statusTone[w.status]}>{d.withdrawals.columns[w.status]}</Badge>
                   </li>
                 ))}
               </ul>
@@ -122,6 +158,25 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         </div>
 
         <div className="flex flex-col gap-6">
+          <Card>
+            <CardTitle right={<ButtonLink href="/positions" variant="ghost" className="-mr-2 min-h-9 px-2 text-sm">{d.nav.positions}</ButtonLink>}>{d.member.positions}</CardTitle>
+            {s.assignments.length === 0 ? (
+              <p className="text-sm text-mute">{d.member.noPositions}</p>
+            ) : (
+              <ul className="flex flex-col gap-2 text-sm">
+                {s.assignments.map((a) => (
+                  <li key={a.id} className={`flex items-center justify-between gap-2 ${a.current ? "" : "text-mute"}`}>
+                    <span className="font-semibold">{a.positionLabel}</span>
+                    <span className="text-xs">
+                      {a.endDate
+                        ? fmt(d.positions.period, { a: dateLabel(d, a.startDate), b: dateLabel(d, a.endDate) })
+                        : fmt(a.current ? d.positions.from : d.positions.future, { d: dateLabel(d, a.startDate) })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
           <Card>
             <CardTitle hint={d.member.transferHint}>{d.member.transfer}</CardTitle>
             <ActionForm action={transferFund} className="flex flex-col gap-4">
@@ -150,9 +205,6 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
               </Field>
               <Field label={d.common.phone}>
                 <Input id="edit-phone" name="phone" type="tel" defaultValue={m.phone ?? ""} />
-              </Field>
-              <Field label={d.members.role}>
-                <RoleSelect d={d} id="edit-role" defaultValue={m.role} />
               </Field>
               <SubmitButton variant="ghost" className="border border-line">
                 {d.common.save}

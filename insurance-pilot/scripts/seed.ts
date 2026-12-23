@@ -31,23 +31,33 @@ async function main() {
   clock.at(start, 1);
   await apis.config.setCeiling({ effectiveMonth: start, amount: 60_000 });
   await apis.config.setupFund({ suggestedMonthly: 2_000 });
+  // R24 : postes du bureau ; Trésorier et Commissaire aux comptes valident.
+  const post = async (label: string, canValidate = false) => (await apis.positions.create({ label, canValidate })).id;
+  const posts = {
+    president: await post("Président"),
+    treasurer: await post("Trésorier", true),
+    auditor: await post("Commissaire aux comptes", true),
+    secretary: await post("Secrétaire général"),
+    censor: await post("Censeur"),
+  };
   const people = [
-    ["Amina Ndiaye", "699 000 101", 60_000],
-    ["Paul Tchoua", "699 000 102", 45_000],
-    ["Clarisse Mbarga", "699 000 103", 62_000],
-    ["Joseph Kamga", "699 000 104", 30_000],
-    ["Mireille Fotso", "699 000 105", 58_000],
-    ["Ibrahim Bello", "699 000 106", 61_000],
-    ["Sandrine Ewane", "699 000 107", 55_000],
-    ["Éric Nana", "699 000 108", 64_000],
+    ["Amina Ndiaye", "699 000 101", 60_000, 3_000, posts.president],
+    ["Paul Tchoua", "699 000 102", 45_000, 2_000, posts.treasurer],
+    ["Clarisse Mbarga", "699 000 103", 62_000, 4_000, posts.auditor],
+    ["Joseph Kamga", "699 000 104", 30_000, 0, null],
+    ["Mireille Fotso", "699 000 105", 58_000, 1_000, posts.secretary],
+    ["Ibrahim Bello", "699 000 106", 61_000, 2_000, posts.censor],
+    ["Sandrine Ewane", "699 000 107", 55_000, 0, null],
+    ["Éric Nana", "699 000 108", 78_000, 5_000, posts.treasurer],
   ] as const;
   const members = await apis.members.importMembers({
     month: start,
-    rows: people.map(([name, phone, opening], i) => ({
+    rows: people.map(([name, phone, opening, openingFund, positionId]) => ({
       name,
       phone,
       openingInsurance: opening,
-      role: (["PRESIDENT", "TREASURER", "AUDITOR", "MEMBER", "SECRETARY_GENERAL", "CENSOR", "MEMBER", "TREASURER"] as const)[i],
+      openingFund,
+      position: positionId ? { positionId, startDate: `${start}-01` } : null,
     })),
   });
   const id = (name: string) => members.find((m) => m.name.startsWith(name))!.id;
@@ -86,6 +96,18 @@ async function main() {
   const pending = await apis.aids.create({ eventId: birth.id, memberId: id("Éric"), eventDate: `${now}-03` });
   await apis.aids.validate(pending.id, id("Clarisse"));
   await apis.contributions.transferFundToInsurance({ memberId: id("Joseph"), amount: 3_000, note: "Force majeure" });
+
+  // R28 : une saisie corrigée (6 000 au lieu de 5 000), tracée.
+  const line = (await apis.contributions.lines(now)).find((l) => l.memberId === id("Amina") && l.ledger === "INSURANCE" && l.type === "CONTRIBUTION");
+  if (line) await apis.contributions.correct({ ledger: "INSURANCE", movementId: line.movementId, newAmount: line.amount + 1_000, reason: "Reçu retrouvé : 1 000 F oubliés" });
+
+  // R32 : Éric a un excédent ; un retrait est en attente de validation.
+  const eric = (await apis.members.list()).find((m) => m.name.startsWith("Éric"))!;
+  if (eric.excess > 0) await apis.withdrawals.create({ memberId: eric.id, amount: Math.min(eric.excess, 5_000), note: "Frais de scolarité" });
+
+  // R35 : le montant du mariage passe à 75 000 le mois prochain, en attente de validation.
+  const wedding = (await apis.events.list()).find((e) => e.label === "Mariage")!;
+  await apis.changes.create({ eventId: wedding.id, effectiveMonth: addMonths(now, 1), amount: 75_000, delayMonths: 2, fixedShare: null, reason: "Voté en assemblée générale" });
 
   client.close();
   console.log(`Seed terminé sur ${url} : ${members.length} membres, ${months.length} mois d'historique.`);

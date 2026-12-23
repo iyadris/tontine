@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { DomainError } from "@/insurance/domain/errors";
-import type { EventStatus, MemberRole, MemberStatus } from "@/insurance/domain/model";
+import type { EventStatus, Ledger, MemberStatus } from "@/insurance/domain/model";
+import type { HistoryRow, ImportRow } from "@/insurance/application/api";
 import { getDict } from "@/i18n";
 import { fmt, money } from "@/i18n/format";
 import { insurance } from "@/server/container";
@@ -80,9 +81,9 @@ export async function addMember(_: ActionResult, fd: FormData) {
     await api.members.add({
       name: str(fd, "name"),
       phone: str(fd, "phone") || null,
-      role: (str(fd, "role") || "MEMBER") as MemberRole,
       joinedMonth: str(fd, "joinedMonth"),
       openingInsurance: int(fd, "opening"),
+      openingFund: int(fd, "openingFund"),
     });
     return (await getDict()).common.saved;
   });
@@ -90,7 +91,7 @@ export async function addMember(_: ActionResult, fd: FormData) {
 
 export async function importMembers(_: ActionResult, fd: FormData) {
   return run(async () => {
-    const rows = JSON.parse(str(fd, "rows") || "[]") as { name: string; phone: string | null; role?: MemberRole; openingInsurance: number }[];
+    const rows = JSON.parse(str(fd, "rows") || "[]") as ImportRow[];
     const created = await (await insurance()).members.importMembers({ month: str(fd, "month"), rows });
     return fmt((await getDict()).import.done, { n: created.length });
   });
@@ -101,7 +102,6 @@ export async function updateMember(_: ActionResult, fd: FormData) {
     await (await insurance()).members.update(str(fd, "id"), {
       name: str(fd, "name"),
       phone: str(fd, "phone") || null,
-      role: (str(fd, "role") || "MEMBER") as MemberRole,
     });
     return (await getDict()).common.saved;
   });
@@ -171,7 +171,138 @@ export async function createEvent(_: ActionResult, fd: FormData) {
 
 export async function updateEvent(_: ActionResult, fd: FormData) {
   return run(async () => {
-    await (await insurance()).events.update(str(fd, "id"), eventInput(fd));
+    await (await insurance()).events.update(str(fd, "id"), { label: str(fd, "label"), activeFrom: str(fd, "activeFrom") || null });
+    return (await getDict()).common.saved;
+  });
+}
+
+// ---------- Modifications d'événements (R35 à R37) ----------
+
+export async function createChange(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    const terms = eventInput(fd);
+    await (await insurance()).changes.create({
+      eventId: str(fd, "eventId"),
+      effectiveMonth: str(fd, "effectiveMonth"),
+      amount: terms.amount,
+      delayMonths: terms.delayMonths,
+      fixedShare: terms.fixedShare,
+      reason: str(fd, "reason") || null,
+    });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function applyChange(_: ActionResult, fd: FormData) {
+  if (!fd.get("confirm")) return { ok: false, message: (await getDict()).aids.confirmRequired, at: Date.now() };
+  return run(async () => {
+    await (await insurance()).changes.apply(str(fd, "id"), str(fd, "validatorId"));
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function rejectChange(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).changes.reject(str(fd, "id"), { rejectedById: str(fd, "rejectedById"), reason: str(fd, "reason") });
+    return (await getDict()).common.saved;
+  });
+}
+
+// ---------- Postes (R24, R25) ----------
+
+export async function createPosition(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).positions.create({ label: str(fd, "label"), canValidate: fd.get("canValidate") === "on" });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function updatePosition(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).positions.update(str(fd, "id"), { label: str(fd, "label"), canValidate: fd.get("canValidate") === "on" });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function assignPosition(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).positions.assign({ positionId: str(fd, "positionId"), memberId: str(fd, "memberId"), startDate: str(fd, "startDate") });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function endAssignment(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).positions.end(str(fd, "id"), str(fd, "endDate"));
+    return (await getDict()).common.saved;
+  });
+}
+
+// ---------- Retraits d'excédent (R31 à R34) ----------
+
+export async function createWithdrawal(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).withdrawals.create({ memberId: str(fd, "memberId"), amount: int(fd, "amount"), note: str(fd, "note") || null });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function validateWithdrawal(_: ActionResult, fd: FormData) {
+  if (!fd.get("confirm")) return { ok: false, message: (await getDict()).aids.confirmRequired, at: Date.now() };
+  return run(async () => {
+    await (await insurance()).withdrawals.validate(str(fd, "id"), str(fd, "validatorId"));
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function rejectWithdrawal(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).withdrawals.reject(str(fd, "id"), { rejectedById: str(fd, "rejectedById"), reason: str(fd, "reason") });
+    return (await getDict()).common.saved;
+  });
+}
+
+export async function payWithdrawal(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).withdrawals.pay(str(fd, "id"));
+    return (await getDict()).common.saved;
+  });
+}
+
+// ---------- Corrections et reprise (R28, R40, R41) ----------
+
+export async function correctLine(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).contributions.correct({
+      ledger: str(fd, "ledger") as Ledger,
+      movementId: str(fd, "movementId"),
+      newAmount: int(fd, "newAmount"),
+      reason: str(fd, "reason"),
+    });
+    return (await getDict()).entries.corrected;
+  });
+}
+
+export async function importHistory(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    const rows = JSON.parse(str(fd, "rows") || "[]") as HistoryRow[];
+    const r = await (await insurance()).contributions.importHistory({ rows });
+    return fmt((await getDict()).import.historyDone, { i: r.insurance, f: r.fund });
+  });
+}
+
+export async function importAid(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).aids.importInProgress({
+      eventId: str(fd, "eventId"),
+      memberId: str(fd, "memberId"),
+      eventDate: str(fd, "eventDate"),
+      paidMonth: str(fd, "paidMonth"),
+      delayMonths: int(fd, "delayMonths"),
+      sharePerMember: int(fd, "sharePerMember"),
+      paidAmount: int(fd, "paidAmount"),
+      activeMembers: int(fd, "activeMembers"),
+    });
     return (await getDict()).common.saved;
   });
 }

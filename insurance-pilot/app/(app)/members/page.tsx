@@ -6,7 +6,6 @@ import { fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Avatar, Badge, ButtonLink, Card, CardTitle, EmptyState, Field, Input, PageHeader, Table, td, th } from "@/ui";
-import { RoleSelect } from "@/ui/role-select";
 import { addMember } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +13,9 @@ export const dynamic = "force-dynamic";
 export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; inactive?: string }> }) {
   const { q = "", inactive } = await searchParams;
   const d = await getDict();
-  const all = await (await insurance()).members.list();
+  const api = await insurance();
+  const [all, config] = await Promise.all([api.members.list(), api.config.get()]);
+  const hasFund = config.fund !== null;
   const query = q.trim().toLowerCase();
   const members = all.filter((m) => (inactive || m.status === "ACTIVE") && (!query || m.name.toLowerCase().includes(query) || (m.phone ?? "").includes(query)));
   const month = monthOf(new Date());
@@ -27,7 +28,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         actions={
           <ButtonLink href="/members/import" variant="soft">
             <Upload className="h-4 w-4" />
-            {d.members.import}
+            {d.members.takeover}
           </ButtonLink>
         }
       />
@@ -67,7 +68,11 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5 font-semibold">
                             {m.name}
-                            {m.role !== "MEMBER" && <Badge tone="primary">{d.roles[m.role]}</Badge>}
+                            {m.positions.map((p) => (
+                              <Badge key={p.id} tone="primary">
+                                {p.label}
+                              </Badge>
+                            ))}
                           </div>
                           <div className="text-xs text-mute">{m.phone ?? monthLabel(d, m.joinedMonth)}</div>
                         </div>
@@ -79,7 +84,10 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
                       {m.status === "INACTIVE" ? (
                         <Badge>{d.common.inactive}</Badge>
                       ) : m.assurable ? (
-                        <Badge tone="ok">{d.members.assurable}</Badge>
+                        <span className="flex flex-wrap gap-1">
+                          <Badge tone="ok">{d.members.assurable}</Badge>
+                          {m.excess > 0 && <Badge tone="primary">{fmt(d.members.excess, { a: money(d, m.excess) })}</Badge>}
+                        </span>
                       ) : (
                         <Badge tone="warn">{fmt(d.members.missing, { a: money(d, m.missing) })}</Badge>
                       )}
@@ -105,15 +113,17 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
             <Field label={`${d.common.phone} (${d.common.optional})`}>
               <Input id="phone" name="phone" type="tel" />
             </Field>
-            <Field label={d.members.role}>
-              <RoleSelect d={d} id="role" />
-            </Field>
             <Field label={d.members.joinedMonth}>
               <Input id="joinedMonth" name="joinedMonth" type="month" defaultValue={month} max={month} required />
             </Field>
             <Field label={d.members.opening} hint={d.members.openingHint}>
               <Input id="opening" name="opening" inputMode="numeric" placeholder="0" />
             </Field>
+            {hasFund && (
+              <Field label={d.members.openingFund} hint={d.members.openingFundHint}>
+                <Input id="openingFund" name="openingFund" inputMode="numeric" placeholder="0" />
+              </Field>
+            )}
             <SubmitButton>
               <UserPlus className="h-4 w-4" />
               {d.common.add}

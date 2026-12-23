@@ -185,3 +185,43 @@ export function Segmented({ items }: { items: { href: string; label: string; act
     </nav>
   );
 }
+
+/** Onglets d'étapes avec compteur ; l'onglet actif vit dans l'URL (`?tab=`), il survit aux actions. */
+export function StatusTabs({ label, items, current, href }: { label: string; items: { key: string; label: string; count: number }[]; current: string; href: (key: string) => string }) {
+  return (
+    <nav aria-label={label}>
+      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-card p-1 sm:inline-flex">
+        {items.map((it) => {
+          const active = it.key === current;
+          return (
+            <Link
+              key={it.key}
+              href={href(it.key)}
+              scroll={false}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors",
+                active ? "bg-primary text-on-primary" : "text-mute hover:bg-primary-soft/60 hover:text-ink",
+              )}
+            >
+              {it.label}
+              <span
+                className={cn(
+                  "inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold",
+                  active ? "bg-white/25 text-on-primary" : "bg-primary-soft text-primary-strong",
+                )}
+              >
+                {it.count}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+/** `?tab=` lu parmi les valeurs permises, sinon la première. */
+export function pickTab<T extends string>(raw: string | undefined, allowed: readonly T[]): T {
+  return (allowed as readonly string[]).includes(raw ?? "") ? (raw as T) : allowed[0]!;
+}

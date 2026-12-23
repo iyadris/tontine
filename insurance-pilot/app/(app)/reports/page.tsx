@@ -68,12 +68,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </div>
             ))}
           </div>
-          <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm sm:grid-cols-4">
+          <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm sm:grid-cols-3">
             {[
               [d.reports.monthContrib, r.monthContributions],
               [d.reports.monthDeduct, r.monthDeductions],
               [d.reports.contrib12, r.contributions12],
               [d.reports.deduct12, r.deductions12],
+              [d.reports.withdrawals12, r.withdrawals12],
             ].map(([l, v]) => (
               <div key={l as string}>
                 <div className="text-mute">{l}</div>

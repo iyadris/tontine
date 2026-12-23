@@ -151,6 +151,22 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
               </div>
             ))}
           </dl>
+                  {j.corrections.length > 0 && (
+            <>
+              <h3 className="mb-2 mt-5 text-sm font-bold">{d.history.corrections}</h3>
+              <ul className="flex flex-col gap-2 text-xs">
+                {j.corrections.map((c) => (
+                  <li key={c.id} className="rounded-lg bg-primary-soft/50 px-2 py-1.5">
+                    <span className="font-semibold">{c.memberName}</span> · {d.entries.ledger[c.ledger]} :{" "}
+                    <span className="tabular">
+                      {money(d, c.oldAmount)} → {c.newAmount === 0 ? d.entries.deleted : money(d, c.newAmount)}
+                    </span>
+                    <span className="block text-mute">{c.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </Card>
       </div>
     );

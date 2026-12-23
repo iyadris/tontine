@@ -1,12 +1,18 @@
-import { CalendarClock, Lock, ShieldCheck, ShieldOff } from "lucide-react";
-import { getDict } from "@/i18n";
-import { dateLabel, money } from "@/i18n/format";
+import { CalendarClock, Clock, FilePenLine, ShieldCheck, ShieldOff } from "lucide-react";
+import type { EventTerms } from "@/insurance/domain/model";
+import { getDict, type Dict } from "@/i18n";
+import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { Badge, Button, Card, CardTitle, EmptyState, PageHeader } from "@/ui";
+import { Badge, Button, ButtonLink, Card, CardTitle, EmptyState, PageHeader } from "@/ui";
 import { createEvent, setEventStatus, updateEvent } from "../../actions";
-import { EventForm } from "./event-form";
+import { CreateEventForm, EditEventForm } from "./event-form";
 
 export const dynamic = "force-dynamic";
+
+const termsText = (d: Dict, t: EventTerms) =>
+  t.fixedShare !== null
+    ? fmt(d.changes.fixedLine, { s: money(d, t.fixedShare), n: t.delayMonths })
+    : fmt(d.changes.termsLine, { a: money(d, t.amount), n: t.delayMonths });
 
 export default async function EventsPage() {
   const d = await getDict();
@@ -16,7 +22,16 @@ export default async function EventsPage() {
 
   return (
     <>
-      <PageHeader title={d.events.title} subtitle={d.events.subtitle} />
+      <PageHeader
+        title={d.events.title}
+        subtitle={d.events.subtitle}
+        actions={
+          <ButtonLink href="/changes" variant="soft">
+            <FilePenLine className="h-4 w-4" />
+            {d.nav.changes}
+          </ButtonLink>
+        }
+      />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-4">
           {events.length === 0 ? (
@@ -28,18 +43,18 @@ export default async function EventsPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-bold">{e.label}</h2>
-                      {e.locked && (
-                        <Badge tone="primary">
-                          <Lock className="h-3 w-3" />
-                          {d.events.locked}
-                        </Badge>
-                      )}
                       {e.status === "INACTIVE" ? (
                         <Badge>{d.common.inactive}</Badge>
                       ) : !e.usableToday ? (
                         <Badge tone="warn">{d.events.notYetActive}</Badge>
                       ) : (
                         <Badge tone="ok">{d.common.active}</Badge>
+                      )}
+                      {e.pendingChangeId && (
+                        <Badge tone="warn">
+                          <Clock className="h-3 w-3" />
+                          {d.events.pendingChange}
+                        </Badge>
                       )}
                     </div>
                     <dl className="mt-3 grid grid-cols-2 gap-x-8 gap-y-2 text-sm sm:grid-cols-3">
@@ -66,6 +81,11 @@ export default async function EventsPage() {
                         → {money(d, e.fixedShare!)} × {activeMembers} = <strong>{money(d, e.fixedPayoutPreview)}</strong>
                       </p>
                     )}
+                    {e.upcoming.map((u) => (
+                      <p key={u.effectiveMonth} className="mt-2 text-sm text-warn">
+                        {d.events.upcoming} · {fmt(d.events.fromMonth, { m: monthLabel(d, u.effectiveMonth) })} : <strong>{termsText(d, u)}</strong>
+                      </p>
+                    ))}
                   </div>
                   <form action={setEventStatus}>
                     <input type="hidden" name="id" value={e.id} />
@@ -76,20 +96,42 @@ export default async function EventsPage() {
                     </Button>
                   </form>
                 </div>
-                <details className="group mt-4 border-t border-line pt-3">
-                  <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary">{d.common.edit}</summary>
-                  <div className="mt-3 max-w-xl">
-                    <EventForm d={d} action={updateEvent} activeMembers={activeMembers} defaults={e} locked={e.locked} submitLabel={d.common.save} />
-                  </div>
-                </details>
+                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-3">
+                  <ButtonLink href={`/changes?event=${e.id}`} variant="ghost" className="-ml-3 text-primary">
+                    <FilePenLine className="h-4 w-4" />
+                    {d.events.requestChange}
+                  </ButtonLink>
+                  <details className="group w-full">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary">{d.events.editInfo}</summary>
+                    <div className="mt-3">
+                      <EditEventForm d={d} action={updateEvent} id={e.id} label={e.label} activeFrom={e.activeFrom} />
+                    </div>
+                  </details>
+                  {e.history.length > 1 && (
+                    <details className="w-full">
+                      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary">{d.events.terms}</summary>
+                      <ol className="mt-2 flex flex-col gap-1 text-sm">
+                        {e.history.map((h, i) => (
+                          <li key={i} className="flex justify-between gap-3">
+                            <span className="text-mute">{h.effectiveMonth ? fmt(d.events.fromMonth, { m: monthLabel(d, h.effectiveMonth) }) : d.events.origin}</span>
+                            <span className="tabular font-semibold">{termsText(d, h)}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
+                </div>
               </Card>
             ))
           )}
         </div>
-        <Card className="h-fit">
-          <CardTitle>{d.events.create}</CardTitle>
-          <EventForm d={d} action={createEvent} activeMembers={activeMembers} submitLabel={d.common.add} />
-        </Card>
+        <div className="flex flex-col gap-4">
+          <Card className="h-fit">
+            <CardTitle>{d.events.create}</CardTitle>
+            <CreateEventForm d={d} action={createEvent} activeMembers={activeMembers} />
+          </Card>
+          <p className="px-1 text-sm text-mute">{d.events.termsHint}</p>
+        </div>
       </div>
     </>
   );

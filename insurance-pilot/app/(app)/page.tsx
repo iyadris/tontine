@@ -55,8 +55,13 @@ export default async function DashboardPage() {
         <Stat
           icon={<HandCoins className="h-4 w-4" />}
           label={d.dashboard.pending}
-          value={v.pendingCount + v.validatedCount}
-          detail={fmt(d.dashboard.pendingDetail, { p: v.pendingCount, v: v.validatedCount })}
+          value={v.pendingCount + v.validatedCount + v.openWithdrawals + v.pendingChanges}
+          detail={
+            <>
+              {fmt(d.dashboard.pendingDetail, { p: v.pendingCount, v: v.validatedCount })}
+              {v.openWithdrawals + v.pendingChanges > 0 && <span className="block">{fmt(d.dashboard.otherRequests, { w: v.openWithdrawals, c: v.pendingChanges })}</span>}
+            </>
+          }
         />
         <Stat
           icon={<PiggyBank className="h-4 w-4" />}
