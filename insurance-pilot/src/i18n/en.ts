@@ -201,6 +201,7 @@ export const en: Dict = {
     corrections: "Corrections this month",
     noCorrections: "No correction this month.",
     deleted: "deleted",
+    ledgerLabel: "Account",
     ledger: { INSURANCE: "Insurance", FUND: "Fund" },
     type: { OPENING: "Opening", CONTRIBUTION: "Contribution" },
     empty: "No active members.",

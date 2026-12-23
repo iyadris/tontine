@@ -114,7 +114,7 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
                 <thead>
                   <tr>
                     <th className={th}>{d.common.member}</th>
-                    <th className={th}>{d.common.status}</th>
+                    <th className={th}>{d.entries.ledgerLabel}</th>
                     <th className={`${th} text-right`}>{d.common.amount}</th>
                     <th className={th} />
                   </tr>

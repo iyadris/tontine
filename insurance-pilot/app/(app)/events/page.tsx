@@ -87,28 +87,20 @@ export default async function EventsPage() {
                       </p>
                     ))}
                   </div>
-                  <form action={setEventStatus}>
-                    <input type="hidden" name="id" value={e.id} />
-                    <input type="hidden" name="status" value={e.status === "ACTIVE" ? "INACTIVE" : "ACTIVE"} />
-                    <Button variant="ghost" className="border border-line">
-                      {e.status === "ACTIVE" ? <ShieldOff className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
-                      {e.status === "ACTIVE" ? d.common.deactivate : d.common.activate}
-                    </Button>
-                  </form>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-3">
-                  <ButtonLink href={`/changes?event=${e.id}`} variant="ghost" className="-ml-3 text-primary">
+                  <ButtonLink href={`/changes?event=${e.id}`} variant="ghost" className="-ml-3 text-sm text-primary">
                     <FilePenLine className="h-4 w-4" />
                     {d.events.requestChange}
                   </ButtonLink>
-                  <details className="group w-full">
+                  <details className="open:order-last open:w-full">
                     <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary">{d.events.editInfo}</summary>
                     <div className="mt-3">
                       <EditEventForm d={d} action={updateEvent} id={e.id} label={e.label} activeFrom={e.activeFrom} />
                     </div>
                   </details>
                   {e.history.length > 1 && (
-                    <details className="w-full">
+                    <details className="open:order-last open:w-full">
                       <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary">{d.events.terms}</summary>
                       <ol className="mt-2 flex flex-col gap-1 text-sm">
                         {e.history.map((h, i) => (
@@ -120,6 +112,14 @@ export default async function EventsPage() {
                       </ol>
                     </details>
                   )}
+                  <form action={setEventStatus} className="ml-auto">
+                    <input type="hidden" name="id" value={e.id} />
+                    <input type="hidden" name="status" value={e.status === "ACTIVE" ? "INACTIVE" : "ACTIVE"} />
+                    <Button variant="ghost" className="-mr-3 text-mute">
+                      {e.status === "ACTIVE" ? <ShieldOff className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
+                      {e.status === "ACTIVE" ? d.common.deactivate : d.common.activate}
+                    </Button>
+                  </form>
                 </div>
               </Card>
             ))

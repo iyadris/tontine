@@ -138,16 +138,22 @@ Statuts d'une demande d'aide : `PENDING` → `VALIDATED` → `PAID` (encaissée)
 |---|---|
 | Connexion | Écran partagé en deux : un visuel, et le champ du mot de passe |
 | Tableau de bord | Valeur assurable du mois et son évolution prévue (les marches de R2), assurables / total, demandes à traiter, solde du fonds |
-| Membres | Liste, recherche, ajout, **import CSV pour un mois choisi** |
-| Fiche membre | Assurance mois par mois, demandes, fonds de caisse, transfert de force majeure |
-| Saisie du mois | Une ligne par membre : cotisation assurance et versement au fonds, enregistrés en une fois |
+| Membres | Liste, recherche, ajout (solde assurance et fonds d'ouverture), postes et excédent en badge |
+| Fiche membre | Assurance mois par mois (avec les retraits), postes datés, demandes d'aide, retraits d'excédent, fonds de caisse, transfert de force majeure |
+| Saisie du mois | Une ligne par membre déjà entré : cotisation assurance et versement au fonds, enregistrés en une fois ; lignes du mois corrigeables avec motif, corrections du mois (R28 à R30) |
 | Historique : grille | Membres × mois (versé, solde, assurable en couleur), et la valeur assurable de chaque mois |
-| Historique : journal | Un mois donné : tout ce qui s'est passé, avec les totaux |
-| Événements assurables | Configuration (R7 à R10), cadenas visible quand un événement est verrouillé |
-| Demandes d'aide | Colonnes `PENDING` / `VALIDATED` / `PAID` / `REJECTED` ; valider (avec le valideur), rejeter, encaisser (avec un aperçu de la photo avant de confirmer) |
+| Historique : journal | Un mois donné : tout ce qui s'est passé (retraits et ouvertures du fonds compris), avec les totaux et les corrections |
+| Événements assurables | Conditions en vigueur, conditions à venir, historique des conditions ; libellé et activation modifiables ; lien « Demander une modification » (R35) |
+| Demandes d'aide | Onglets `PENDING` / `VALIDATED` / `PAID` / `REJECTED` ; valider (valideur autorisé, confirmation avec son nom), rejeter, encaisser (avec un aperçu de la photo avant de confirmer) ; badge « Reprise » pour les aides importées |
 | Fonds de caisse | Montant suggéré, versements du mois, solde par membre |
 | Rapports | Association, et membre |
+| Retraits d'excédent | Demande (membres avec excédent), onglets par statut, valider, décaisser, rejeter (R31 à R34) |
+| Modifications | Demandes de modification des événements : avant → après, éligibilité, appliquer ou rejeter (R35 à R37) |
+| Postes du bureau | Postes (« peut valider »), titulaires datés, affecter, terminer, historique (R24 à R26) |
+| Reprise des données | Onglets : membres et soldes (CSV avec poste et date), historique des cotisations (CSV), aides en cours (R39 à R41) |
 | Configuration | Historique du plafond et ajout d'une nouvelle version, montant suggéré du fonds |
+
+La navigation est rangée en quatre groupes : Suivi, Opérations, Demandes, Paramètres.
 
 Le logo porte un petit bonnet de Noël du 1er décembre au 6 janvier inclus ; il disparaît seul ensuite.
 

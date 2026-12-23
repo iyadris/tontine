@@ -199,6 +199,7 @@ export const fr = {
     corrections: "Corrections du mois",
     noCorrections: "Aucune correction ce mois.",
     deleted: "supprimée",
+    ledgerLabel: "Compte",
     ledger: { INSURANCE: "Assurance", FUND: "Fonds" },
     type: { OPENING: "Ouverture", CONTRIBUTION: "Cotisation" },
     empty: "Aucun membre actif.",
