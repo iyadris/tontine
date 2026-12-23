@@ -2,11 +2,17 @@ import type {
   AidRequest,
   CashFund,
   CeilingVersion,
+  Correction,
+  EventChangeRequest,
+  EventTermsVersion,
   FundMovement,
   Id,
   InsurableEvent,
   InsuranceMovement,
   Member,
+  Position,
+  PositionAssignment,
+  Withdrawal,
 } from "../../domain/model";
 import type { Month } from "../../domain/month";
 
@@ -16,6 +22,19 @@ export interface MemberRepository {
   list(): Promise<Member[]>;
   get(id: Id): Promise<Member | null>;
   save(member: Member): Promise<void>;
+}
+
+export interface PositionRepository {
+  list(): Promise<Position[]>;
+  get(id: Id): Promise<Position | null>;
+  findByLabel(label: string): Promise<Position | null>;
+  save(position: Position): Promise<void>;
+}
+
+export interface AssignmentRepository {
+  list(): Promise<PositionAssignment[]>;
+  get(id: Id): Promise<PositionAssignment | null>;
+  save(assignment: PositionAssignment): Promise<void>;
 }
 
 export interface CeilingRepository {
@@ -31,15 +50,42 @@ export interface InsurableEventRepository {
   save(event: InsurableEvent): Promise<void>;
 }
 
+export interface EventTermsRepository {
+  list(): Promise<EventTermsVersion[]>;
+  /** Remplace la version du même événement et du même mois d'effet s'il en existe une. */
+  save(version: EventTermsVersion): Promise<void>;
+}
+
+export interface EventChangeRequestRepository {
+  list(): Promise<EventChangeRequest[]>;
+  get(id: Id): Promise<EventChangeRequest | null>;
+  save(request: EventChangeRequest): Promise<void>;
+}
+
 export interface AidRequestRepository {
   list(): Promise<AidRequest[]>;
   get(id: Id): Promise<AidRequest | null>;
   save(aid: AidRequest): Promise<void>;
 }
 
+export interface WithdrawalRepository {
+  list(): Promise<Withdrawal[]>;
+  get(id: Id): Promise<Withdrawal | null>;
+  save(withdrawal: Withdrawal): Promise<void>;
+}
+
+export interface MovementFilter {
+  memberId?: Id;
+  month?: Month;
+}
+
 export interface InsuranceMovementRepository {
-  list(filter?: { memberId?: Id; month?: Month }): Promise<InsuranceMovement[]>;
+  list(filter?: MovementFilter): Promise<InsuranceMovement[]>;
+  get(id: Id): Promise<InsuranceMovement | null>;
   add(movements: InsuranceMovement[]): Promise<void>;
+  /** Correction (R28) : nouveau montant, ou suppression. */
+  setAmount(id: Id, amount: number): Promise<void>;
+  remove(id: Id): Promise<void>;
 }
 
 export interface CashFundRepository {
@@ -48,18 +94,32 @@ export interface CashFundRepository {
 }
 
 export interface FundMovementRepository {
-  list(filter?: { memberId?: Id; month?: Month }): Promise<FundMovement[]>;
+  list(filter?: MovementFilter): Promise<FundMovement[]>;
+  get(id: Id): Promise<FundMovement | null>;
   add(movements: FundMovement[]): Promise<void>;
+  setAmount(id: Id, amount: number): Promise<void>;
+  remove(id: Id): Promise<void>;
+}
+
+export interface CorrectionRepository {
+  list(filter?: { month?: Month }): Promise<Correction[]>;
+  add(correction: Correction): Promise<void>;
 }
 
 export interface Repositories {
   members: MemberRepository;
+  positions: PositionRepository;
+  assignments: AssignmentRepository;
   ceilings: CeilingRepository;
   events: InsurableEventRepository;
+  eventTerms: EventTermsRepository;
+  changeRequests: EventChangeRequestRepository;
   aids: AidRequestRepository;
+  withdrawals: WithdrawalRepository;
   insuranceMovements: InsuranceMovementRepository;
   fund: CashFundRepository;
   fundMovements: FundMovementRepository;
+  corrections: CorrectionRepository;
 }
 
 /** Toute écriture passe par `write` : tout ou rien (ex. encaissement = N déductions). */

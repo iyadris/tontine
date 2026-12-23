@@ -1,65 +1,60 @@
 import { fail } from "../../domain/errors";
-import type { InsurableEvent } from "../../domain/model";
-import { fixedSharePayout, isEventLocked, isEventUsableOn } from "../../domain/rules";
+import type { EventChangeRequest, EventTerms, EventTermsVersion, InsurableEvent } from "../../domain/model";
+import { fixedSharePayout, isEventUsableOn, sameTerms, termsAt } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
-import type { EventInput, InsurableEventApi } from "../api";
+import type { ChangeRequestView, EventChangeApi, EventInput, InsurableEventApi } from "../api";
 import type { Repositories } from "../spi";
-import { activeMembers, currentMonth, mustGet, nowIso, today, type WorkflowContext } from "./context";
-
-function validate(input: EventInput): EventInput {
-  const label = InsuranceValidator.required(input.label, "label");
-  // En mode part fixe, le montant versé se calcule à l'encaissement (R8) : seule la part est exigée.
-  if (input.fixedShare !== null) InsuranceValidator.amount(input.fixedShare, "fixedShare");
-  InsuranceValidator.amount(input.amount, "amount", { allowZero: input.fixedShare !== null });
-  InsuranceValidator.delay(input.delayMonths);
-  if (input.activeFrom) InsuranceValidator.isoDate(input.activeFrom, "activeFrom");
-  return { ...input, label, activeFrom: input.activeFrom || null };
-}
+import { activeMembers, assertValidator, currentMonth, mustGet, nowIso, today, type WorkflowContext } from "./context";
 
 async function assertLabelFree(r: Repositories, label: string, selfId?: string) {
   const other = await r.events.findByLabel(label);
   if (other && other.id !== selfId) fail("EVENT_LABEL_TAKEN", { label });
 }
 
+const termsOf = (t: EventTerms): EventTerms => ({ amount: t.amount, delayMonths: t.delayMonths, fixedShare: t.fixedShare });
+
 export function insurableEventWorkflow(ctx: WorkflowContext): InsurableEventApi {
   return {
     list: () =>
       ctx.uow.read(async (r) => {
-        const [events, aids, active] = await Promise.all([r.events.list(), r.aids.list(), activeMembers(r)]);
+        const [events, versions, requests, active] = await Promise.all([r.events.list(), r.eventTerms.list(), r.changeRequests.list(), activeMembers(r)]);
         const month = currentMonth(ctx);
         return events
           .sort((a, b) => a.label.localeCompare(b.label))
-          .map((e) => ({
-            ...e,
-            locked: isEventLocked(e, aids, month),
-            usableToday: isEventUsableOn(e, today(ctx)),
-            fixedPayoutPreview: e.fixedShare !== null ? fixedSharePayout(e.fixedShare, active.length) : null,
-          }));
+          .map((e) => {
+            const current = termsAt(e, versions, month);
+            const own = versions.filter((v) => v.eventId === e.id).sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth));
+            return {
+              ...e,
+              ...current,
+              usableToday: isEventUsableOn(e, today(ctx)),
+              fixedPayoutPreview: current.fixedShare !== null ? fixedSharePayout(current.fixedShare, active.length) : null,
+              upcoming: own.filter((v) => v.effectiveMonth > month).map((v) => ({ ...termsOf(v), effectiveMonth: v.effectiveMonth })),
+              history: [{ ...termsOf(e), effectiveMonth: null }, ...own.map((v) => ({ ...termsOf(v), effectiveMonth: v.effectiveMonth }))],
+              pendingChangeId: requests.find((q) => q.eventId === e.id && q.status === "PENDING")?.id ?? null,
+            };
+          });
       }),
 
-    create: (raw) =>
+    create: (raw: EventInput) =>
       ctx.uow.write(async (r) => {
-        const input = validate(raw);
-        await assertLabelFree(r, input.label);
-        const event: InsurableEvent = { id: ctx.ids.next(), ...input, status: "ACTIVE", createdAt: nowIso(ctx) };
+        const label = InsuranceValidator.required(raw.label, "label");
+        const terms = InsuranceValidator.terms(raw);
+        if (raw.activeFrom) InsuranceValidator.isoDate(raw.activeFrom, "activeFrom");
+        await assertLabelFree(r, label);
+        const event: InsurableEvent = { id: ctx.ids.next(), label, ...terms, activeFrom: raw.activeFrom || null, status: "ACTIVE", createdAt: nowIso(ctx) };
         await r.events.save(event);
         return event;
       }),
 
-    // R10 : verrouillé → seul le libellé reste modifiable.
-    update: (id, raw) =>
+    // R35 : le reste passe par une demande de modification.
+    update: (id, { label, activeFrom }) =>
       ctx.uow.write(async (r) => {
-        const input = validate(raw);
         const event = await mustGet(r.events.get(id), "event", id);
-        await assertLabelFree(r, input.label, id);
-        const locked = isEventLocked(event, await r.aids.list(), currentMonth(ctx));
-        const financialChange =
-          input.amount !== event.amount ||
-          input.delayMonths !== event.delayMonths ||
-          input.fixedShare !== event.fixedShare ||
-          input.activeFrom !== event.activeFrom;
-        if (locked && financialChange) fail("EVENT_LOCKED", { label: event.label });
-        const updated = { ...event, ...input };
+        const clean = InsuranceValidator.required(label, "label");
+        if (activeFrom) InsuranceValidator.isoDate(activeFrom, "activeFrom");
+        await assertLabelFree(r, clean, id);
+        const updated = { ...event, label: clean, activeFrom: activeFrom || null };
         await r.events.save(updated);
         return updated;
       }),
@@ -69,6 +64,117 @@ export function insurableEventWorkflow(ctx: WorkflowContext): InsurableEventApi 
         const event = await mustGet(r.events.get(id), "event", id);
         const updated = { ...event, status };
         await r.events.save(updated);
+        return updated;
+      }),
+  };
+}
+
+/** R36 : ce qui empêche d'appliquer la demande aujourd'hui (hors demande déjà en attente, vérifiée à la création). */
+function blockedBy(ctx: WorkflowContext, q: EventChangeRequest, before: EventTerms): ChangeRequestView["blockedBy"] {
+  if (q.effectiveMonth < currentMonth(ctx)) return "CHANGE_BACKDATED";
+  if (sameTerms(before, q)) return "CHANGE_UNCHANGED";
+  return null;
+}
+
+async function context(r: Repositories, eventId: string) {
+  const event = await mustGet(r.events.get(eventId), "event", eventId);
+  const versions = (await r.eventTerms.list()).filter((v) => v.eventId === eventId);
+  return { event, versions };
+}
+
+export function eventChangeWorkflow(ctx: WorkflowContext): EventChangeApi {
+  const open = (q: EventChangeRequest) => {
+    if (q.status !== "PENDING") fail("REQUEST_CLOSED");
+  };
+
+  return {
+    list: () =>
+      ctx.uow.read(async (r) => {
+        const [requests, events, versions, members] = await Promise.all([r.changeRequests.list(), r.events.list(), r.eventTerms.list(), r.members.list()]);
+        const eventById = new Map(events.map((e) => [e.id, e]));
+        const name = new Map(members.map((m) => [m.id, m.name]));
+        return requests
+          .map((q) => {
+            const event = eventById.get(q.eventId)!;
+            // Avant : ce qui serait en vigueur au mois d'effet sans cette demande.
+            const before = termsAt(event, versions.filter((v) => v.changeRequestId !== q.id), q.effectiveMonth);
+            return {
+              ...q,
+              eventLabel: event.label,
+              before,
+              blockedBy: q.status === "PENDING" ? blockedBy(ctx, q, before) : null,
+              validatorName: q.validatorId ? name.get(q.validatorId) ?? "?" : null,
+              rejectedByName: q.rejectedById ? name.get(q.rejectedById) ?? "?" : null,
+            };
+          })
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      }),
+
+    // R35, R36
+    create: (input) =>
+      ctx.uow.write(async (r) => {
+        InsuranceValidator.month(input.effectiveMonth, "effectiveMonth");
+        const terms = InsuranceValidator.terms(input);
+        const { event, versions } = await context(r, input.eventId);
+        if ((await r.changeRequests.list()).some((q) => q.eventId === event.id && q.status === "PENDING"))
+          fail("CHANGE_ALREADY_PENDING", { label: event.label });
+        const request: EventChangeRequest = {
+          id: ctx.ids.next(),
+          eventId: event.id,
+          effectiveMonth: input.effectiveMonth,
+          ...terms,
+          reason: input.reason?.trim() || null,
+          status: "PENDING",
+          createdAt: nowIso(ctx),
+          validatorId: null,
+          appliedAt: null,
+          rejectedById: null,
+          rejectionReason: null,
+          rejectedAt: null,
+        };
+        const blocked = blockedBy(ctx, request, termsAt(event, versions, input.effectiveMonth));
+        if (blocked) fail(blocked, { month: input.effectiveMonth });
+        await r.changeRequests.save(request);
+        return request;
+      }),
+
+    // R37 : une nouvelle version des conditions, à partir du mois d'effet.
+    apply: (id, validatorId) =>
+      ctx.uow.write(async (r) => {
+        const q = await mustGet(r.changeRequests.get(id), "change", id);
+        open(q);
+        await assertValidator(ctx, r, validatorId);
+        const { event, versions } = await context(r, q.eventId);
+        const blocked = blockedBy(ctx, q, termsAt(event, versions, q.effectiveMonth));
+        if (blocked) fail(blocked, { month: q.effectiveMonth });
+        const at = nowIso(ctx);
+        const version: EventTermsVersion = {
+          id: versions.find((v) => v.effectiveMonth === q.effectiveMonth)?.id ?? ctx.ids.next(),
+          eventId: q.eventId,
+          effectiveMonth: q.effectiveMonth,
+          ...termsOf(q),
+          changeRequestId: q.id,
+          createdAt: at,
+        };
+        await r.eventTerms.save(version);
+        const updated: EventChangeRequest = { ...q, status: "APPLIED", validatorId, appliedAt: at };
+        await r.changeRequests.save(updated);
+        return updated;
+      }),
+
+    reject: (id, { rejectedById, reason }) =>
+      ctx.uow.write(async (r) => {
+        const q = await mustGet(r.changeRequests.get(id), "change", id);
+        open(q);
+        await assertValidator(ctx, r, rejectedById);
+        const updated: EventChangeRequest = {
+          ...q,
+          status: "REJECTED",
+          rejectedById,
+          rejectionReason: InsuranceValidator.required(reason, "reason"),
+          rejectedAt: nowIso(ctx),
+        };
+        await r.changeRequests.save(updated);
         return updated;
       }),
   };

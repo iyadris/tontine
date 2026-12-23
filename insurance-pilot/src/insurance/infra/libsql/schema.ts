@@ -1,12 +1,52 @@
 /** Schéma SQLite (libsql / Turso). Idempotent : rejouable à chaque démarrage. */
+
+export const insuranceMovementTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL REFERENCES member(id),
+    month TEXT NOT NULL,
+    at TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('OPENING','CONTRIBUTION','DEDUCTION','FROM_FUND','WITHDRAWAL')),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    aid_id TEXT REFERENCES aid_request(id),
+    fund_movement_id TEXT,
+    note TEXT
+  )`;
+
+export const fundMovementTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL REFERENCES member(id),
+    month TEXT NOT NULL,
+    at TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('OPENING','CONTRIBUTION','TO_INSURANCE')),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    note TEXT
+  )`;
+
+export const INSURANCE_MOVEMENT_INDEX = `CREATE INDEX IF NOT EXISTS insurance_movement_member ON insurance_movement (member_id, month)`;
+export const FUND_MOVEMENT_INDEX = `CREATE INDEX IF NOT EXISTS fund_movement_member ON fund_movement (member_id, month)`;
+
 export const SCHEMA: string[] = [
   `CREATE TABLE IF NOT EXISTS member (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     phone TEXT,
     status TEXT NOT NULL CHECK (status IN ('ACTIVE','INACTIVE')),
-    role TEXT NOT NULL DEFAULT 'MEMBER',
     joined_month TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS position (
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    can_validate INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS position_label ON position (lower(label))`,
+  `CREATE TABLE IF NOT EXISTS position_assignment (
+    id TEXT PRIMARY KEY,
+    position_id TEXT NOT NULL REFERENCES position(id),
+    member_id TEXT NOT NULL REFERENCES member(id),
+    start_date TEXT NOT NULL,
+    end_date TEXT,
     created_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS ceiling_version (
@@ -26,8 +66,36 @@ export const SCHEMA: string[] = [
     created_at TEXT NOT NULL
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS insurable_event_label ON insurable_event (lower(label))`,
+  `CREATE TABLE IF NOT EXISTS event_terms (
+    id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL REFERENCES insurable_event(id),
+    effective_month TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    delay_months INTEGER NOT NULL,
+    fixed_share INTEGER,
+    change_request_id TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE (event_id, effective_month)
+  )`,
+  `CREATE TABLE IF NOT EXISTS event_change_request (
+    id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL REFERENCES insurable_event(id),
+    effective_month TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    delay_months INTEGER NOT NULL,
+    fixed_share INTEGER,
+    reason TEXT,
+    status TEXT NOT NULL CHECK (status IN ('PENDING','APPLIED','REJECTED')),
+    created_at TEXT NOT NULL,
+    validator_id TEXT REFERENCES member(id),
+    applied_at TEXT,
+    rejected_by_id TEXT REFERENCES member(id),
+    rejection_reason TEXT,
+    rejected_at TEXT
+  )`,
   `CREATE TABLE IF NOT EXISTS aid_request (
     id TEXT PRIMARY KEY,
+    origin TEXT NOT NULL DEFAULT 'REQUEST',
     event_id TEXT NOT NULL REFERENCES insurable_event(id),
     member_id TEXT NOT NULL REFERENCES member(id),
     event_date TEXT NOT NULL,
@@ -48,31 +116,41 @@ export const SCHEMA: string[] = [
     payout_fixed_share INTEGER,
     created_at TEXT NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS insurance_movement (
+  `CREATE TABLE IF NOT EXISTS withdrawal (
     id TEXT PRIMARY KEY,
     member_id TEXT NOT NULL REFERENCES member(id),
-    month TEXT NOT NULL,
-    at TEXT NOT NULL,
-    type TEXT NOT NULL CHECK (type IN ('OPENING','CONTRIBUTION','DEDUCTION','FROM_FUND')),
     amount INTEGER NOT NULL CHECK (amount > 0),
-    aid_id TEXT REFERENCES aid_request(id),
-    fund_movement_id TEXT,
-    note TEXT
+    note TEXT,
+    status TEXT NOT NULL CHECK (status IN ('PENDING','VALIDATED','PAID','REJECTED')),
+    created_at TEXT NOT NULL,
+    validator_id TEXT REFERENCES member(id),
+    validated_at TEXT,
+    rejected_by_id TEXT REFERENCES member(id),
+    rejection_reason TEXT,
+    rejected_at TEXT,
+    paid_at TEXT,
+    paid_month TEXT
   )`,
-  `CREATE INDEX IF NOT EXISTS insurance_movement_member ON insurance_movement (member_id, month)`,
+  insuranceMovementTable("insurance_movement"),
+  INSURANCE_MOVEMENT_INDEX,
   `CREATE TABLE IF NOT EXISTS cash_fund (
     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
     suggested_monthly INTEGER NOT NULL,
     created_at TEXT NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS fund_movement (
+  fundMovementTable("fund_movement"),
+  FUND_MOVEMENT_INDEX,
+  `CREATE TABLE IF NOT EXISTS correction (
     id TEXT PRIMARY KEY,
+    ledger TEXT NOT NULL CHECK (ledger IN ('INSURANCE','FUND')),
+    movement_id TEXT NOT NULL,
     member_id TEXT NOT NULL REFERENCES member(id),
     month TEXT NOT NULL,
-    at TEXT NOT NULL,
-    type TEXT NOT NULL CHECK (type IN ('CONTRIBUTION','TO_INSURANCE')),
-    amount INTEGER NOT NULL CHECK (amount > 0),
-    note TEXT
+    movement_type TEXT NOT NULL,
+    old_amount INTEGER NOT NULL,
+    new_amount INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    at TEXT NOT NULL
   )`,
-  `CREATE INDEX IF NOT EXISTS fund_movement_member ON fund_movement (member_id, month)`,
+  `CREATE INDEX IF NOT EXISTS correction_month ON correction (month)`,
 ];

@@ -2,6 +2,8 @@ import { expect } from "vitest";
 import type {
   AidView,
   AssociationSummary,
+  ChangeRequestView,
+  CorrectionView,
   DashboardView,
   EventView,
   GridView,
@@ -9,8 +11,10 @@ import type {
   JournalView,
   MemberSummary,
   MemberView,
+  PositionView,
+  WithdrawalView,
 } from "@/insurance/application/api";
-import type { AidStatus, Id } from "@/insurance/domain/model";
+import type { AidStatus, ChangeRequestStatus, Id, WithdrawalStatus } from "@/insurance/domain/model";
 import type { Month } from "@/insurance/domain/month";
 
 interface Snapshot {
@@ -22,6 +26,10 @@ interface Snapshot {
   journal: JournalView;
   memberSummaries: Map<string, MemberSummary>;
   grid: GridView;
+  positions: PositionView[];
+  withdrawals: WithdrawalView[];
+  changes: ChangeRequestView[];
+  corrections: CorrectionView[];
 }
 
 /** Assertions métier chaînables, sur une photo lue par les ports entrants (jamais par les repositories). */
@@ -78,8 +86,80 @@ export class InsuranceTesterResult {
     return this;
   }
 
-  memberRole(name: string, role: MemberView["role"]) {
-    expect(this.member(name).role).toBe(role);
+  /** Postes tenus aujourd'hui (R25). */
+  positionsOf(name: string, labels: string[]) {
+    expect(this.member(name).positions.map((p) => p.label).sort(), `postes de ${name}`).toEqual([...labels].sort());
+    return this;
+  }
+
+  canValidate(name: string, expected = true) {
+    expect(this.member(name).canValidate, `${name} peut valider`).toBe(expected);
+    return this;
+  }
+
+  holdersOf(post: string, names: string[]) {
+    const p = this.s.positions.find((x) => x.label === post);
+    expect(p, `poste ${post}`).toBeDefined();
+    expect(p!.holders.map((h) => h.memberName).sort()).toEqual([...names].sort());
+    return this;
+  }
+
+  postHistoryCount(post: string, n: number) {
+    expect(this.s.positions.find((x) => x.label === post)?.history).toHaveLength(n);
+    return this;
+  }
+
+  excessOf(name: string, amount: number) {
+    expect(this.member(name).excess, `excédent de ${name}`).toBe(amount);
+    return this;
+  }
+
+  withdrawal(id: Id, status: WithdrawalStatus) {
+    expect(this.s.withdrawals.find((w) => w.id === id)?.status).toBe(status);
+    return this;
+  }
+
+  withdrawalValidator(id: Id, name: string) {
+    expect(this.s.withdrawals.find((w) => w.id === id)?.validatorName).toBe(name);
+    return this;
+  }
+
+  change(id: Id, status: ChangeRequestStatus) {
+    expect(this.s.changes.find((q) => q.id === id)?.status).toBe(status);
+    return this;
+  }
+
+  changeBlockedBy(id: Id, code: ChangeRequestView["blockedBy"]) {
+    expect(this.s.changes.find((q) => q.id === id)?.blockedBy).toBe(code);
+    return this;
+  }
+
+  /** Conditions en vigueur ce mois-ci (R37). */
+  eventTerms(label: string, expected: { amount?: number; delay?: number; fixedShare?: number | null }) {
+    const e = this.s.events.find((x) => x.label === label);
+    expect(e, `événement ${label}`).toBeDefined();
+    const actual = { amount: e!.amount, delay: e!.delayMonths, fixedShare: e!.fixedShare };
+    expect(Object.fromEntries(Object.keys(expected).map((k) => [k, actual[k as keyof typeof actual]]))).toEqual(expected);
+    return this;
+  }
+
+  upcomingTerms(label: string, months: string[]) {
+    expect(this.s.events.find((x) => x.label === label)?.upcoming.map((u) => u.effectiveMonth)).toEqual(months);
+    return this;
+  }
+
+  corrections(expected: { name: string; old: number; new: number }[]) {
+    expect(this.s.corrections.map((c) => ({ name: c.memberName, old: c.oldAmount, new: c.newAmount }))).toEqual(expected);
+    return this;
+  }
+
+  journalCorrections(n: number) {
+    expect(this.s.journal.corrections).toHaveLength(n);
+    return this;
+  }
+
+  aidOrigin(aidId: Id, origin: AidView["origin"]) {
+    expect(this.s.aids.find((a) => a.id === aidId)?.origin).toBe(origin);
     return this;
   }
 
@@ -90,13 +170,6 @@ export class InsuranceTesterResult {
 
   memberCount(n: number) {
     expect(this.s.members).toHaveLength(n);
-    return this;
-  }
-
-  eventLocked(label: string, locked = true) {
-    const e = this.s.events.find((x) => x.label === label);
-    expect(e, `événement ${label}`).toBeDefined();
-    expect(e!.locked, `${label} verrouillé`).toBe(locked);
     return this;
   }
 
@@ -133,7 +206,7 @@ export class InsuranceTesterResult {
     return this;
   }
 
-  report(expected: Partial<Pick<AssociationSummary, "netBalance" | "negativeMembers" | "monthDeductions" | "deductions12" | "paidAmount12" | "paidCount12" | "assurableMembers" | "activeMembers" | "monthContributions" | "assurabilityRate">>) {
+  report(expected: Partial<Pick<AssociationSummary, "withdrawals12" | "netBalance" | "negativeMembers" | "monthDeductions" | "deductions12" | "paidAmount12" | "paidCount12" | "assurableMembers" | "activeMembers" | "monthContributions" | "assurabilityRate">>) {
     const picked = Object.fromEntries(Object.keys(expected).map((k) => [k, this.s.association[k as keyof AssociationSummary]]));
     expect(picked).toEqual(expected);
     return this;
@@ -144,7 +217,7 @@ export class InsuranceTesterResult {
     return this;
   }
 
-  memberMonth(name: string, month: Month, expected: Partial<{ contributions: number; deductions: number; balanceEnd: number; assurable: boolean; fundIn: number; fundBalanceEnd: number; opening: number }>) {
+  memberMonth(name: string, month: Month, expected: Partial<{ contributions: number; deductions: number; withdrawals: number; balanceEnd: number; assurable: boolean; fundIn: number; fundBalanceEnd: number; opening: number }>) {
     const line = this.s.memberSummaries.get(name)?.lines.find((l) => l.month === month);
     expect(line, `${name} ${month}`).toBeDefined();
     const picked = Object.fromEntries(Object.keys(expected).map((k) => [k, line![k as keyof typeof line]]));

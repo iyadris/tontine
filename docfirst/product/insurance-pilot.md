@@ -207,3 +207,40 @@ Confirmées le 2026-12-20 :
 5. On ne peut pas **antidater** un changement de plafond.
 6. Le **solde du fonds** d'un membre ne peut jamais devenir négatif (transfert de force majeure plafonné au solde).
 7. Le **compte assurance** d'un membre, lui, **peut** être négatif (déductions R14).
+
+## 11. Retours du premier test (décidés le 2026-12-23)
+
+> Ces règles **remplacent** R10, et la partie « poste » de R12, R13 et R16.
+
+### Postes du bureau
+
+- **R24.** Les **postes** se créent librement sur une page dédiée : libellé unique, et une case **« peut valider »**. Ajouter quelqu'un dans l'application en fait seulement un **membre** : le poste ne se choisit plus à l'ajout.
+- **R25.** Une **affectation** relie un membre actif à un poste, avec une **date de début** et, plus tard, une **date de fin** (incluse, jamais avant le début). Un membre peut tenir plusieurs postes ; un poste peut avoir plusieurs titulaires. Deux affectations du même membre au même poste ne se chevauchent pas. L'historique est conservé.
+- **R26.** Un **valideur** (aide, retrait, modification d'événement) est un membre actif qui tient, **à la date du jour**, un poste « peut valider ». Il ne peut pas être le bénéficiaire. L'écran demande toujours une confirmation qui affiche son nom.
+- **R27.** Reprise des anciennes bases : chaque ancien poste fixe devient un poste (Trésorier et Commissaire aux comptes « peuvent valider »), et chaque membre qui l'occupait y est affecté depuis le 1er jour de son mois d'entrée.
+
+### Corrections de saisie
+
+- **R28.** Une ligne saisie à la main (ouverture ou cotisation, assurance ou fonds) se **corrige** ou se **supprime** (nouveau montant 0), quel que soit le mois, avec un **motif obligatoire**.
+- **R29.** Chaque correction est gardée dans un **journal des corrections** : ligne, membre, mois, ancien montant, nouveau montant, motif, date. Les lignes créées par l'application (déductions d'aide, transferts, retraits) ne se corrigent pas.
+- **R30.** Une correction du fonds ne peut pas rendre le fonds d'un membre négatif, à aucun mois. On ne cotise pas avant son mois d'entrée.
+
+### Retrait d'excédent
+
+- **R31.** L'**excédent** d'un membre = `max(0, solde assurance − plafond du mois)`.
+- **R32.** L'utilisateur saisit une **demande de retrait** pour un membre : montant > 0, au plus l'excédent moins les retraits déjà en cours pour ce membre.
+- **R33.** La demande est **validée** par un valideur (R26), puis **décaissée** : un mouvement `WITHDRAWAL` diminue le compte assurance. À chaque étape, on revérifie que le montant ne dépasse pas l'excédent du moment : un retrait ne fait jamais passer le solde sous le plafond. Elle peut être rejetée avec un motif.
+- **R34.** Tous les retraits restent visibles (historique), et apparaissent dans le journal du mois et la fiche du membre.
+
+### Modification d'un événement assurable
+
+- **R35.** Le montant, le délai et la part fixe d'un événement ne se modifient plus directement : on crée une **demande de modification** qui s'applique **à partir d'un mois choisi** (le mois courant ou un mois futur). Le libellé, la date d'activation et le statut restent modifiables directement. **R10 (verrou) est supprimée.**
+- **R36.** Une demande est **éligible** si son mois d'effet n'est pas passé, si elle change vraiment quelque chose, et s'il n'y a pas déjà une demande en attente pour cet événement.
+- **R37.** Un menu liste les demandes de modification. Un valideur (R26) **applique** une demande éligible : une nouvelle version des conditions de l'événement entre en vigueur au mois d'effet (même principe que le plafond, historique conservé). Il peut aussi la rejeter avec un motif.
+- **R38.** Une aide suit les conditions **en vigueur au mois de la date de l'événement** (délai proposé et montant). Les aides déjà encaissées gardent leur photo (R15).
+
+### Reprise d'une association existante
+
+- **R39.** L'import des membres se fait pour un **mois de démarrage** et prend, par ligne : nom, téléphone, **solde assurance**, **solde fonds**, **poste** et **date de prise de poste** (facultatifs). Le solde fonds devient un mouvement `OPENING` du fonds.
+- **R40.** L'**historique des cotisations** des mois passés s'importe (membre, mois, assurance, fonds), à partir du mois d'entrée de chaque membre.
+- **R41.** Les **aides en cours** se reprennent : événement, bénéficiaire, date, mois d'encaissement, délai, part par membre et montant versé. Elles comptent dans la valeur assurable (R1) mais **ne créent aucune déduction** : les soldes d'ouverture en tiennent déjà compte.

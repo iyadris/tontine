@@ -1,15 +1,14 @@
 import type { Client, InStatement, ResultSet } from "@libsql/client";
-import type { Repositories, UnitOfWork } from "../../application/spi";
-import type { Month } from "../../domain/month";
+import type { MovementFilter, Repositories, UnitOfWork } from "../../application/spi";
 import { RowConverter } from "../converter/row-converter";
-import { SCHEMA } from "./schema";
+import { FUND_MOVEMENT_INDEX, fundMovementTable, INSURANCE_MOVEMENT_INDEX, insuranceMovementTable, SCHEMA } from "./schema";
 
 /** Client ou transaction : les deux exécutent du SQL. */
 interface Executor {
   execute(stmt: InStatement): Promise<ResultSet>;
 }
 
-function movementFilter(filter?: { memberId?: string; month?: Month }) {
+function movementFilter(filter?: MovementFilter) {
   const where: string[] = [];
   const args: string[] = [];
   if (filter?.memberId) (where.push("member_id = ?"), args.push(filter.memberId));
@@ -29,9 +28,32 @@ function repositories(db: Executor): Repositories {
       get: (id) => one("SELECT * FROM member WHERE id = ?", RowConverter.member, [id]),
       save: async (m) => {
         await db.execute({
-          sql: `INSERT INTO member (id, name, phone, status, role, joined_month, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET name = excluded.name, phone = excluded.phone, status = excluded.status, role = excluded.role`,
-          args: [m.id, m.name, m.phone, m.status, m.role, m.joinedMonth, m.createdAt],
+          sql: `INSERT INTO member (id, name, phone, status, joined_month, created_at) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET name = excluded.name, phone = excluded.phone, status = excluded.status`,
+          args: [m.id, m.name, m.phone, m.status, m.joinedMonth, m.createdAt],
+        });
+      },
+    },
+    positions: {
+      list: () => all("SELECT * FROM position", RowConverter.position),
+      get: (id) => one("SELECT * FROM position WHERE id = ?", RowConverter.position, [id]),
+      findByLabel: (label) => one("SELECT * FROM position WHERE lower(label) = lower(?)", RowConverter.position, [label]),
+      save: async (p) => {
+        await db.execute({
+          sql: `INSERT INTO position (id, label, can_validate, created_at) VALUES (?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET label = excluded.label, can_validate = excluded.can_validate`,
+          args: [p.id, p.label, p.canValidate ? 1 : 0, p.createdAt],
+        });
+      },
+    },
+    assignments: {
+      list: () => all("SELECT * FROM position_assignment", RowConverter.assignment),
+      get: (id) => one("SELECT * FROM position_assignment WHERE id = ?", RowConverter.assignment, [id]),
+      save: async (a) => {
+        await db.execute({
+          sql: `INSERT INTO position_assignment (id, position_id, member_id, start_date, end_date, created_at) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET end_date = excluded.end_date`,
+          args: [a.id, a.positionId, a.memberId, a.startDate, a.endDate, a.createdAt],
         });
       },
     },
@@ -59,16 +81,76 @@ function repositories(db: Executor): Repositories {
         });
       },
     },
+    eventTerms: {
+      list: () => all("SELECT * FROM event_terms", RowConverter.eventTerms),
+      save: async (v) => {
+        await db.execute({
+          sql: `INSERT INTO event_terms (id, event_id, effective_month, amount, delay_months, fixed_share, change_request_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(event_id, effective_month) DO UPDATE SET amount = excluded.amount, delay_months = excluded.delay_months,
+                  fixed_share = excluded.fixed_share, change_request_id = excluded.change_request_id, created_at = excluded.created_at`,
+          args: [v.id, v.eventId, v.effectiveMonth, v.amount, v.delayMonths, v.fixedShare, v.changeRequestId, v.createdAt],
+        });
+      },
+    },
+    changeRequests: {
+      list: () => all("SELECT * FROM event_change_request", RowConverter.changeRequest),
+      get: (id) => one("SELECT * FROM event_change_request WHERE id = ?", RowConverter.changeRequest, [id]),
+      save: async (q) => {
+        await db.execute({
+          sql: `INSERT INTO event_change_request (id, event_id, effective_month, amount, delay_months, fixed_share, reason, status, created_at,
+                  validator_id, applied_at, rejected_by_id, rejection_reason, rejected_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET status = excluded.status, validator_id = excluded.validator_id, applied_at = excluded.applied_at,
+                  rejected_by_id = excluded.rejected_by_id, rejection_reason = excluded.rejection_reason, rejected_at = excluded.rejected_at`,
+          args: [
+            q.id, q.eventId, q.effectiveMonth, q.amount, q.delayMonths, q.fixedShare, q.reason, q.status, q.createdAt,
+            q.validatorId, q.appliedAt, q.rejectedById, q.rejectionReason, q.rejectedAt,
+          ],
+        });
+      },
+    },
+    withdrawals: {
+      list: () => all("SELECT * FROM withdrawal", RowConverter.withdrawal),
+      get: (id) => one("SELECT * FROM withdrawal WHERE id = ?", RowConverter.withdrawal, [id]),
+      save: async (w) => {
+        await db.execute({
+          sql: `INSERT INTO withdrawal (id, member_id, amount, note, status, created_at, validator_id, validated_at, rejected_by_id,
+                  rejection_reason, rejected_at, paid_at, paid_month)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET status = excluded.status, validator_id = excluded.validator_id, validated_at = excluded.validated_at,
+                  rejected_by_id = excluded.rejected_by_id, rejection_reason = excluded.rejection_reason, rejected_at = excluded.rejected_at,
+                  paid_at = excluded.paid_at, paid_month = excluded.paid_month`,
+          args: [
+            w.id, w.memberId, w.amount, w.note, w.status, w.createdAt, w.validatorId, w.validatedAt, w.rejectedById,
+            w.rejectionReason, w.rejectedAt, w.paidAt, w.paidMonth,
+          ],
+        });
+      },
+    },
+    corrections: {
+      list: (f) =>
+        f?.month
+          ? all("SELECT * FROM correction WHERE month = ? ORDER BY at", RowConverter.correction, [f.month])
+          : all("SELECT * FROM correction ORDER BY at", RowConverter.correction),
+      add: async (c) => {
+        await db.execute({
+          sql: `INSERT INTO correction (id, ledger, movement_id, member_id, month, movement_type, old_amount, new_amount, reason, at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [c.id, c.ledger, c.movementId, c.memberId, c.month, c.movementType, c.oldAmount, c.newAmount, c.reason, c.at],
+        });
+      },
+    },
     aids: {
       list: () => all("SELECT * FROM aid_request", RowConverter.aid),
       get: (id) => one("SELECT * FROM aid_request WHERE id = ?", RowConverter.aid, [id]),
       save: async (a) => {
         const p = a.payout;
         await db.execute({
-          sql: `INSERT INTO aid_request (id, event_id, member_id, event_date, delay_months, status, balance_at_submission, validator_id, validated_at,
+          sql: `INSERT INTO aid_request (id, origin, event_id, member_id, event_date, delay_months, status, balance_at_submission, validator_id, validated_at,
                   rejected_by_id, rejection_reason, rejected_at, payout_share, payout_active_members, payout_paid_amount,
                   payout_paid_month, payout_end_month, payout_paid_at, payout_fixed_share, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET status = excluded.status, validator_id = excluded.validator_id,
                   validated_at = excluded.validated_at, rejected_by_id = excluded.rejected_by_id,
                   rejection_reason = excluded.rejection_reason, rejected_at = excluded.rejected_at,
@@ -77,7 +159,7 @@ function repositories(db: Executor): Repositories {
                   payout_end_month = excluded.payout_end_month, payout_paid_at = excluded.payout_paid_at,
                   payout_fixed_share = excluded.payout_fixed_share`,
           args: [
-            a.id, a.eventId, a.memberId, a.eventDate, a.delayMonths, a.status, a.balanceAtSubmission, a.validatorId, a.validatedAt,
+            a.id, a.origin, a.eventId, a.memberId, a.eventDate, a.delayMonths, a.status, a.balanceAtSubmission, a.validatorId, a.validatedAt,
             a.rejectedById, a.rejectionReason, a.rejectedAt, p?.sharePerMember ?? null, p?.activeMembers ?? null,
             p?.paidAmount ?? null, p?.paidMonth ?? null, p?.endMonth ?? null, p?.paidAt ?? null,
             p ? (p.fixedShare ? 1 : 0) : null, a.createdAt,
@@ -90,6 +172,9 @@ function repositories(db: Executor): Repositories {
         const { where, args } = movementFilter(f);
         return all(`SELECT * FROM insurance_movement ${where} ORDER BY at`, RowConverter.insuranceMovement, args);
       },
+      get: (id) => one("SELECT * FROM insurance_movement WHERE id = ?", RowConverter.insuranceMovement, [id]),
+      setAmount: async (id, amount) => void (await db.execute({ sql: "UPDATE insurance_movement SET amount = ? WHERE id = ?", args: [amount, id] })),
+      remove: async (id) => void (await db.execute({ sql: "DELETE FROM insurance_movement WHERE id = ?", args: [id] })),
       add: async (ms) => {
         for (const m of ms) {
           await db.execute({
@@ -115,6 +200,9 @@ function repositories(db: Executor): Repositories {
         const { where, args } = movementFilter(f);
         return all(`SELECT * FROM fund_movement ${where} ORDER BY at`, RowConverter.fundMovement, args);
       },
+      get: (id) => one("SELECT * FROM fund_movement WHERE id = ?", RowConverter.fundMovement, [id]),
+      setAmount: async (id, amount) => void (await db.execute({ sql: "UPDATE fund_movement SET amount = ? WHERE id = ?", args: [amount, id] })),
+      remove: async (id) => void (await db.execute({ sql: "DELETE FROM fund_movement WHERE id = ?", args: [id] })),
       add: async (ms) => {
         for (const m of ms) {
           await db.execute({
@@ -127,17 +215,73 @@ function repositories(db: Executor): Repositories {
   };
 }
 
+const columnsOf = async (client: Client, table: string) =>
+  (await client.execute(`PRAGMA table_info(${table})`)).rows.map((r) => String(r.name));
+
+const tableSql = async (client: Client, table: string) =>
+  String((await client.execute({ sql: "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", args: [table] })).rows[0]?.sql ?? "");
+
+/** SQLite ne modifie pas un CHECK : on reconstruit la table (copie, suppression, renommage), en une transaction. */
+async function rebuild(client: Client, table: string, create: (name: string) => string, index: string, columns: string) {
+  await client.batch(
+    [
+      create(`${table}_new`),
+      `INSERT INTO ${table}_new (${columns}) SELECT ${columns} FROM ${table}`,
+      `DROP TABLE ${table}`,
+      `ALTER TABLE ${table}_new RENAME TO ${table}`,
+      index,
+    ],
+    "write",
+  );
+}
+
+/** R27 : anciens postes fixes → postes et affectations datées du 1er jour du mois d'entrée. */
+const LEGACY_POSITIONS: [role: string, label: string, canValidate: boolean][] = [
+  ["PRESIDENT", "Président", false],
+  ["TREASURER", "Trésorier", true],
+  ["SECRETARY_GENERAL", "Secrétaire général", false],
+  ["AUDITOR", "Commissaire aux comptes", true],
+  ["CENSOR", "Censeur", false],
+];
+
+async function convertLegacyRoles(client: Client) {
+  if (!(await columnsOf(client, "member")).includes("role")) return;
+  const holders = (await client.execute("SELECT id, role, joined_month FROM member WHERE role <> 'MEMBER'")).rows;
+  if (holders.length === 0) return;
+  const now = new Date().toISOString();
+  const statements: InStatement[] = [];
+  for (const [role, label, canValidate] of LEGACY_POSITIONS) {
+    const members = holders.filter((h) => String(h.role) === role);
+    if (members.length === 0) continue;
+    const existing = (await client.execute({ sql: "SELECT id FROM position WHERE lower(label) = lower(?)", args: [label] })).rows[0];
+    const positionId = existing ? String(existing.id) : crypto.randomUUID();
+    if (!existing)
+      statements.push({ sql: "INSERT INTO position (id, label, can_validate, created_at) VALUES (?, ?, ?, ?)", args: [positionId, label, canValidate ? 1 : 0, now] });
+    for (const m of members)
+      statements.push({
+        sql: "INSERT INTO position_assignment (id, position_id, member_id, start_date, end_date, created_at) VALUES (?, ?, ?, ?, NULL, ?)",
+        args: [crypto.randomUUID(), positionId, String(m.id), `${String(m.joined_month)}-01`, now],
+      });
+  }
+  statements.push("UPDATE member SET role = 'MEMBER'");
+  await client.batch(statements, "write");
+}
+
 export async function migrate(client: Client): Promise<void> {
   await client.batch(SCHEMA, "write");
-  // Bases créées avant l'ajout des rôles : ajoute la colonne si elle manque.
-  const columns = (await client.execute("PRAGMA table_info(member)")).rows.map((r) => String(r.name));
-  if (!columns.includes("role")) await client.execute("ALTER TABLE member ADD COLUMN role TEXT NOT NULL DEFAULT 'MEMBER'");
   // Demandes créées avant le délai par demande : on reprend le délai de leur événement.
-  const aidColumns = (await client.execute("PRAGMA table_info(aid_request)")).rows.map((r) => String(r.name));
+  const aidColumns = await columnsOf(client, "aid_request");
   if (!aidColumns.includes("delay_months")) await client.execute("ALTER TABLE aid_request ADD COLUMN delay_months INTEGER");
+  if (!aidColumns.includes("origin")) await client.execute("ALTER TABLE aid_request ADD COLUMN origin TEXT NOT NULL DEFAULT 'REQUEST'");
   await client.execute(
     "UPDATE aid_request SET delay_months = (SELECT delay_months FROM insurable_event e WHERE e.id = aid_request.event_id) WHERE delay_months IS NULL",
   );
+  // Nouveaux types de mouvement (retrait R33, ouverture du fonds R39).
+  if (!(await tableSql(client, "insurance_movement")).includes("WITHDRAWAL"))
+    await rebuild(client, "insurance_movement", insuranceMovementTable, INSURANCE_MOVEMENT_INDEX, "id, member_id, month, at, type, amount, aid_id, fund_movement_id, note");
+  if (!(await tableSql(client, "fund_movement")).includes("'OPENING'"))
+    await rebuild(client, "fund_movement", fundMovementTable, FUND_MOVEMENT_INDEX, "id, member_id, month, at, type, amount, note");
+  await convertLegacyRoles(client);
 }
 
 /** Adapter SPI libsql : SQL explicite, écritures en transaction. */

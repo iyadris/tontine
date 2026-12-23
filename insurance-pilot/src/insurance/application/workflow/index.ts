@@ -2,9 +2,11 @@ import type { InsuranceApis } from "../api";
 import { aidRequestWorkflow } from "./aids";
 import { insuranceConfigWorkflow } from "./config";
 import type { WorkflowContext } from "./context";
-import { insurableEventWorkflow } from "./events";
+import { eventChangeWorkflow, insurableEventWorkflow } from "./events";
 import { contributionWorkflow, memberWorkflow } from "./members";
+import { positionWorkflow } from "./positions";
 import { insuranceReportWorkflow } from "./reports";
+import { withdrawalWorkflow } from "./withdrawals";
 
 export type { WorkflowContext } from "./context";
 
@@ -13,9 +15,12 @@ export function insuranceApis(ctx: WorkflowContext): InsuranceApis {
   return {
     config: insuranceConfigWorkflow(ctx),
     events: insurableEventWorkflow(ctx),
+    changes: eventChangeWorkflow(ctx),
     members: memberWorkflow(ctx),
+    positions: positionWorkflow(ctx),
     contributions: contributionWorkflow(ctx),
     aids: aidRequestWorkflow(ctx),
+    withdrawals: withdrawalWorkflow(ctx),
     reports: insuranceReportWorkflow(ctx),
   };
 }

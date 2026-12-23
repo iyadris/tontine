@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { InsuranceTester } from "../tester/insurance-tester";
 
 /**
@@ -111,46 +111,55 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       (await tester.result()).payout(aid, { share: 5_000, paid: 20_000, activeMembers: 4 }).balanceOf("Joseph", 5_000);
     });
 
-    it("INS-08 un événement avec une demande ouverte est verrouillé ; seul le libellé change (R10)", async () => {
-      // GIVEN une demande en attente
-      await tester.members(["Amina", "Paul"]);
-      await tester.event("Mariage", { amount: 40_000, delay: 2 });
-      await tester.requestAid("Mariage", "Amina");
-
-      // WHEN / THEN
-      await tester.expectError("EVENT_LOCKED", () => tester.updateEvent("Mariage", { amount: 60_000 }));
-      await tester.updateEvent("Mariage", { label: "Mariage civil" });
-      (await tester.result()).eventLocked("Mariage civil").eventAmount("Mariage civil", 40_000);
-    });
-
-    it("INS-09 le verrou tombe à la fin du délai de l'aide encaissée (R10)", async () => {
-      // GIVEN une aide encaissée en janvier, délai 2
+    it("INS-08 montant, délai et part ne se modifient que par une demande ; le libellé se modifie directement (R35)", async () => {
+      // GIVEN une demande d'aide en attente sur « Mariage »
       await tester.members(["Amina", "Paul"]);
       await tester.roles({ Paul: "TREASURER" });
       await tester.event("Mariage", { amount: 40_000, delay: 2 });
-      await tester.paidAid("Mariage", "Amina", "Paul");
-      (await tester.result()).eventLocked("Mariage");
+      await tester.requestAid("Mariage", "Amina");
 
-      // WHEN on arrive en mars
-      tester.today("2026-03-01");
+      // WHEN on renomme, et on demande un nouveau montant pour ce mois-ci
+      await tester.updateEvent("Mariage", { label: "Mariage civil" });
+      const change = await tester.requestChange("Mariage civil", "2026-01", { amount: 60_000 }, "Hausse votée en AG");
 
-      // THEN on peut le modifier
-      await tester.updateEvent("Mariage", { amount: 60_000 });
-      (await tester.result()).eventLocked("Mariage", false).eventAmount("Mariage", 60_000);
+      // THEN rien ne change tant que la demande n'est pas appliquée
+      (await tester.result()).change(change, "PENDING").eventAmount("Mariage civil", 40_000);
+      await tester.applyChange(change, "Paul");
+      (await tester.result()).change(change, "APPLIED").eventTerms("Mariage civil", { amount: 60_000, delay: 2 });
     });
 
-    it("INS-10 modifier le montant après coup ne change pas une aide déjà encaissée (R15)", async () => {
-      // GIVEN une aide encaissée (délai 0 : pas de verrou)
+    it("INS-09 une demande appliquée vaut à partir de son mois d'effet ; avant, les anciennes conditions restent (R37, R38)", async () => {
+      // GIVEN
+      await tester.members(["Amina", "Paul"]);
+      await tester.roles({ Paul: "TREASURER" });
+      await tester.event("Mariage", { amount: 40_000, delay: 2 });
+
+      // WHEN on passe à 60 000 sur 3 mois à partir de mars
+      await tester.changeEvent("Mariage", "2026-03", { amount: 60_000, delay: 3 }, "Paul");
+
+      // THEN en janvier, rien ne change ; une aide pour un événement de février garde 40 000 et 2 mois
+      (await tester.result()).eventTerms("Mariage", { amount: 40_000, delay: 2 }).upcomingTerms("Mariage", ["2026-03"]);
+      const feb = await tester.requestAid("Mariage", "Amina", "2026-01-20");
+      (await tester.result()).aidDelay(feb, 2, 2);
+
+      // THEN en mars, les nouvelles conditions s'appliquent
+      tester.today("2026-03-02");
+      const mar = await tester.requestAid("Mariage", "Amina", "2026-03-01");
+      (await tester.result()).eventTerms("Mariage", { amount: 60_000, delay: 3 }).aidDelay(mar, 3, 3).upcomingTerms("Mariage", []);
+    });
+
+    it("INS-10 une modification appliquée ne change pas une aide déjà encaissée (R15)", async () => {
+      // GIVEN une aide encaissée
       await tester.members(["Amina", "Paul"]);
       await tester.roles({ Paul: "TREASURER" });
       await tester.event("Collation", { amount: 10_000, delay: 0 });
       const aid = await tester.paidAid("Collation", "Amina", "Paul");
 
-      // WHEN le montant de l'événement double
-      await tester.updateEvent("Collation", { amount: 20_000 });
+      // WHEN le montant double à partir de ce mois
+      await tester.changeEvent("Collation", "2026-01", { amount: 20_000 }, "Paul");
 
       // THEN la photo reste celle de l'encaissement
-      (await tester.result()).payout(aid, { share: 5_000, paid: 10_000, activeMembers: 2 }).balanceOf("Paul", -5_000);
+      (await tester.result()).payout(aid, { share: 5_000, paid: 10_000, activeMembers: 2 }).balanceOf("Paul", -5_000).eventAmount("Collation", 20_000);
     });
 
     // ---------- Demandes d'aide ----------
@@ -359,7 +368,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.validateAid(a3, "Paul");
 
       // THEN
-      (await tester.result()).validatorOf(a1, "Clarisse").validatorOf(a2, "Clarisse").validatorOf(a3, "Paul").memberRole("Joseph", "AUDITOR");
+      (await tester.result()).validatorOf(a1, "Clarisse").validatorOf(a2, "Clarisse").validatorOf(a3, "Paul").positionsOf("Joseph", ["Commissaire aux comptes"]);
     });
 
     it("INS-24 un trésorier bénéficiaire ne valide pas sa propre demande (R12)", async () => {
@@ -370,13 +379,25 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.expectError("VALIDATOR_IS_BENEFICIARY", () => tester.validateAid(aid, "Paul"));
     });
 
-    it("INS-25 l'import et l'ajout fixent le poste, « membre » par défaut", async () => {
-      await tester.importMembers("2026-01", [
-        { name: "Amina", opening: 0, role: "AUDITOR" },
+    it("INS-25 ajouter quelqu'un en fait un membre sans poste ; l'import peut affecter un poste daté (R24, R39)", async () => {
+      // GIVEN
+      tester.today("2026-03-10");
+      await tester.post("Commissaire aux comptes", true);
+
+      // WHEN
+      await tester.importMembers("2026-02", [
+        { name: "Amina", opening: 0, post: "Commissaire aux comptes", since: "2025-06-01" },
         { name: "Paul", opening: 0 },
       ]);
-      await tester.member("Clarisse", { role: "SECRETARY_GENERAL" });
-      (await tester.result()).memberRole("Amina", "AUDITOR").memberRole("Paul", "MEMBER").memberRole("Clarisse", "SECRETARY_GENERAL");
+      await tester.member("Clarisse");
+
+      // THEN
+      (await tester.result())
+        .positionsOf("Amina", ["Commissaire aux comptes"])
+        .canValidate("Amina")
+        .positionsOf("Paul", [])
+        .positionsOf("Clarisse", [])
+        .canValidate("Clarisse", false);
     });
     // ---------- Délai revu par demande (R11b) ----------
 
@@ -408,12 +429,325 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
       // THEN la part (10k) ne compte que janvier et février
       tester.today("2026-03-10");
-      await tester.updateEvent("Décès", { amount: 25_000 });
       (await tester.result())
         .aidDelay(aid, 2, 4)
         .payout(aid, { share: 10_000, paid: 20_000, activeMembers: 2, endMonth: "2026-03" })
         .assurableValueIs(50_000)
-        .eventLocked("Décès", false);
+        .eventTerms("Décès", { delay: 4 });
+    });
+
+    // ---------- Postes du bureau (R24 à R27) ----------
+
+    it("INS-29 seul un poste « peut valider » donne le droit de valider (R24, R26)", async () => {
+      // GIVEN Paul est président (sans droit de validation)
+      await tester.members(["Amina", "Paul"]);
+      await tester.post("Président");
+      await tester.assign("Paul", "Président");
+      await tester.event("Décès", { amount: 10_000, delay: 1 });
+      const aid = await tester.requestAid("Décès", "Amina");
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateAid(aid, "Paul"));
+
+      // WHEN le poste reçoit le droit de valider
+      await tester.updatePost("Président", { canValidate: true });
+
+      // THEN
+      await tester.validateAid(aid, "Paul");
+      (await tester.result()).aid(aid, "VALIDATED").canValidate("Paul").holdersOf("Président", ["Paul"]);
+    });
+
+    it("INS-30 après la date de fin de son poste, un membre ne valide plus ; l'historique reste (R25, R26)", async () => {
+      // GIVEN Paul trésorier du 1er au 31 janvier
+      await tester.members(["Amina", "Paul"]);
+      await tester.post("Trésorier", true);
+      const a = await tester.assign("Paul", "Trésorier", "2026-01-01");
+      await tester.endAssignment(a, "2026-01-31");
+      await tester.event("Décès", { amount: 10_000, delay: 1 });
+
+      // WHEN on est le 1er février
+      tester.today("2026-02-01");
+      const aid = await tester.requestAid("Décès", "Amina");
+
+      // THEN
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateAid(aid, "Paul"));
+      (await tester.result()).canValidate("Paul", false).holdersOf("Trésorier", []).postHistoryCount("Trésorier", 1);
+    });
+
+    it("INS-31 pas de chevauchement sur un même poste, pas de fin avant le début, libellé unique (R24, R25)", async () => {
+      await tester.members(["Paul"]);
+      await tester.post("Trésorier", true);
+      await tester.expectError("POSITION_LABEL_TAKEN", () => tester.post("trésorier"));
+      const a = await tester.assign("Paul", "Trésorier", "2026-01-01");
+      await tester.expectError("ASSIGNMENT_OVERLAP", () => tester.assign("Paul", "Trésorier", "2026-03-01"));
+      await tester.expectError("INVALID_PERIOD", () => tester.endAssignment(a, "2025-12-31"));
+      await tester.endAssignment(a, "2026-02-28");
+      await tester.expectError("ASSIGNMENT_ENDED", () => tester.endAssignment(a, "2026-03-31"));
+      await tester.assign("Paul", "Trésorier", "2026-03-01");
+      (await tester.result()).postHistoryCount("Trésorier", 2);
+    });
+
+    it("INS-32 un membre tient plusieurs postes ; une affectation future ne compte pas encore (R25)", async () => {
+      await tester.members(["Amina"]);
+      await tester.post("Président");
+      await tester.post("Commissaire aux comptes", true);
+      await tester.assign("Amina", "Président", "2026-01-01");
+      await tester.assign("Amina", "Commissaire aux comptes", "2026-02-01");
+      (await tester.result()).positionsOf("Amina", ["Président"]).canValidate("Amina", false);
+      tester.today("2026-02-01");
+      (await tester.result()).positionsOf("Amina", ["Président", "Commissaire aux comptes"]).canValidate("Amina");
+    });
+
+    it("INS-33 un membre inactif ne valide pas et ne reçoit pas de poste (R25, R26)", async () => {
+      await tester.members(["Amina", "Paul", "Clarisse"]);
+      await tester.roles({ Paul: "TREASURER" });
+      await tester.event("Décès", { amount: 10_000, delay: 1 });
+      const aid = await tester.requestAid("Décès", "Amina");
+      await tester.deactivate("Paul");
+      await tester.deactivate("Clarisse");
+      await tester.expectError("MEMBER_INACTIVE", () => tester.validateAid(aid, "Paul"));
+      await tester.expectError("MEMBER_INACTIVE", () => tester.assign("Clarisse", "Trésorier"));
+      (await tester.result()).canValidate("Paul", false);
+    });
+
+    // ---------- Corrections de saisie (R28 à R30) ----------
+
+    it("INS-34 corriger une cotisation change le solde et laisse une trace (R28, R29)", async () => {
+      // GIVEN 6 000 saisis au lieu de 5 000
+      await tester.ceiling("2026-01", 5_000);
+      await tester.members(["Amina"]);
+      await tester.contribute("2026-01", "Amina", { insurance: 6_000 });
+
+      // WHEN
+      await tester.correct("Amina", "2026-01", "INSURANCE", 5_000, "faute de frappe");
+
+      // THEN
+      (await tester.result())
+        .balanceOf("Amina", 5_000)
+        .memberMonth("Amina", "2026-01", { contributions: 5_000 })
+        .corrections([{ name: "Amina", old: 6_000, new: 5_000 }])
+        .journalCorrections(1);
+    });
+
+    it("INS-35 supprimer une ligne = nouveau montant 0 ; motif obligatoire ; montant identique refusé (R28)", async () => {
+      await tester.fund(2_000);
+      await tester.members(["Amina"]);
+      await tester.contribute("2026-01", "Amina", { insurance: 3_000, fund: 2_000 });
+      await tester.expectError("REQUIRED_FIELD", () => tester.correct("Amina", "2026-01", "FUND", 1_000, "  "));
+      await tester.expectError("CORRECTION_UNCHANGED", () => tester.correct("Amina", "2026-01", "FUND", 2_000));
+      await tester.correct("Amina", "2026-01", "FUND", 0, "saisi sur le mauvais membre");
+      (await tester.result()).fundBalanceOf("Amina", 0).balanceOf("Amina", 3_000).corrections([{ name: "Amina", old: 2_000, new: 0 }]);
+      expect((await tester.correctableLines("2026-01")).map((l) => l.ledger)).toEqual(["INSURANCE"]);
+    });
+
+    it("INS-36 une correction ne peut pas rendre le fonds d'un membre négatif (R30)", async () => {
+      // GIVEN 4 000 au fonds, dont 3 000 transférés en force majeure
+      await tester.fund(2_000);
+      await tester.members(["Amina"]);
+      await tester.contribute("2026-01", "Amina", { fund: 4_000 });
+      await tester.transferFund("Amina", 3_000);
+
+      // WHEN / THEN
+      await tester.expectError("CORRECTION_FUND_NEGATIVE", () => tester.correct("Amina", "2026-01", "FUND", 2_000));
+      await tester.correct("Amina", "2026-01", "FUND", 3_000);
+      (await tester.result()).fundBalanceOf("Amina", 0);
+    });
+
+    it("INS-37 seules les lignes saisies à la main se corrigent ; on ne cotise pas avant son mois d'entrée (R29, R30)", async () => {
+      // GIVEN une ouverture, une cotisation et une déduction d'aide en janvier
+      await tester.ceiling("2026-01", 1_000);
+      await tester.member("Amina", { opening: 10_000 });
+      await tester.member("Paul", { opening: 10_000 });
+      await tester.roles({ Paul: "TREASURER" });
+      await tester.contribute("2026-01", "Amina", { insurance: 2_000 });
+      await tester.event("Décès", { amount: 2_000, delay: 1 });
+      await tester.paidAid("Décès", "Amina", "Paul");
+
+      // THEN les déductions ne sont pas proposées ; l'ouverture se corrige
+      const lines = await tester.correctableLines("2026-01");
+      expect(lines.map((l) => `${l.memberName}:${l.type}`)).toEqual(["Amina:OPENING", "Amina:CONTRIBUTION", "Paul:OPENING"]);
+      await tester.correct("Amina", "2026-01", "INSURANCE", 12_000, "solde de départ revu", "OPENING");
+      (await tester.result()).balanceOf("Amina", 13_000);
+
+      // AND un membre entré en février ne cotise pas en janvier
+      tester.today("2026-02-10");
+      await tester.member("Clarisse", { joinedMonth: "2026-02" });
+      await tester.expectError("CONTRIBUTION_BEFORE_JOIN", () => tester.contribute("2026-01", "Clarisse", { insurance: 1_000 }));
+    });
+
+    // ---------- Retrait d'excédent (R31 à R34) ----------
+
+    it("INS-38 l'excédent est ce qui dépasse le plafond du mois (R31)", async () => {
+      await tester.ceiling("2026-01", 50_000);
+      await tester.member("Amina", { opening: 65_000 });
+      await tester.member("Paul", { opening: 40_000 });
+      (await tester.result()).excessOf("Amina", 15_000).excessOf("Paul", 0);
+    });
+
+    it("INS-39 un retrait validé puis décaissé baisse le solde et reste dans l'historique (R32 à R34)", async () => {
+      // GIVEN Amina a 15 000 au-dessus du plafond
+      await tester.ceiling("2026-01", 50_000);
+      await tester.member("Amina", { opening: 65_000 });
+      await tester.member("Paul", { opening: 50_000 });
+      await tester.roles({ Paul: "TREASURER" });
+
+      // WHEN
+      const w = await tester.requestWithdrawal("Amina", 10_000, "Rentrée scolaire");
+      await tester.validateWithdrawal(w, "Paul");
+      await tester.payWithdrawal(w);
+
+      // THEN
+      (await tester.result())
+        .withdrawal(w, "PAID")
+        .withdrawalValidator(w, "Paul")
+        .balanceOf("Amina", 55_000)
+        .excessOf("Amina", 5_000)
+        .assurable("Amina")
+        .memberMonth("Amina", "2026-01", { withdrawals: 10_000, balanceEnd: 55_000 })
+        .journalTotal("WITHDRAWAL", 10_000)
+        .report({ withdrawals12: 10_000 });
+    });
+
+    it("INS-40 on ne retire pas plus que l'excédent, retraits en cours compris (R32)", async () => {
+      await tester.ceiling("2026-01", 50_000);
+      await tester.member("Amina", { opening: 65_000 });
+      await tester.expectError("WITHDRAWAL_EXCEEDS_EXCESS", () => tester.requestWithdrawal("Amina", 15_001));
+      await tester.requestWithdrawal("Amina", 10_000);
+      await tester.expectError("WITHDRAWAL_EXCEEDS_EXCESS", () => tester.requestWithdrawal("Amina", 6_000));
+      await tester.requestWithdrawal("Amina", 5_000);
+    });
+
+    it("INS-41 au décaissement l'excédent est revérifié ; valideur autorisé, jamais le bénéficiaire (R26, R33)", async () => {
+      // GIVEN un retrait de 10 000 sur 15 000 d'excédent
+      await tester.ceiling("2026-01", 50_000);
+      await tester.member("Amina", { opening: 65_000 });
+      await tester.member("Paul", { opening: 50_000 });
+      await tester.member("Clarisse", { opening: 50_000 });
+      await tester.roles({ Paul: "TREASURER", Amina: "AUDITOR" });
+      const w = await tester.requestWithdrawal("Amina", 10_000);
+      await tester.expectError("REQUEST_NOT_VALIDATED", () => tester.payWithdrawal(w));
+      await tester.expectError("VALIDATOR_IS_BENEFICIARY", () => tester.validateWithdrawal(w, "Amina"));
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateWithdrawal(w, "Clarisse"));
+      await tester.validateWithdrawal(w, "Paul");
+
+      // WHEN le plafond monte à 60 000 ce mois-ci : l'excédent tombe à 5 000
+      await tester.ceiling("2026-01", 60_000);
+
+      // THEN
+      await tester.expectError("WITHDRAWAL_EXCEEDS_EXCESS", () => tester.payWithdrawal(w));
+      await tester.rejectWithdrawal(w, "Paul", "Plafond relevé");
+      await tester.expectError("REQUEST_CLOSED", () => tester.payWithdrawal(w));
+      (await tester.result()).withdrawal(w, "REJECTED").balanceOf("Amina", 65_000);
+    });
+
+    // ---------- Modification d'un événement (R35 à R38) ----------
+
+    it("INS-42 une demande de modification : pas antidatée, change quelque chose, une seule à la fois (R36)", async () => {
+      tester.today("2026-03-10");
+      await tester.event("Décès", { amount: 100_000, delay: 6 });
+      await tester.expectError("CHANGE_BACKDATED", () => tester.requestChange("Décès", "2026-02", { amount: 120_000 }));
+      await tester.expectError("CHANGE_UNCHANGED", () => tester.requestChange("Décès", "2026-04", { amount: 100_000 }));
+      await tester.requestChange("Décès", "2026-04", { amount: 120_000 });
+      await tester.expectError("CHANGE_ALREADY_PENDING", () => tester.requestChange("Décès", "2026-05", { delay: 4 }));
+    });
+
+    it("INS-43 une demande dont le mois d'effet est passé n'est plus éligible : on ne peut que la rejeter (R36, R37)", async () => {
+      // GIVEN une demande pour janvier, restée en attente
+      await tester.members(["Paul"]);
+      await tester.roles({ Paul: "TREASURER" });
+      await tester.event("Décès", { amount: 100_000, delay: 6 });
+      const q = await tester.requestChange("Décès", "2026-01", { amount: 120_000 });
+
+      // WHEN on arrive en février
+      tester.today("2026-02-03");
+
+      // THEN
+      (await tester.result()).changeBlockedBy(q, "CHANGE_BACKDATED");
+      await tester.expectError("CHANGE_BACKDATED", () => tester.applyChange(q, "Paul"));
+      await tester.rejectChange(q, "Paul", "Trop tard, à refaire pour mars");
+      (await tester.result()).change(q, "REJECTED").eventAmount("Décès", 100_000);
+    });
+
+    it("INS-44 seul un valideur applique une demande ; passer en part fixe (R8, R26, R37)", async () => {
+      // GIVEN
+      await tester.ceiling("2026-01", 10_000);
+      await tester.members(["Amina", "Paul", "Clarisse"], 10_000);
+      await tester.roles({ Paul: "TREASURER" });
+      await tester.event("Naissance", { amount: 9_000, delay: 1 });
+      const q = await tester.requestChange("Naissance", "2026-01", { fixedShare: 2_000 });
+
+      // WHEN
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.applyChange(q, "Clarisse"));
+      await tester.applyChange(q, "Paul");
+      const aid = await tester.paidAid("Naissance", "Amina", "Paul");
+
+      // THEN 2 000 × 3 membres actifs
+      (await tester.result()).eventTerms("Naissance", { amount: 0, fixedShare: 2_000 }).payout(aid, { share: 2_000, paid: 6_000, activeMembers: 3 });
+      await tester.expectError("REQUEST_CLOSED", () => tester.applyChange(q, "Paul"));
+    });
+
+    // ---------- Reprise d'une association existante (R39 à R41) ----------
+
+    it("INS-45 l'import reprend les soldes assurance et fonds ; le fonds doit exister (R39)", async () => {
+      await tester.expectError("FUND_NOT_CREATED", () => tester.importMembers("2026-01", [{ name: "Amina", opening: 10_000, openingFund: 4_000 }]));
+      await tester.fund(2_000);
+      await tester.importMembers("2026-01", [
+        { name: "Amina", opening: 10_000, openingFund: 4_000 },
+        { name: "Paul", opening: 7_000 },
+      ]);
+      (await tester.result())
+        .memberCount(2)
+        .balanceOf("Amina", 10_000)
+        .fundBalanceOf("Amina", 4_000)
+        .fundBalanceOf("Paul", 0)
+        .memberMonth("Amina", "2026-01", { opening: 10_000, fundIn: 4_000, fundBalanceEnd: 4_000 })
+        .journalTotal("FUND_OPENING", 4_000);
+    });
+
+    it("INS-46 l'historique des cotisations s'importe en une fois, jamais avant le mois d'entrée (R40)", async () => {
+      // GIVEN deux membres repris en octobre 2025
+      await tester.fund(1_000);
+      await tester.importMembers("2025-10", [
+        { name: "Amina", opening: 20_000 },
+        { name: "Paul", opening: 0 },
+      ]);
+
+      // WHEN une ligne est avant le mois d'entrée : rien n'est enregistré
+      await tester.expectError("CONTRIBUTION_BEFORE_JOIN", () =>
+        tester.importHistory([
+          { name: "Amina", month: "2025-10", insurance: 5_000 },
+          { name: "Paul", month: "2025-09", insurance: 5_000 },
+        ]),
+      );
+      (await tester.result()).balanceOf("Amina", 20_000);
+
+      // WHEN l'historique est correct
+      await tester.importHistory([
+        { name: "Amina", month: "2025-10", insurance: 5_000, fund: 1_000 },
+        { name: "Amina", month: "2025-11", insurance: 5_000, fund: 1_000 },
+        { name: "Paul", month: "2025-12", insurance: 8_000 },
+      ]);
+
+      // THEN
+      (await tester.result()).balanceOf("Amina", 30_000).fundBalanceOf("Amina", 2_000).balanceOf("Paul", 8_000);
+    });
+
+    it("INS-47 une aide en cours reprise baisse la valeur assurable sans déduire personne (R41)", async () => {
+      // GIVEN plafond 50 000, deux membres
+      await tester.ceiling("2026-01", 50_000);
+      await tester.members(["Amina", "Paul"], 50_000);
+      await tester.event("Décès", { amount: 20_000, delay: 3 });
+
+      // WHEN on reprend une aide versée en décembre 2025 : part 10 000 sur 3 mois
+      const aid = await tester.importAid("Décès", "Amina", { paidMonth: "2025-12", delay: 3, share: 10_000, paid: 20_000, activeMembers: 2 });
+
+      // THEN elle compte jusqu'en février ; les soldes ne bougent pas
+      (await tester.result())
+        .aid(aid, "PAID")
+        .aidOrigin(aid, "IMPORTED")
+        .assurableValueIs(40_000)
+        .timelineIs({ "2026-01": 40_000, "2026-02": 40_000, "2026-03": 50_000 })
+        .balanceOf("Amina", 50_000)
+        .balanceOf("Paul", 50_000);
+      await tester.expectError("FUTURE_MONTH", () => tester.importAid("Décès", "Paul", { paidMonth: "2026-02", delay: 1, share: 1_000, paid: 2_000, activeMembers: 2 }));
     });
   });
 }

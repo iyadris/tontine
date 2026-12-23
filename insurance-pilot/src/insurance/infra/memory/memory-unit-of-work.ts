@@ -2,25 +2,50 @@ import type {
   AidRequest,
   CashFund,
   CeilingVersion,
+  Correction,
+  EventChangeRequest,
+  EventTermsVersion,
   FundMovement,
   InsurableEvent,
   InsuranceMovement,
   Member,
+  Position,
+  PositionAssignment,
+  Withdrawal,
 } from "../../domain/model";
-import type { Month } from "../../domain/month";
-import type { Repositories, UnitOfWork } from "../../application/spi";
+import type { MovementFilter, Repositories, UnitOfWork } from "../../application/spi";
 
 interface State {
   members: Member[];
+  positions: Position[];
+  assignments: PositionAssignment[];
   ceilings: CeilingVersion[];
   events: InsurableEvent[];
+  eventTerms: EventTermsVersion[];
+  changeRequests: EventChangeRequest[];
   aids: AidRequest[];
+  withdrawals: Withdrawal[];
   insuranceMovements: InsuranceMovement[];
   fund: CashFund | null;
   fundMovements: FundMovement[];
+  corrections: Correction[];
 }
 
-const empty = (): State => ({ members: [], ceilings: [], events: [], aids: [], insuranceMovements: [], fund: null, fundMovements: [] });
+const empty = (): State => ({
+  members: [],
+  positions: [],
+  assignments: [],
+  ceilings: [],
+  events: [],
+  eventTerms: [],
+  changeRequests: [],
+  aids: [],
+  withdrawals: [],
+  insuranceMovements: [],
+  fund: null,
+  fundMovements: [],
+  corrections: [],
+});
 const copy = <T>(v: T): T => structuredClone(v);
 
 function upsert<T extends { id: string }>(list: T[], item: T) {
@@ -29,18 +54,44 @@ function upsert<T extends { id: string }>(list: T[], item: T) {
   else list.push(copy(item));
 }
 
-const byFilter =
-  (filter?: { memberId?: string; month?: Month }) =>
-  (m: { memberId: string; month: Month }) =>
-    (!filter?.memberId || m.memberId === filter.memberId) && (!filter?.month || m.month === filter.month);
+const byFilter = (filter?: MovementFilter) => (m: { memberId: string; month: string }) =>
+  (!filter?.memberId || m.memberId === filter.memberId) && (!filter?.month || m.month === filter.month);
+
+/** Le même ordre que libsql (`ORDER BY at`), pour que UT et IT voient les mêmes listes. */
+const byAt = <T extends { at: string }>(list: T[]) => [...list].sort((a, b) => a.at.localeCompare(b.at));
+
+function entity<T extends { id: string }>(list: () => T[]) {
+  return {
+    list: async () => copy(list()),
+    get: async (id: string) => copy(list().find((x) => x.id === id) ?? null),
+    save: async (x: T) => upsert(list(), x),
+  };
+}
+
+function movements<T extends { id: string; memberId: string; month: string; at: string; amount: number }>(s: State, key: "insuranceMovements" | "fundMovements") {
+  const list = () => s[key] as unknown as T[];
+  return {
+    list: async (f?: MovementFilter) => copy(byAt(list().filter(byFilter(f)))),
+    get: async (id: string) => copy(list().find((m) => m.id === id) ?? null),
+    add: async (ms: T[]) => void list().push(...copy(ms)),
+    setAmount: async (id: string, amount: number) => {
+      const m = list().find((x) => x.id === id);
+      if (m) m.amount = amount;
+    },
+    remove: async (id: string) => {
+      (s[key] as unknown as T[]) = list().filter((m) => m.id !== id);
+    },
+  };
+}
 
 function repositories(s: State): Repositories {
   return {
-    members: {
-      list: async () => copy(s.members),
-      get: async (id) => copy(s.members.find((m) => m.id === id) ?? null),
-      save: async (m) => upsert(s.members, m),
+    members: entity(() => s.members),
+    positions: {
+      ...entity(() => s.positions),
+      findByLabel: async (label) => copy(s.positions.find((p) => p.label.toLowerCase() === label.toLowerCase()) ?? null),
     },
+    assignments: entity(() => s.assignments),
     ceilings: {
       list: async () => copy(s.ceilings),
       save: async (v) => {
@@ -49,27 +100,28 @@ function repositories(s: State): Repositories {
       },
     },
     events: {
-      list: async () => copy(s.events),
-      get: async (id) => copy(s.events.find((e) => e.id === id) ?? null),
+      ...entity(() => s.events),
       findByLabel: async (label) => copy(s.events.find((e) => e.label.toLowerCase() === label.toLowerCase()) ?? null),
-      save: async (e) => upsert(s.events, e),
     },
-    aids: {
-      list: async () => copy(s.aids),
-      get: async (id) => copy(s.aids.find((a) => a.id === id) ?? null),
-      save: async (a) => upsert(s.aids, a),
+    eventTerms: {
+      list: async () => copy(s.eventTerms),
+      save: async (v) => {
+        s.eventTerms = s.eventTerms.filter((x) => !(x.eventId === v.eventId && x.effectiveMonth === v.effectiveMonth));
+        s.eventTerms.push(copy(v));
+      },
     },
-    insuranceMovements: {
-      list: async (f) => copy(s.insuranceMovements.filter(byFilter(f))),
-      add: async (ms) => void s.insuranceMovements.push(...copy(ms)),
-    },
+    changeRequests: entity(() => s.changeRequests),
+    aids: entity(() => s.aids),
+    withdrawals: entity(() => s.withdrawals),
+    insuranceMovements: movements<InsuranceMovement>(s, "insuranceMovements"),
     fund: {
       get: async () => copy(s.fund),
       save: async (f) => void (s.fund = copy(f)),
     },
-    fundMovements: {
-      list: async (f) => copy(s.fundMovements.filter(byFilter(f))),
-      add: async (ms) => void s.fundMovements.push(...copy(ms)),
+    fundMovements: movements<FundMovement>(s, "fundMovements"),
+    corrections: {
+      list: async (f) => copy(s.corrections.filter((c) => !f?.month || c.month === f.month)),
+      add: async (c) => void s.corrections.push(copy(c)),
     },
   };
 }

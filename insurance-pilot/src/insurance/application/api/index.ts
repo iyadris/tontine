@@ -3,13 +3,19 @@ import type {
   Amount,
   CashFund,
   CeilingVersion,
+  Correction,
+  EventChangeRequest,
   EventStatus,
+  EventTerms,
   Id,
   InsurableEvent,
+  Ledger,
   Member,
-  MemberRole,
   MemberStatus,
   Payout,
+  Position,
+  PositionAssignment,
+  Withdrawal,
 } from "../../domain/model";
 import type { Month } from "../../domain/month";
 
@@ -25,11 +31,22 @@ export interface ConfigView {
   fund: CashFund | null;
 }
 
+/** Les champs financiers sont les conditions en vigueur ce mois-ci (R38). */
 export interface EventView extends InsurableEvent {
-  locked: boolean;
   usableToday: boolean;
   /** Montant versé si la part est fixe, avec les membres actifs d'aujourd'hui (R8). */
   fixedPayoutPreview: Amount | null;
+  /** Versions à venir (mois d'effet futur). */
+  upcoming: (EventTerms & { effectiveMonth: Month })[];
+  /** Historique complet : origine puis versions. */
+  history: (EventTerms & { effectiveMonth: Month | null })[];
+  pendingChangeId: Id | null;
+}
+
+export interface MemberPosition {
+  id: Id;
+  label: string;
+  canValidate: boolean;
 }
 
 export interface MemberView extends Member {
@@ -37,6 +54,55 @@ export interface MemberView extends Member {
   fundBalance: Amount;
   assurable: boolean;
   missing: Amount;
+  /** R31 : au-dessus du plafond du mois. */
+  excess: Amount;
+  /** Postes tenus aujourd'hui. */
+  positions: MemberPosition[];
+  /** R26 : peut valider aujourd'hui. */
+  canValidate: boolean;
+}
+
+export interface AssignmentView extends PositionAssignment {
+  memberName: string;
+  current: boolean;
+}
+
+export interface PositionView extends Position {
+  holders: AssignmentView[];
+  history: AssignmentView[];
+}
+
+export interface WithdrawalView extends Withdrawal {
+  memberName: string;
+  /** Excédent du membre aujourd'hui. */
+  excessNow: Amount;
+  validatorName: string | null;
+  rejectedByName: string | null;
+}
+
+export interface ChangeRequestView extends EventChangeRequest {
+  eventLabel: string;
+  /** Conditions qui seraient en vigueur au mois d'effet sans cette demande. */
+  before: EventTerms;
+  /** R36 : null si éligible, sinon le code d'erreur qui bloque. */
+  blockedBy: "CHANGE_BACKDATED" | "CHANGE_UNCHANGED" | null;
+  validatorName: string | null;
+  rejectedByName: string | null;
+}
+
+export interface CorrectableLine {
+  ledger: Ledger;
+  movementId: Id;
+  memberId: Id;
+  memberName: string;
+  month: Month;
+  type: "OPENING" | "CONTRIBUTION";
+  amount: Amount;
+  at: string;
+}
+
+export interface CorrectionView extends Correction {
+  memberName: string;
 }
 
 export interface AidView extends AidRequest {
@@ -75,6 +141,8 @@ export interface DashboardView {
   assurableMembers: number;
   pendingCount: number;
   validatedCount: number;
+  openWithdrawals: number;
+  pendingChanges: number;
   fundTotal: Amount;
   insuranceTotal: Amount;
   monthContributions: Amount;
@@ -93,6 +161,7 @@ export interface AssociationSummary {
   monthDeductions: Amount;
   contributions12: Amount;
   deductions12: Amount;
+  withdrawals12: Amount;
   /** Somme de tous les soldes, négatifs compris. */
   netBalance: Amount;
   negativeMembers: number;
@@ -109,6 +178,7 @@ export interface MemberMonthLine {
   contributions: Amount;
   fromFund: Amount;
   deductions: Amount;
+  withdrawals: Amount;
   balanceEnd: Amount;
   assurableValue: Amount;
   assurable: boolean;
@@ -125,6 +195,8 @@ export interface MemberSummary {
   totalDeductions: Amount;
   lines: MemberMonthLine[];
   aids: AidView[];
+  withdrawals: WithdrawalView[];
+  assignments: (AssignmentView & { positionLabel: string })[];
   suggestedFund: Amount | null;
 }
 
@@ -145,7 +217,16 @@ export interface GridView {
   rows: { member: Member; cells: GridCell[] }[];
 }
 
-export type JournalKind = "OPENING" | "CONTRIBUTION" | "DEDUCTION" | "FROM_FUND" | "FUND_IN" | "FUND_OUT" | "AID_PAID";
+export type JournalKind =
+  | "OPENING"
+  | "CONTRIBUTION"
+  | "DEDUCTION"
+  | "FROM_FUND"
+  | "WITHDRAWAL"
+  | "FUND_OPENING"
+  | "FUND_IN"
+  | "FUND_OUT"
+  | "AID_PAID";
 
 export interface JournalEntry {
   at: string;
@@ -160,6 +241,7 @@ export interface JournalView {
   entries: JournalEntry[];
   totals: Record<JournalKind, Amount>;
   assurableValue: Amount;
+  corrections: CorrectionView[];
 }
 
 // ---------- Commandes ----------
@@ -172,11 +254,33 @@ export interface EventInput {
   fixedShare: Amount | null;
 }
 
+/** R39 : une ligne de reprise. */
 export interface ImportRow {
   name: string;
   phone: string | null;
-  role?: MemberRole;
   openingInsurance: Amount;
+  openingFund?: Amount;
+  position?: { positionId: Id; startDate: string } | null;
+}
+
+/** R40 : une ligne d'historique. */
+export interface HistoryRow {
+  memberId: Id;
+  month: Month;
+  insurance: Amount;
+  fund: Amount;
+}
+
+/** R41 : une aide en cours reprise. */
+export interface ImportedAidInput {
+  eventId: Id;
+  memberId: Id;
+  eventDate: string;
+  paidMonth: Month;
+  delayMonths: number;
+  sharePerMember: Amount;
+  paidAmount: Amount;
+  activeMembers: number;
 }
 
 export interface MonthEntry {
@@ -196,21 +300,54 @@ export interface InsuranceConfigApi {
 export interface InsurableEventApi {
   list(): Promise<EventView[]>;
   create(input: EventInput): Promise<InsurableEvent>;
-  update(id: Id, input: EventInput): Promise<InsurableEvent>;
+  /** R35 : seuls le libellé et la date d'activation se modifient directement. */
+  update(id: Id, input: { label: string; activeFrom: string | null }): Promise<InsurableEvent>;
   setStatus(id: Id, status: EventStatus): Promise<InsurableEvent>;
+}
+
+/** R35 à R37 */
+export interface EventChangeApi {
+  list(): Promise<ChangeRequestView[]>;
+  create(input: EventTerms & { eventId: Id; effectiveMonth: Month; reason: string | null }): Promise<EventChangeRequest>;
+  apply(id: Id, validatorId: Id): Promise<EventChangeRequest>;
+  reject(id: Id, input: { rejectedById: Id; reason: string }): Promise<EventChangeRequest>;
 }
 
 export interface MemberApi {
   list(): Promise<MemberView[]>;
-  add(input: { name: string; phone: string | null; role?: MemberRole; joinedMonth: Month; openingInsurance: Amount }): Promise<Member>;
+  add(input: { name: string; phone: string | null; joinedMonth: Month; openingInsurance: Amount; openingFund?: Amount }): Promise<Member>;
   importMembers(input: { month: Month; rows: ImportRow[] }): Promise<Member[]>;
-  update(id: Id, input: { name: string; phone: string | null; role: MemberRole }): Promise<Member>;
+  update(id: Id, input: { name: string; phone: string | null }): Promise<Member>;
   setStatus(id: Id, status: MemberStatus): Promise<Member>;
+}
+
+/** R24, R25 */
+export interface PositionApi {
+  list(): Promise<PositionView[]>;
+  create(input: { label: string; canValidate: boolean }): Promise<Position>;
+  update(id: Id, input: { label: string; canValidate: boolean }): Promise<Position>;
+  assign(input: { positionId: Id; memberId: Id; startDate: string }): Promise<PositionAssignment>;
+  end(assignmentId: Id, endDate: string): Promise<PositionAssignment>;
 }
 
 export interface ContributionApi {
   recordMonth(input: { month: Month; entries: MonthEntry[] }): Promise<{ insurance: number; fund: number }>;
+  /** R40 : tout ou rien. */
+  importHistory(input: { rows: HistoryRow[] }): Promise<{ insurance: number; fund: number }>;
   transferFundToInsurance(input: { memberId: Id; amount: Amount; note: string | null }): Promise<void>;
+  /** R28 : lignes saisies à la main pour un mois. */
+  lines(month: Month): Promise<CorrectableLine[]>;
+  correct(input: { ledger: Ledger; movementId: Id; newAmount: Amount; reason: string }): Promise<Correction>;
+  corrections(month?: Month): Promise<CorrectionView[]>;
+}
+
+/** R31 à R34 */
+export interface WithdrawalApi {
+  list(): Promise<WithdrawalView[]>;
+  create(input: { memberId: Id; amount: Amount; note: string | null }): Promise<Withdrawal>;
+  validate(id: Id, validatorId: Id): Promise<Withdrawal>;
+  reject(id: Id, input: { rejectedById: Id; reason: string }): Promise<Withdrawal>;
+  pay(id: Id): Promise<Withdrawal>;
 }
 
 export interface AidRequestApi {
@@ -224,6 +361,8 @@ export interface AidRequestApi {
   reject(id: Id, input: { rejectedById: Id; reason: string }): Promise<AidRequest>;
   previewPayout(id: Id): Promise<Payout>;
   pay(id: Id): Promise<AidRequest>;
+  /** R41 */
+  importInProgress(input: ImportedAidInput): Promise<AidRequest>;
 }
 
 export interface InsuranceReportApi {
@@ -237,8 +376,11 @@ export interface InsuranceReportApi {
 export interface InsuranceApis {
   config: InsuranceConfigApi;
   events: InsurableEventApi;
+  changes: EventChangeApi;
   members: MemberApi;
+  positions: PositionApi;
   contributions: ContributionApi;
   aids: AidRequestApi;
+  withdrawals: WithdrawalApi;
   reports: InsuranceReportApi;
 }

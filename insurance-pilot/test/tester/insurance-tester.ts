@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import type { InsuranceApis } from "@/insurance/application/api";
 import type { Clock } from "@/insurance/application/spi";
 import { DomainError, type DomainErrorCode } from "@/insurance/domain/errors";
-import type { AidStatus, EventStatus, Id, MemberRole } from "@/insurance/domain/model";
+import type { AidStatus, EventStatus, Id, Ledger } from "@/insurance/domain/model";
 import type { Month } from "@/insurance/domain/month";
 import { InsuranceTesterResult } from "./insurance-tester-result";
 
@@ -15,6 +15,16 @@ export class SettableClock implements Clock {
     this.current = new Date(y, m - 1, d, 10, 0, 0);
   }
 }
+
+/** Anciens postes fixes, gardés comme raccourcis de scénario : chacun devient un poste libre (R24, R27). */
+export type RoleAlias = "PRESIDENT" | "TREASURER" | "SECRETARY_GENERAL" | "AUDITOR" | "CENSOR";
+export const ROLE_LABELS: Record<RoleAlias, { label: string; canValidate: boolean }> = {
+  PRESIDENT: { label: "Président", canValidate: false },
+  TREASURER: { label: "Trésorier", canValidate: true },
+  SECRETARY_GENERAL: { label: "Secrétaire général", canValidate: false },
+  AUDITOR: { label: "Commissaire aux comptes", canValidate: true },
+  CENSOR: { label: "Censeur", canValidate: false },
+};
 
 export interface EventSpec {
   amount: number;
@@ -32,12 +42,14 @@ export abstract class InsuranceTester {
   protected readonly clock = new SettableClock();
   private names = new Map<string, Id>();
   private labels = new Map<string, Id>();
+  private posts = new Map<string, Id>();
 
   abstract clear(): Promise<void>;
 
   protected resetAliases() {
     this.names.clear();
     this.labels.clear();
+    this.posts.clear();
     this.clock.set("2026-01-15");
   }
 
@@ -69,13 +81,13 @@ export abstract class InsuranceTester {
   }
 
   // ----- Membres -----
-  async member(name: string, opts: { opening?: number; joinedMonth?: Month; role?: MemberRole } = {}) {
+  async member(name: string, opts: { opening?: number; openingFund?: number; joinedMonth?: Month } = {}) {
     const m = await this.apis.members.add({
       name,
       phone: null,
-      role: opts.role,
       joinedMonth: opts.joinedMonth ?? "2026-01",
       openingInsurance: opts.opening ?? 0,
+      openingFund: opts.openingFund,
     });
     this.names.set(name, m.id);
     return m.id;
@@ -85,19 +97,60 @@ export abstract class InsuranceTester {
     for (const n of names) await this.member(n, { opening });
   }
 
-  /** Attribue des postes (trésorier, commissaire aux comptes…). */
-  async roles(roles: Record<string, MemberRole>) {
-    for (const [name, role] of Object.entries(roles)) {
-      await this.apis.members.update(this.id(name), { name, phone: null, role });
-    }
+  async updateMember(name: string, patch: { name?: string; phone?: string | null }) {
+    await this.apis.members.update(this.id(name), { name: patch.name ?? name, phone: patch.phone ?? null });
+    if (patch.name) this.names.set(patch.name, this.id(name));
   }
 
-  async importMembers(month: Month, rows: { name: string; opening: number; role?: MemberRole }[]) {
+  async importMembers(month: Month, rows: { name: string; opening: number; openingFund?: number; post?: string; since?: string }[]) {
     const created = await this.apis.members.importMembers({
       month,
-      rows: rows.map((r) => ({ name: r.name, phone: null, role: r.role, openingInsurance: r.opening })),
+      rows: rows.map((r) => ({
+        name: r.name,
+        phone: null,
+        openingInsurance: r.opening,
+        openingFund: r.openingFund,
+        position: r.post ? { positionId: this.postId(r.post), startDate: r.since ?? `${month}-01` } : null,
+      })),
     });
     for (const m of created) this.names.set(m.name, m.id);
+  }
+
+  // ----- Postes (R24 à R26) -----
+  postId(label: string): Id {
+    const id = this.posts.get(label);
+    if (!id) throw new Error(`Poste inconnu dans le scénario : ${label}`);
+    return id;
+  }
+
+  async post(label: string, canValidate = false) {
+    const p = await this.apis.positions.create({ label, canValidate });
+    this.posts.set(label, p.id);
+    return p.id;
+  }
+
+  async updatePost(label: string, patch: { label?: string; canValidate?: boolean }) {
+    const current = (await this.apis.positions.list()).find((p) => p.id === this.postId(label))!;
+    await this.apis.positions.update(current.id, { label: patch.label ?? current.label, canValidate: patch.canValidate ?? current.canValidate });
+    if (patch.label) this.posts.set(patch.label, current.id);
+  }
+
+  async assign(name: string, post: string, startDate = this.isoToday()) {
+    const a = await this.apis.positions.assign({ positionId: this.postId(post), memberId: this.id(name), startDate });
+    return a.id;
+  }
+
+  async endAssignment(assignmentId: Id, endDate: string) {
+    await this.apis.positions.end(assignmentId, endDate);
+  }
+
+  /** Raccourci : affecte aujourd'hui des postes usuels (Trésorier, Commissaire aux comptes…), créés au besoin. */
+  async roles(roles: Record<string, RoleAlias>) {
+    for (const [name, role] of Object.entries(roles)) {
+      const { label, canValidate } = ROLE_LABELS[role];
+      if (!this.posts.has(label)) await this.post(label, canValidate);
+      await this.assign(name, label);
+    }
   }
 
   async deactivate(name: string) {
@@ -117,16 +170,43 @@ export abstract class InsuranceTester {
     return e.id;
   }
 
-  async updateEvent(label: string, patch: Partial<EventSpec> & { label?: string }) {
+  /** R35 : seuls le libellé et la date d'activation se modifient directement. */
+  async updateEvent(label: string, patch: { label?: string; activeFrom?: string | null }) {
     const current = (await this.apis.events.list()).find((e) => e.id === this.eventId(label))!;
     await this.apis.events.update(current.id, {
       label: patch.label ?? current.label,
-      amount: patch.amount ?? current.amount,
-      delayMonths: patch.delay ?? current.delayMonths,
       activeFrom: patch.activeFrom === undefined ? current.activeFrom : patch.activeFrom,
-      fixedShare: patch.fixedShare === undefined ? current.fixedShare : patch.fixedShare,
     });
     if (patch.label) this.labels.set(patch.label, current.id);
+  }
+
+  /** R35 : demande de modification des conditions, à partir d'un mois. */
+  async requestChange(label: string, effectiveMonth: Month, patch: Partial<Pick<EventSpec, "amount" | "delay" | "fixedShare">>, reason: string | null = null) {
+    const current = (await this.apis.events.list()).find((e) => e.id === this.eventId(label))!;
+    const q = await this.apis.changes.create({
+      eventId: current.id,
+      effectiveMonth,
+      amount: patch.amount ?? current.amount,
+      delayMonths: patch.delay ?? current.delayMonths,
+      fixedShare: patch.fixedShare === undefined ? current.fixedShare : patch.fixedShare,
+      reason,
+    });
+    return q.id;
+  }
+
+  async applyChange(changeId: Id, validator: string) {
+    await this.apis.changes.apply(changeId, this.id(validator));
+  }
+
+  async rejectChange(changeId: Id, by: string, reason: string) {
+    await this.apis.changes.reject(changeId, { rejectedById: this.id(by), reason });
+  }
+
+  /** Demande + application en une fois. */
+  async changeEvent(label: string, effectiveMonth: Month, patch: Partial<Pick<EventSpec, "amount" | "delay" | "fixedShare">>, validator: string) {
+    const id = await this.requestChange(label, effectiveMonth, patch);
+    await this.applyChange(id, validator);
+    return id;
   }
 
   async eventStatus(label: string, status: EventStatus) {
@@ -143,6 +223,46 @@ export abstract class InsuranceTester {
 
   async transferFund(name: string, amount: number) {
     await this.apis.contributions.transferFundToInsurance({ memberId: this.id(name), amount, note: "force majeure" });
+  }
+
+  async importHistory(rows: { name: string; month: Month; insurance?: number; fund?: number }[]) {
+    await this.apis.contributions.importHistory({
+      rows: rows.map((r) => ({ memberId: this.id(r.name), month: r.month, insurance: r.insurance ?? 0, fund: r.fund ?? 0 })),
+    });
+  }
+
+  /** R28 : corrige la ligne saisie à la main pour ce membre, ce mois, ce registre (la plus récente). */
+  async correct(name: string, month: Month, ledger: Ledger, newAmount: number, reason = "erreur de saisie", type: "CONTRIBUTION" | "OPENING" = "CONTRIBUTION") {
+    const line = (await this.apis.contributions.lines(month)).filter((l) => l.memberId === this.id(name) && l.ledger === ledger && l.type === type).at(-1);
+    if (!line) throw new Error(`Aucune ligne ${ledger} ${type} pour ${name} en ${month}`);
+    await this.apis.contributions.correct({ ledger, movementId: line.movementId, newAmount, reason });
+  }
+
+  /** Pour les cas d'erreur : corrige un mouvement par son id (ex. une déduction). */
+  async correctMovement(ledger: Ledger, movementId: Id, newAmount: number, reason = "erreur") {
+    await this.apis.contributions.correct({ ledger, movementId, newAmount, reason });
+  }
+
+  async correctableLines(month: Month) {
+    return this.apis.contributions.lines(month);
+  }
+
+  // ----- Retraits d'excédent (R31 à R34) -----
+  async requestWithdrawal(name: string, amount: number, note: string | null = null) {
+    const w = await this.apis.withdrawals.create({ memberId: this.id(name), amount, note });
+    return w.id;
+  }
+
+  async validateWithdrawal(id: Id, validator: string) {
+    await this.apis.withdrawals.validate(id, this.id(validator));
+  }
+
+  async rejectWithdrawal(id: Id, by: string, reason: string) {
+    await this.apis.withdrawals.reject(id, { rejectedById: this.id(by), reason });
+  }
+
+  async payWithdrawal(id: Id) {
+    await this.apis.withdrawals.pay(id);
   }
 
   // ----- Demandes d'aide -----
@@ -169,6 +289,21 @@ export abstract class InsuranceTester {
     await this.apis.aids.pay(aidId);
   }
 
+  /** R41 : aide en cours reprise d'avant l'application. */
+  async importAid(label: string, beneficiary: string, spec: { paidMonth: Month; delay: number; share: number; paid: number; activeMembers: number; eventDate?: string }) {
+    const aid = await this.apis.aids.importInProgress({
+      eventId: this.eventId(label),
+      memberId: this.id(beneficiary),
+      eventDate: spec.eventDate ?? `${spec.paidMonth}-01`,
+      paidMonth: spec.paidMonth,
+      delayMonths: spec.delay,
+      sharePerMember: spec.share,
+      paidAmount: spec.paid,
+      activeMembers: spec.activeMembers,
+    });
+    return aid.id;
+  }
+
   /** Demande + validation + encaissement en une fois (pour préparer un GIVEN). */
   async paidAid(label: string, beneficiary: string, validator: string) {
     const id = await this.requestAid(label, beneficiary);
@@ -191,18 +326,22 @@ export abstract class InsuranceTester {
   async result(month?: Month): Promise<InsuranceTesterResult> {
     const dashboard = await this.apis.reports.dashboard();
     const reportMonth = month ?? dashboard.month;
-    const [members, events, aids, association, journal] = await Promise.all([
+    const [members, events, aids, association, journal, positions, withdrawals, changes, corrections] = await Promise.all([
       this.apis.members.list(),
       this.apis.events.list(),
       this.apis.aids.list(),
       this.apis.reports.association(reportMonth),
       this.apis.reports.journal(reportMonth),
+      this.apis.positions.list(),
+      this.apis.withdrawals.list(),
+      this.apis.changes.list(),
+      this.apis.contributions.corrections(),
     ]);
     const memberSummaries = new Map(
       await Promise.all(members.map(async (m) => [m.name, await this.apis.reports.member(m.id, reportMonth)] as const)),
     );
     const grid = await this.apis.reports.grid({ from: "2026-01", to: reportMonth });
-    return new InsuranceTesterResult({ dashboard, members, events, aids, association, journal, memberSummaries, grid });
+    return new InsuranceTesterResult({ dashboard, members, events, aids, association, journal, memberSummaries, grid, positions, withdrawals, changes, corrections });
   }
 
   async aidStatus(aidId: Id): Promise<AidStatus> {

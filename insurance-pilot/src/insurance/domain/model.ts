@@ -6,17 +6,31 @@ export type Id = string;
 
 export type MemberStatus = "ACTIVE" | "INACTIVE";
 
-/** Poste fixe d'un membre. Plusieurs membres peuvent occuper le même poste ; pas d'historique. */
-export const MEMBER_ROLES = ["MEMBER", "PRESIDENT", "TREASURER", "SECRETARY_GENERAL", "AUDITOR", "CENSOR"] as const;
-export type MemberRole = (typeof MEMBER_ROLES)[number];
-
 export interface Member {
   id: Id;
   name: string;
   phone: string | null;
   status: MemberStatus;
-  role: MemberRole;
   joinedMonth: Month;
+  createdAt: string;
+}
+
+/** Poste du bureau, créé librement (R24). */
+export interface Position {
+  id: Id;
+  label: string;
+  /** Le titulaire peut valider aides, retraits et modifications (R26). */
+  canValidate: boolean;
+  createdAt: string;
+}
+
+/** Un membre tient un poste du `startDate` au `endDate` inclus (R25). Dates `YYYY-MM-DD`. */
+export interface PositionAssignment {
+  id: Id;
+  positionId: Id;
+  memberId: Id;
+  startDate: string;
+  endDate: string | null;
   createdAt: string;
 }
 
@@ -30,18 +44,49 @@ export interface CeilingVersion {
 
 export type EventStatus = "ACTIVE" | "INACTIVE";
 
-export interface InsurableEvent {
-  id: Id;
-  label: string;
+/** Conditions financières d'un événement (R7, R8). */
+export interface EventTerms {
   /** Montant de l'aide (mode normal). */
   amount: Amount;
   delayMonths: number;
+  /** Part fixe par membre (R8). Null = mode normal. */
+  fixedShare: Amount | null;
+}
+
+/** Les champs financiers sont les conditions d'origine ; les versions suivantes sont dans EventTermsVersion. */
+export interface InsurableEvent extends EventTerms {
+  id: Id;
+  label: string;
   /** `YYYY-MM-DD`, ou null pour « actif tout de suite ». */
   activeFrom: string | null;
   status: EventStatus;
-  /** Part fixe par membre (R8). Null = mode normal. */
-  fixedShare: Amount | null;
   createdAt: string;
+}
+
+/** Nouvelles conditions d'un événement, en vigueur à partir de `effectiveMonth` (R37). */
+export interface EventTermsVersion extends EventTerms {
+  id: Id;
+  eventId: Id;
+  effectiveMonth: Month;
+  changeRequestId: Id | null;
+  createdAt: string;
+}
+
+export type ChangeRequestStatus = "PENDING" | "APPLIED" | "REJECTED";
+
+/** Demande de modification des conditions d'un événement (R35 à R37). */
+export interface EventChangeRequest extends EventTerms {
+  id: Id;
+  eventId: Id;
+  effectiveMonth: Month;
+  reason: string | null;
+  status: ChangeRequestStatus;
+  createdAt: string;
+  validatorId: Id | null;
+  appliedAt: string | null;
+  rejectedById: Id | null;
+  rejectionReason: string | null;
+  rejectedAt: string | null;
 }
 
 export type AidStatus = "PENDING" | "VALIDATED" | "PAID" | "REJECTED";
@@ -58,8 +103,12 @@ export interface Payout {
   fixedShare: boolean;
 }
 
+/** `IMPORTED` : aide en cours reprise d'avant l'application, sans déduction (R41). */
+export type AidOrigin = "REQUEST" | "IMPORTED";
+
 export interface AidRequest {
   id: Id;
+  origin: AidOrigin;
   eventId: Id;
   memberId: Id;
   eventDate: string;
@@ -76,7 +125,7 @@ export interface AidRequest {
   createdAt: string;
 }
 
-export type InsuranceMovementType = "OPENING" | "CONTRIBUTION" | "DEDUCTION" | "FROM_FUND";
+export type InsuranceMovementType = "OPENING" | "CONTRIBUTION" | "DEDUCTION" | "FROM_FUND" | "WITHDRAWAL";
 
 export interface InsuranceMovement {
   id: Id;
@@ -96,7 +145,7 @@ export interface CashFund {
   createdAt: string;
 }
 
-export type FundMovementType = "CONTRIBUTION" | "TO_INSURANCE";
+export type FundMovementType = "OPENING" | "CONTRIBUTION" | "TO_INSURANCE";
 
 export interface FundMovement {
   id: Id;
@@ -106,4 +155,39 @@ export interface FundMovement {
   type: FundMovementType;
   amount: Amount;
   note: string | null;
+}
+
+export type WithdrawalStatus = "PENDING" | "VALIDATED" | "PAID" | "REJECTED";
+
+/** Retrait de l'excédent au-dessus du plafond (R31 à R34). */
+export interface Withdrawal {
+  id: Id;
+  memberId: Id;
+  amount: Amount;
+  note: string | null;
+  status: WithdrawalStatus;
+  createdAt: string;
+  validatorId: Id | null;
+  validatedAt: string | null;
+  rejectedById: Id | null;
+  rejectionReason: string | null;
+  rejectedAt: string | null;
+  paidAt: string | null;
+  paidMonth: Month | null;
+}
+
+export type Ledger = "INSURANCE" | "FUND";
+
+/** Trace d'une correction de saisie (R28, R29). Nouveau montant 0 = ligne supprimée. */
+export interface Correction {
+  id: Id;
+  ledger: Ledger;
+  movementId: Id;
+  memberId: Id;
+  month: Month;
+  movementType: string;
+  oldAmount: Amount;
+  newAmount: Amount;
+  reason: string;
+  at: string;
 }

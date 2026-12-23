@@ -1,0 +1,67 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createClient } from "@libsql/client";
+import { afterEach, describe, expect, it } from "vitest";
+import { composeLibsqlInsurance } from "@/insurance/composition";
+import { LEGACY_SCHEMA_V1 } from "../fixtures/legacy-schema-v1";
+
+/** La base de production a été créée avec le premier schéma : la migration doit la reprendre sans perte (R27). */
+describe("MigrationIT", () => {
+  let dir: string | undefined;
+  afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
+
+  async function legacyDb() {
+    dir = mkdtempSync(join(tmpdir(), "insurance-mig-"));
+    const url = `file:${join(dir, "legacy.db")}`;
+    const c = createClient({ url });
+    await c.batch(LEGACY_SCHEMA_V1, "write");
+    await c.batch(
+      [
+        "INSERT INTO member VALUES ('m1','Amina','',  'ACTIVE','TREASURER','2025-11','2025-11-01T10:00:00Z')",
+        "INSERT INTO member VALUES ('m2','Paul',NULL,'ACTIVE','MEMBER','2025-12','2025-12-01T10:00:00Z')",
+        "INSERT INTO member VALUES ('m3','Joseph',NULL,'ACTIVE','AUDITOR','2025-12','2025-12-01T10:00:00Z')",
+        "INSERT INTO insurable_event VALUES ('e1','Décès',20000,3,NULL,'ACTIVE',NULL,'2025-11-01T10:00:00Z')",
+        "INSERT INTO aid_request (id,event_id,member_id,event_date,delay_months,status,balance_at_submission,created_at) VALUES ('a1','e1','m2','2025-12-10',3,'PENDING',0,'2025-12-10T10:00:00Z')",
+        "INSERT INTO insurance_movement VALUES ('i1','m1','2025-11','2025-11-01T10:00:00Z','OPENING',30000,NULL,NULL,NULL)",
+        "INSERT INTO insurance_movement VALUES ('i2','m2','2025-12','2025-12-05T10:00:00Z','CONTRIBUTION',5000,NULL,NULL,NULL)",
+        "INSERT INTO cash_fund VALUES (1, 2000, '2025-11-01T10:00:00Z')",
+        "INSERT INTO fund_movement VALUES ('f1','m1','2025-11','2025-11-05T10:00:00Z','CONTRIBUTION',2000,NULL)",
+      ],
+      "write",
+    );
+    c.close();
+    return url;
+  }
+
+  it("MIG-01 les anciens postes deviennent des postes datés ; soldes, demandes et fonds sont conservés", async () => {
+    const url = await legacyDb();
+    // Deux démarrages : la migration est rejouable sans doublon.
+    (await composeLibsqlInsurance({ url })).client.close();
+    const { apis, client } = await composeLibsqlInsurance({ url });
+
+    const positions = await apis.positions.list();
+    expect(positions.map((p) => [p.label, p.canValidate, p.history.map((h) => `${h.memberName}@${h.startDate}`)])).toEqual([
+      ["Commissaire aux comptes", true, ["Joseph@2025-12-01"]],
+      ["Trésorier", true, ["Amina@2025-11-01"]],
+    ]);
+    const members = await apis.members.list();
+    expect(members.map((m) => [m.name, m.balance, m.fundBalance, m.canValidate])).toEqual([
+      ["Amina", 30_000, 2_000, true],
+      ["Joseph", 0, 0, true],
+      ["Paul", 5_000, 0, false],
+    ]);
+    const aids = await apis.aids.list();
+    expect(aids.map((a) => [a.id, a.origin, a.status, a.delayMonths])).toEqual([["a1", "REQUEST", "PENDING", 3]]);
+
+    // Les nouveaux types de mouvement sont acceptés par la base reconstruite.
+    await apis.config.setCeiling({ effectiveMonth: new Date().toISOString().slice(0, 7), amount: 10_000 });
+    const w = await apis.withdrawals.create({ memberId: "m1", amount: 5_000, note: null });
+    await apis.withdrawals.validate(w.id, "m3");
+    await apis.withdrawals.pay(w.id);
+    await apis.members.add({ name: "Clarisse", phone: null, joinedMonth: "2025-12", openingInsurance: 0, openingFund: 1_000 });
+    expect((await apis.members.list()).find((m) => m.name === "Amina")!.balance).toBe(25_000);
+    expect((await apis.members.list()).find((m) => m.name === "Clarisse")!.fundBalance).toBe(1_000);
+    client.close();
+  });
+});

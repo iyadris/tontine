@@ -1,4 +1,5 @@
 import { fail } from "../../domain/errors";
+import { canValidateOn } from "../../domain/rules";
 import type { Id } from "../../domain/model";
 import { monthOf, isoDateOf, type Month } from "../../domain/month";
 import type { Clock, IdGenerator, Repositories, UnitOfWork } from "../spi";
@@ -20,3 +21,21 @@ export async function mustGet<T>(promise: Promise<T | null>, entity: string, id:
 
 export const activeMembers = async (repos: Repositories) =>
   (await repos.members.list()).filter((m) => m.status === "ACTIVE");
+
+export async function activeMember(r: Repositories, id: Id) {
+  const m = await mustGet(r.members.get(id), "member", id);
+  if (m.status !== "ACTIVE") fail("MEMBER_INACTIVE", { name: m.name });
+  return m;
+}
+
+/**
+ * R26 : un valideur est un membre actif qui tient aujourd'hui un poste « peut valider »,
+ * et n'est pas le bénéficiaire.
+ */
+export async function assertValidator(ctx: WorkflowContext, r: Repositories, validatorId: Id, beneficiaryId?: Id) {
+  if (beneficiaryId && validatorId === beneficiaryId) fail("VALIDATOR_IS_BENEFICIARY");
+  const validator = await activeMember(r, validatorId);
+  const [assignments, positions] = await Promise.all([r.assignments.list(), r.positions.list()]);
+  if (!canValidateOn(validatorId, assignments, positions, today(ctx))) fail("VALIDATOR_ROLE_NOT_ALLOWED", { name: validator.name });
+  return validator;
+}

@@ -1,7 +1,17 @@
-import type { AidRequest, FundMovement, InsuranceMovement, Member } from "../../domain/model";
+import type { AidRequest, FundMovement, InsuranceMovement, Member, Position, PositionAssignment, Withdrawal } from "../../domain/model";
 import type { Month } from "../../domain/month";
-import { assurableValueAt, fundBalance, insuranceBalance, isAssurable, missingToBeAssurable } from "../../domain/rules";
-import type { AidView, MemberView } from "../api";
+import {
+  assurableValueAt,
+  ceilingAt,
+  excessOf,
+  fundBalance,
+  insuranceBalance,
+  isAssurable,
+  missingToBeAssurable,
+  positionsOn,
+  termsAt,
+} from "../../domain/rules";
+import type { AidView, MemberView, WithdrawalView } from "../api";
 import type { Repositories } from "../spi";
 
 export function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> {
@@ -15,51 +25,90 @@ export function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> 
   return map;
 }
 
-export function toMemberView(
-  member: Member,
-  insurance: InsuranceMovement[],
-  fund: FundMovement[],
-  assurableValue: number,
-): MemberView {
+export interface MemberContext {
+  assurableValue: number;
+  ceiling: number;
+  assignments: PositionAssignment[];
+  positions: Position[];
+  /** `YYYY-MM-DD` : date des postes affichés. */
+  today: string;
+}
+
+export function toMemberView(member: Member, insurance: InsuranceMovement[], fund: FundMovement[], c: MemberContext): MemberView {
   const balance = insuranceBalance(insurance);
+  const positions = positionsOn(member.id, c.assignments, c.positions, c.today).map((p) => ({ id: p.id, label: p.label, canValidate: p.canValidate }));
   return {
     ...member,
     balance,
     fundBalance: fundBalance(fund),
-    assurable: isAssurable(balance, assurableValue),
-    missing: missingToBeAssurable(balance, assurableValue),
+    assurable: isAssurable(balance, c.assurableValue),
+    missing: missingToBeAssurable(balance, c.assurableValue),
+    excess: excessOf(balance, c.ceiling),
+    positions,
+    canValidate: member.status === "ACTIVE" && positions.some((p) => p.canValidate),
   };
 }
 
-export async function loadMemberViews(r: Repositories, month: Month): Promise<MemberView[]> {
-  const [members, ins, fund, ceilings, aids] = await Promise.all([
+export async function loadMemberViews(r: Repositories, month: Month, today: string): Promise<MemberView[]> {
+  const [members, ins, fund, ceilings, aids, assignments, positions] = await Promise.all([
     r.members.list(),
     r.insuranceMovements.list(),
     r.fundMovements.list(),
     r.ceilings.list(),
     r.aids.list(),
+    r.assignments.list(),
+    r.positions.list(),
   ]);
-  const value = assurableValueAt(ceilings, aids, month);
+  const c: MemberContext = {
+    assurableValue: assurableValueAt(ceilings, aids, month),
+    ceiling: ceilingAt(ceilings, month),
+    assignments,
+    positions,
+    today,
+  };
   const insBy = groupBy(ins, (m) => m.memberId);
   const fundBy = groupBy(fund, (m) => m.memberId);
   return members
-    .map((m) => toMemberView(m, insBy.get(m.id) ?? [], fundBy.get(m.id) ?? [], value))
+    .map((m) => toMemberView(m, insBy.get(m.id) ?? [], fundBy.get(m.id) ?? [], c))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function loadAidViews(r: Repositories, month: Month, aids?: AidRequest[]): Promise<AidView[]> {
-  const [list, events, members] = await Promise.all([aids ?? r.aids.list(), r.events.list(), loadMemberViews(r, month)]);
+export async function loadAidViews(r: Repositories, month: Month, today: string, aids?: AidRequest[]): Promise<AidView[]> {
+  const [list, events, terms, members] = await Promise.all([
+    aids ?? r.aids.list(),
+    r.events.list(),
+    r.eventTerms.list(),
+    loadMemberViews(r, month, today),
+  ]);
   const eventById = new Map(events.map((e) => [e.id, e]));
   const memberById = new Map(members.map((m) => [m.id, m]));
   return list
-    .map((a) => ({
-      ...a,
-      eventLabel: eventById.get(a.eventId)?.label ?? "?",
-      plannedDelayMonths: eventById.get(a.eventId)?.delayMonths ?? a.delayMonths,
-      memberName: memberById.get(a.memberId)?.name ?? "?",
-      validatorName: a.validatorId ? memberById.get(a.validatorId)?.name ?? "?" : null,
-      rejectedByName: a.rejectedById ? memberById.get(a.rejectedById)?.name ?? "?" : null,
-      beneficiaryAssurableNow: memberById.get(a.memberId)?.assurable ?? false,
+    .map((a) => {
+      const event = eventById.get(a.eventId);
+      return {
+        ...a,
+        eventLabel: event?.label ?? "?",
+        // R38 : délai prévu par les conditions en vigueur au mois de l'événement.
+        plannedDelayMonths: event ? termsAt(event, terms, a.eventDate.slice(0, 7)).delayMonths : a.delayMonths,
+        memberName: memberById.get(a.memberId)?.name ?? "?",
+        validatorName: a.validatorId ? memberById.get(a.validatorId)?.name ?? "?" : null,
+        rejectedByName: a.rejectedById ? memberById.get(a.rejectedById)?.name ?? "?" : null,
+        beneficiaryAssurableNow: memberById.get(a.memberId)?.assurable ?? false,
+      };
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function loadWithdrawalViews(r: Repositories, month: Month, today: string, list?: Withdrawal[]): Promise<WithdrawalView[]> {
+  const [withdrawals, members] = await Promise.all([list ?? r.withdrawals.list(), loadMemberViews(r, month, today)]);
+  const byId = new Map(members.map((m) => [m.id, m]));
+  return withdrawals
+    .map((w) => ({
+      ...w,
+      memberName: byId.get(w.memberId)?.name ?? "?",
+      excessNow: byId.get(w.memberId)?.excess ?? 0,
+      validatorName: w.validatorId ? byId.get(w.validatorId)?.name ?? "?" : null,
+      rejectedByName: w.rejectedById ? byId.get(w.rejectedById)?.name ?? "?" : null,
     }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }

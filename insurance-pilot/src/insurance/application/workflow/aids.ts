@@ -1,10 +1,11 @@
 import { fail } from "../../domain/errors";
 import type { AidRequest, InsuranceMovement } from "../../domain/model";
-import { assurableValueAt, canValidateAids, computePayout, insuranceBalance, isAssurable, isEventUsableOn } from "../../domain/rules";
+import { addMonths } from "../../domain/month";
+import { assurableValueAt, computePayout, insuranceBalance, isAssurable, isEventUsableOn, termsAt } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
 import type { AidRequestApi } from "../api";
 import type { Repositories } from "../spi";
-import { activeMembers, currentMonth, mustGet, nowIso, type WorkflowContext } from "./context";
+import { activeMember, activeMembers, assertValidator, currentMonth, mustGet, nowIso, today, type WorkflowContext } from "./context";
 import { loadAidViews } from "./views";
 
 function assertOpen(aid: AidRequest) {
@@ -12,38 +13,39 @@ function assertOpen(aid: AidRequest) {
   if (aid.status === "REJECTED") fail("AID_ALREADY_REJECTED");
 }
 
-async function activeMember(r: Repositories, id: string) {
-  const m = await mustGet(r.members.get(id), "member", id);
-  if (m.status !== "ACTIVE") fail("MEMBER_INACTIVE", { name: m.name });
-  return m;
+/** R38 : conditions en vigueur au mois de la date de l'événement. */
+async function termsFor(r: Repositories, eventId: string, eventDate: string) {
+  const event = await mustGet(r.events.get(eventId), "event", eventId);
+  return { event, terms: termsAt(event, await r.eventTerms.list(), eventDate.slice(0, 7)) };
 }
 
 export function aidRequestWorkflow(ctx: WorkflowContext): AidRequestApi {
   const preview = async (r: Repositories, id: string) => {
     const aid = await mustGet(r.aids.get(id), "aid", id);
     if (aid.status !== "VALIDATED") fail(aid.status === "PAID" ? "AID_ALREADY_PAID" : "AID_NOT_VALIDATED");
-    const event = await mustGet(r.events.get(aid.eventId), "event", aid.eventId);
+    const { event, terms } = await termsFor(r, aid.eventId, aid.eventDate);
     const active = await activeMembers(r);
-    return { aid, event, active, payout: computePayout(event, active, currentMonth(ctx), nowIso(ctx), aid.delayMonths) };
+    return { aid, event, active, payout: computePayout(terms, active, currentMonth(ctx), nowIso(ctx), aid.delayMonths) };
   };
 
   return {
-    list: () => ctx.uow.read((r) => loadAidViews(r, currentMonth(ctx))),
+    list: () => ctx.uow.read((r) => loadAidViews(r, currentMonth(ctx), today(ctx))),
 
     // R11
     create: ({ eventId, memberId, eventDate, delayMonths, delayChangeConfirmed }) =>
       ctx.uow.write(async (r) => {
         InsuranceValidator.isoDate(eventDate, "eventDate");
-        const event = await mustGet(r.events.get(eventId), "event", eventId);
+        const { event, terms } = await termsFor(r, eventId, eventDate);
         if (!isEventUsableOn(event, eventDate)) fail("EVENT_NOT_USABLE", { label: event.label });
         // R11b : le délai prévu peut être revu pour cette aide, avec confirmation.
-        const delay = delayMonths ?? event.delayMonths;
+        const delay = delayMonths ?? terms.delayMonths;
         InsuranceValidator.delay(delay);
-        if (delay !== event.delayMonths && !delayChangeConfirmed)
-          fail("DELAY_CHANGE_NOT_CONFIRMED", { planned: `${event.delayMonths}`, chosen: `${delay}` });
+        if (delay !== terms.delayMonths && !delayChangeConfirmed)
+          fail("DELAY_CHANGE_NOT_CONFIRMED", { planned: `${terms.delayMonths}`, chosen: `${delay}` });
         const member = await activeMember(r, memberId);
         const aid: AidRequest = {
           id: ctx.ids.next(),
+          origin: "REQUEST",
           eventId,
           memberId: member.id,
           eventDate,
@@ -67,9 +69,7 @@ export function aidRequestWorkflow(ctx: WorkflowContext): AidRequestApi {
       ctx.uow.write(async (r) => {
         const aid = await mustGet(r.aids.get(id), "aid", id);
         assertOpen(aid);
-        if (validatorId === aid.memberId) fail("VALIDATOR_IS_BENEFICIARY");
-        const validator = await activeMember(r, validatorId);
-        if (!canValidateAids(validator.role)) fail("VALIDATOR_ROLE_NOT_ALLOWED", { name: validator.name });
+        await assertValidator(ctx, r, validatorId, aid.memberId);
         const [ceilings, aids, movements] = await Promise.all([
           r.ceilings.list(),
           r.aids.list(),
@@ -87,9 +87,8 @@ export function aidRequestWorkflow(ctx: WorkflowContext): AidRequestApi {
     reject: (id, { rejectedById, reason }) =>
       ctx.uow.write(async (r) => {
         const aid = await mustGet(r.aids.get(id), "aid", id);
-        if (aid.status === "PAID") fail("AID_ALREADY_PAID");
-        const rejecter = await activeMember(r, rejectedById);
-        if (!canValidateAids(rejecter.role)) fail("VALIDATOR_ROLE_NOT_ALLOWED", { name: rejecter.name });
+        assertOpen(aid);
+        await assertValidator(ctx, r, rejectedById);
         const updated: AidRequest = {
           ...aid,
           status: "REJECTED",
@@ -122,6 +121,48 @@ export function aidRequestWorkflow(ctx: WorkflowContext): AidRequestApi {
         const updated: AidRequest = { ...aid, status: "PAID", payout };
         await r.aids.save(updated);
         return updated;
+      }),
+
+    // R41 : compte dans la valeur assurable, sans déduction (les soldes d'ouverture en tiennent compte).
+    importInProgress: (input) =>
+      ctx.uow.write(async (r) => {
+        InsuranceValidator.isoDate(input.eventDate, "eventDate");
+        InsuranceValidator.month(input.paidMonth, "paidMonth");
+        InsuranceValidator.notFuture(input.paidMonth, currentMonth(ctx));
+        InsuranceValidator.delay(input.delayMonths);
+        InsuranceValidator.amount(input.sharePerMember, "sharePerMember");
+        InsuranceValidator.amount(input.paidAmount, "paidAmount");
+        InsuranceValidator.amount(input.activeMembers, "activeMembers");
+        await mustGet(r.events.get(input.eventId), "event", input.eventId);
+        await mustGet(r.members.get(input.memberId), "member", input.memberId);
+        const at = nowIso(ctx);
+        const aid: AidRequest = {
+          id: ctx.ids.next(),
+          origin: "IMPORTED",
+          eventId: input.eventId,
+          memberId: input.memberId,
+          eventDate: input.eventDate,
+          delayMonths: input.delayMonths,
+          status: "PAID",
+          balanceAtSubmission: 0,
+          validatorId: null,
+          validatedAt: null,
+          rejectedById: null,
+          rejectionReason: null,
+          rejectedAt: null,
+          payout: {
+            sharePerMember: input.sharePerMember,
+            activeMembers: input.activeMembers,
+            paidAmount: input.paidAmount,
+            paidMonth: input.paidMonth,
+            endMonth: addMonths(input.paidMonth, input.delayMonths),
+            paidAt: at,
+            fixedShare: false,
+          },
+          createdAt: at,
+        };
+        await r.aids.save(aid);
+        return aid;
       }),
   };
 }

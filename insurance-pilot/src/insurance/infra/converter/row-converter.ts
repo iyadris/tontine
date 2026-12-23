@@ -3,10 +3,16 @@ import type {
   AidRequest,
   CashFund,
   CeilingVersion,
+  Correction,
+  EventChangeRequest,
+  EventTermsVersion,
   FundMovement,
   InsurableEvent,
   InsuranceMovement,
   Member,
+  Position,
+  PositionAssignment,
+  Withdrawal,
 } from "../../domain/model";
 
 /** Frontière SQL ↔ domaine (lignes libsql → objets métier). */
@@ -22,7 +28,6 @@ export const RowConverter = {
     name: s(r.name),
     phone: ns(r.phone),
     status: s(r.status) as Member["status"],
-    role: s(r.role ?? "MEMBER") as Member["role"],
     joinedMonth: s(r.joined_month),
     createdAt: s(r.created_at),
   }),
@@ -47,6 +52,7 @@ export const RowConverter = {
 
   aid: (r: Row): AidRequest => ({
     id: s(r.id),
+    origin: s(r.origin ?? "REQUEST") as AidRequest["origin"],
     eventId: s(r.event_id),
     memberId: s(r.member_id),
     eventDate: s(r.event_date),
@@ -83,6 +89,74 @@ export const RowConverter = {
     aidId: ns(r.aid_id),
     fundMovementId: ns(r.fund_movement_id),
     note: ns(r.note),
+  }),
+
+  position: (r: Row): Position => ({ id: s(r.id), label: s(r.label), canValidate: n(r.can_validate) === 1, createdAt: s(r.created_at) }),
+
+  assignment: (r: Row): PositionAssignment => ({
+    id: s(r.id),
+    positionId: s(r.position_id),
+    memberId: s(r.member_id),
+    startDate: s(r.start_date),
+    endDate: ns(r.end_date),
+    createdAt: s(r.created_at),
+  }),
+
+  eventTerms: (r: Row): EventTermsVersion => ({
+    id: s(r.id),
+    eventId: s(r.event_id),
+    effectiveMonth: s(r.effective_month),
+    amount: n(r.amount),
+    delayMonths: n(r.delay_months),
+    fixedShare: nn(r.fixed_share),
+    changeRequestId: ns(r.change_request_id),
+    createdAt: s(r.created_at),
+  }),
+
+  changeRequest: (r: Row): EventChangeRequest => ({
+    id: s(r.id),
+    eventId: s(r.event_id),
+    effectiveMonth: s(r.effective_month),
+    amount: n(r.amount),
+    delayMonths: n(r.delay_months),
+    fixedShare: nn(r.fixed_share),
+    reason: ns(r.reason),
+    status: s(r.status) as EventChangeRequest["status"],
+    createdAt: s(r.created_at),
+    validatorId: ns(r.validator_id),
+    appliedAt: ns(r.applied_at),
+    rejectedById: ns(r.rejected_by_id),
+    rejectionReason: ns(r.rejection_reason),
+    rejectedAt: ns(r.rejected_at),
+  }),
+
+  withdrawal: (r: Row): Withdrawal => ({
+    id: s(r.id),
+    memberId: s(r.member_id),
+    amount: n(r.amount),
+    note: ns(r.note),
+    status: s(r.status) as Withdrawal["status"],
+    createdAt: s(r.created_at),
+    validatorId: ns(r.validator_id),
+    validatedAt: ns(r.validated_at),
+    rejectedById: ns(r.rejected_by_id),
+    rejectionReason: ns(r.rejection_reason),
+    rejectedAt: ns(r.rejected_at),
+    paidAt: ns(r.paid_at),
+    paidMonth: ns(r.paid_month),
+  }),
+
+  correction: (r: Row): Correction => ({
+    id: s(r.id),
+    ledger: s(r.ledger) as Correction["ledger"],
+    movementId: s(r.movement_id),
+    memberId: s(r.member_id),
+    month: s(r.month),
+    movementType: s(r.movement_type),
+    oldAmount: n(r.old_amount),
+    newAmount: n(r.new_amount),
+    reason: s(r.reason),
+    at: s(r.at),
   }),
 
   fund: (r: Row): CashFund => ({ suggestedMonthly: n(r.suggested_monthly), createdAt: s(r.created_at) }),

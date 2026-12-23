@@ -18,8 +18,9 @@ import type {
   MemberMonthLine,
 } from "../api";
 import type { Repositories } from "../spi";
-import { currentMonth, mustGet, type WorkflowContext } from "./context";
-import { groupBy, loadAidViews, loadMemberViews } from "./views";
+import { holdsOn } from "../../domain/rules";
+import { currentMonth, mustGet, today, type WorkflowContext } from "./context";
+import { groupBy, loadAidViews, loadMemberViews, loadWithdrawalViews } from "./views";
 
 const sumOf = <T>(items: T[], pick: (t: T) => number) => items.reduce((s, t) => s + pick(t), 0);
 const ofType = (list: InsuranceMovement[], type: InsuranceMovement["type"], month?: Month) =>
@@ -28,7 +29,7 @@ const fundOfType = (list: FundMovement[], type: FundMovement["type"], month?: Mo
   sumOf(list.filter((m) => m.type === type && (!month || m.month === month)), (m) => m.amount);
 
 async function loadAll(r: Repositories) {
-  const [members, ceilings, aids, events, ins, fund, cashFund] = await Promise.all([
+  const [members, ceilings, aids, events, ins, fund, cashFund, withdrawals, changes] = await Promise.all([
     r.members.list(),
     r.ceilings.list(),
     r.aids.list(),
@@ -36,9 +37,14 @@ async function loadAll(r: Repositories) {
     r.insuranceMovements.list(),
     r.fundMovements.list(),
     r.fund.get(),
+    r.withdrawals.list(),
+    r.changeRequests.list(),
   ]);
-  return { members, ceilings, aids, events, ins, fund, cashFund };
+  return { members, ceilings, aids, events, ins, fund, cashFund, withdrawals, changes };
 }
+
+/** Entrées du fonds : ouverture comprise. */
+const fundIn = (list: FundMovement[], month?: Month) => fundOfType(list, "CONTRIBUTION", month) + fundOfType(list, "OPENING", month);
 
 function inProgress(aids: AidRequest[], month: Month, events: { id: string; label: string }[], members: Member[]): InProgressAid[] {
   const label = new Map(events.map((e) => [e.id, e.label]));
@@ -61,7 +67,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
       ctx.uow.read(async (r) => {
         const month = currentMonth(ctx);
         const d = await loadAll(r);
-        const views = await loadMemberViews(r, month);
+        const views = await loadMemberViews(r, month, today(ctx));
         const active = views.filter((m) => m.status === "ACTIVE");
         return {
           month,
@@ -73,6 +79,8 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
           assurableMembers: active.filter((m) => m.assurable).length,
           pendingCount: d.aids.filter((a) => a.status === "PENDING").length,
           validatedCount: d.aids.filter((a) => a.status === "VALIDATED").length,
+          openWithdrawals: d.withdrawals.filter((w) => w.status === "PENDING" || w.status === "VALIDATED").length,
+          pendingChanges: d.changes.filter((q) => q.status === "PENDING").length,
           fundTotal: fundBalance(d.fund),
           insuranceTotal: insuranceBalance(d.ins),
           monthContributions: ofType(d.ins, "CONTRIBUTION", month),
@@ -106,6 +114,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
           monthDeductions: ofType(d.ins, "DEDUCTION", month),
           contributions12: sumOf(d.ins.filter((m) => m.type === "CONTRIBUTION" && inWindow(m.month)), (m) => m.amount),
           deductions12: sumOf(d.ins.filter((m) => m.type === "DEDUCTION" && inWindow(m.month)), (m) => m.amount),
+          withdrawals12: sumOf(d.ins.filter((m) => m.type === "WITHDRAWAL" && inWindow(m.month)), (m) => m.amount),
           netBalance: sumOf(balances, (b) => b),
           negativeMembers: balances.filter((b) => b < 0).length,
           byStatus,
@@ -126,7 +135,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
     member: (memberId, month) =>
       ctx.uow.read(async (r) => {
         const d = await loadAll(r);
-        const views = await loadMemberViews(r, currentMonth(ctx));
+        const views = await loadMemberViews(r, currentMonth(ctx), today(ctx));
         const member = await mustGet(Promise.resolve(views.find((m) => m.id === memberId) ?? null), "member", memberId);
         const ins = d.ins.filter((m) => m.memberId === memberId);
         const fund = d.fund.filter((m) => m.memberId === memberId);
@@ -140,16 +149,25 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
             contributions: ofType(ins, "CONTRIBUTION", m),
             fromFund: ofType(ins, "FROM_FUND", m),
             deductions: ofType(ins, "DEDUCTION", m),
+            withdrawals: ofType(ins, "WITHDRAWAL", m),
             balanceEnd,
             assurableValue: value,
             assurable: isAssurable(balanceEnd, value),
-            fundIn: fundOfType(fund, "CONTRIBUTION", m),
+            fundIn: fundIn(fund, m),
             fundOut: fundOfType(fund, "TO_INSURANCE", m),
             fundBalanceEnd: fundBalance(fund, m),
           };
         });
-        const aids = await loadAidViews(r, currentMonth(ctx), d.aids.filter((a) => a.memberId === memberId));
+        const aids = await loadAidViews(r, currentMonth(ctx), today(ctx), d.aids.filter((a) => a.memberId === memberId));
+        const withdrawals = await loadWithdrawalViews(r, currentMonth(ctx), today(ctx), d.withdrawals.filter((w) => w.memberId === memberId));
+        const [assignments, positions] = await Promise.all([r.assignments.list(), r.positions.list()]);
+        const label = new Map(positions.map((p) => [p.id, p.label]));
         return {
+          withdrawals,
+          assignments: assignments
+            .filter((a) => a.memberId === memberId)
+            .map((a) => ({ ...a, memberName: member.name, current: holdsOn(a, today(ctx)), positionLabel: label.get(a.positionId) ?? "?" }))
+            .sort((a, b) => b.startDate.localeCompare(a.startDate)),
           member,
           month,
           assurableValue: assurableValueAt(d.ceilings, d.aids, month),
@@ -180,8 +198,8 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
                 return {
                   month,
                   insurance: ofType(ins, "CONTRIBUTION", month) + ofType(ins, "FROM_FUND", month) + ofType(ins, "OPENING", month),
-                  fund: fundOfType(fund, "CONTRIBUTION", month),
-                  deductions: ofType(ins, "DEDUCTION", month),
+                  fund: fundIn(fund, month),
+                  deductions: ofType(ins, "DEDUCTION", month) + ofType(ins, "WITHDRAWAL", month),
                   balance,
                   assurable: isAssurable(balance, value),
                   member: month >= member.joinedMonth,
@@ -204,20 +222,20 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
               at: m.at,
               kind: m.type as JournalKind,
               memberName: name.get(m.memberId) ?? "?",
-              amount: m.type === "DEDUCTION" ? -m.amount : m.amount,
+              amount: m.type === "DEDUCTION" || m.type === "WITHDRAWAL" ? -m.amount : m.amount,
               note: m.note,
             })),
           ...d.fund
             .filter((m) => m.month === month)
             .map((m) => ({
               at: m.at,
-              kind: (m.type === "CONTRIBUTION" ? "FUND_IN" : "FUND_OUT") as JournalKind,
+              kind: (m.type === "CONTRIBUTION" ? "FUND_IN" : m.type === "OPENING" ? "FUND_OPENING" : "FUND_OUT") as JournalKind,
               memberName: name.get(m.memberId) ?? "?",
-              amount: m.type === "CONTRIBUTION" ? m.amount : -m.amount,
+              amount: m.type === "TO_INSURANCE" ? -m.amount : m.amount,
               note: m.note,
             })),
           ...d.aids
-            .filter((a) => a.payout?.paidMonth === month)
+            .filter((a) => a.origin === "REQUEST" && a.payout?.paidMonth === month)
             .map((a) => ({
               at: a.payout!.paidAt,
               kind: "AID_PAID" as JournalKind,
@@ -226,9 +244,10 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
               note: label.get(a.eventId) ?? null,
             })),
         ].sort((a, b) => b.at.localeCompare(a.at));
-        const totals = { OPENING: 0, CONTRIBUTION: 0, DEDUCTION: 0, FROM_FUND: 0, FUND_IN: 0, FUND_OUT: 0, AID_PAID: 0 };
+        const totals = { OPENING: 0, CONTRIBUTION: 0, DEDUCTION: 0, FROM_FUND: 0, WITHDRAWAL: 0, FUND_OPENING: 0, FUND_IN: 0, FUND_OUT: 0, AID_PAID: 0 };
         for (const e of entries) totals[e.kind] += Math.abs(e.amount);
-        return { month, entries, totals, assurableValue: assurableValueAt(d.ceilings, d.aids, month) };
+        const corrections = (await r.corrections.list({ month })).map((c) => ({ ...c, memberName: name.get(c.memberId) ?? "?" })).sort((a, b) => b.at.localeCompare(a.at));
+        return { month, entries, totals, assurableValue: assurableValueAt(d.ceilings, d.aids, month), corrections };
       }),
   };
 }

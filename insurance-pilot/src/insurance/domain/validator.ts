@@ -1,5 +1,5 @@
 import { fail } from "./errors";
-import { MEMBER_ROLES, type Amount, type MemberRole } from "./model";
+import type { Amount, EventTerms } from "./model";
 import { isIsoDate, isMonth, type Month } from "./month";
 
 /** Validations des entrées. Aucune dépendance : appelé par les workflows. */
@@ -26,12 +26,24 @@ export const InsuranceValidator = {
     return v;
   },
 
-  role(value: string): MemberRole {
-    if (!(MEMBER_ROLES as readonly string[]).includes(value)) fail("INVALID_ROLE", { role: value });
-    return value as MemberRole;
-  },
-
   delay(value: number): void {
     if (!Number.isInteger(value) || value < 0) fail("INVALID_DELAY");
+  },
+
+  /** R7, R8 : en part fixe, le montant versé se calcule à l'encaissement ; seule la part est exigée. */
+  terms(t: EventTerms): EventTerms {
+    if (t.fixedShare !== null) InsuranceValidator.amount(t.fixedShare, "fixedShare");
+    InsuranceValidator.amount(t.amount, "amount", { allowZero: t.fixedShare !== null });
+    InsuranceValidator.delay(t.delayMonths);
+    return { amount: t.fixedShare !== null ? 0 : t.amount, delayMonths: t.delayMonths, fixedShare: t.fixedShare };
+  },
+
+  /** Période d'affectation : fin incluse, jamais avant le début. */
+  period(startDate: string, endDate: string | null): void {
+    InsuranceValidator.isoDate(startDate, "startDate");
+    if (endDate !== null) {
+      InsuranceValidator.isoDate(endDate, "endDate");
+      if (endDate < startDate) fail("INVALID_PERIOD");
+    }
   },
 };

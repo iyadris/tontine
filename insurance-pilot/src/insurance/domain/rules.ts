@@ -3,19 +3,23 @@ import type {
   AidRequest,
   Amount,
   CeilingVersion,
+  EventTerms,
+  EventTermsVersion,
   FundMovement,
+  Id,
   InsurableEvent,
   InsuranceMovement,
   Member,
-  MemberRole,
   Payout,
+  Position,
+  PositionAssignment,
 } from "./model";
 import { addMonths, type Month } from "./month";
 
 // ---------- Soldes ----------
 
 export const signedInsurance = (m: InsuranceMovement): Amount =>
-  m.type === "DEDUCTION" ? -m.amount : m.amount;
+  m.type === "DEDUCTION" || m.type === "WITHDRAWAL" ? -m.amount : m.amount;
 
 export const signedFund = (m: FundMovement): Amount => (m.type === "TO_INSURANCE" ? -m.amount : m.amount);
 
@@ -59,11 +63,39 @@ export const isAssurable = (balance: Amount, assurableValue: Amount): boolean =>
 export const missingToBeAssurable = (balance: Amount, assurableValue: Amount): Amount =>
   Math.max(0, assurableValue - balance);
 
-// ---------- Rôles ----------
+/** R30 : le fonds d'un membre n'est négatif à aucun mois. */
+export function fundNeverNegative(movements: FundMovement[]): boolean {
+  const months = [...new Set(movements.map((m) => m.month))].sort();
+  return months.every((month) => fundBalance(movements, month) >= 0);
+}
 
-/** R12 : seuls le trésorier et le commissaire aux comptes valident (ou rejettent) une demande. */
-export const VALIDATOR_ROLES: readonly MemberRole[] = ["TREASURER", "AUDITOR"];
-export const canValidateAids = (role: MemberRole): boolean => VALIDATOR_ROLES.includes(role);
+/** R31 : ce qui dépasse le plafond du mois. */
+export const excessOf = (balance: Amount, ceiling: Amount): Amount => Math.max(0, balance - ceiling);
+
+// ---------- Postes (R25, R26) ----------
+
+/** Dates `YYYY-MM-DD` : la comparaison de chaînes suit l'ordre des jours. */
+export const holdsOn = (a: PositionAssignment, isoDate: string): boolean =>
+  a.startDate <= isoDate && (a.endDate === null || isoDate <= a.endDate);
+
+/** Deux périodes [début, fin] (fin incluse, null = sans fin) se chevauchent-elles ? */
+export function periodsOverlap(a: { startDate: string; endDate: string | null }, b: { startDate: string; endDate: string | null }): boolean {
+  const aEnd = a.endDate ?? "9999-12-31";
+  const bEnd = b.endDate ?? "9999-12-31";
+  return a.startDate <= bEnd && b.startDate <= aEnd;
+}
+
+export function positionsOn(memberId: Id, assignments: PositionAssignment[], positions: Position[], isoDate: string): Position[] {
+  const byId = new Map(positions.map((p) => [p.id, p]));
+  return assignments
+    .filter((a) => a.memberId === memberId && holdsOn(a, isoDate))
+    .map((a) => byId.get(a.positionId))
+    .filter((p): p is Position => !!p);
+}
+
+/** R26 : tient, à cette date, au moins un poste « peut valider ». */
+export const canValidateOn = (memberId: Id, assignments: PositionAssignment[], positions: Position[], isoDate: string): boolean =>
+  positionsOn(memberId, assignments, positions, isoDate).some((p) => p.canValidate);
 
 // ---------- Événements (R7 à R10) ----------
 
@@ -71,16 +103,18 @@ export const canValidateAids = (role: MemberRole): boolean => VALIDATOR_ROLES.in
 export const isEventUsableOn = (event: InsurableEvent, isoDate: string): boolean =>
   event.status === "ACTIVE" && (event.activeFrom === null || isoDate >= event.activeFrom);
 
-/** R10 : verrouillé tant qu'une demande est ouverte ou qu'une aide encaissée est dans son délai. */
-export function isEventLocked(event: InsurableEvent, aids: AidRequest[], currentMonth: Month): boolean {
-  return aids.some(
-    (a) =>
-      a.eventId === event.id &&
-      (a.status === "PENDING" ||
-        a.status === "VALIDATED" ||
-        (a.status === "PAID" && a.payout !== null && currentMonth < a.payout.endMonth)),
-  );
+/** R37, R38 : conditions en vigueur en `month` (dernière version dont le mois d'effet est ≤ `month`, sinon celles d'origine). */
+export function termsAt(event: InsurableEvent, versions: EventTermsVersion[], month: Month): EventTerms {
+  let best: EventTermsVersion | undefined;
+  for (const v of versions) {
+    if (v.eventId === event.id && v.effectiveMonth <= month && (!best || v.effectiveMonth > best.effectiveMonth)) best = v;
+  }
+  const t = best ?? event;
+  return { amount: t.amount, delayMonths: t.delayMonths, fixedShare: t.fixedShare };
 }
+
+export const sameTerms = (a: EventTerms, b: EventTerms): boolean =>
+  a.amount === b.amount && a.delayMonths === b.delayMonths && a.fixedShare === b.fixedShare;
 
 /** Montant que recevra le bénéficiaire avec une part fixe (R8). */
 export const fixedSharePayout = (share: Amount, activeMembers: number): Amount => share * activeMembers;
@@ -88,18 +122,18 @@ export const fixedSharePayout = (share: Amount, activeMembers: number): Amount =
 // ---------- Encaissement (R14) ----------
 
 export function computePayout(
-  event: InsurableEvent,
+  terms: EventTerms,
   activeMembers: Member[],
   paidMonth: Month,
   paidAt: string,
-  delayMonths: number = event.delayMonths,
+  delayMonths: number = terms.delayMonths,
 ): Payout {
   const count = activeMembers.length;
   if (count === 0) fail("NO_ACTIVE_MEMBERS");
-  const fixed = event.fixedShare !== null;
+  const fixed = terms.fixedShare !== null;
   // Part arrondie au franc supérieur : la somme des parts couvre l'aide.
-  const sharePerMember = fixed ? event.fixedShare! : Math.ceil(event.amount / count);
-  const paidAmount = fixed ? fixedSharePayout(event.fixedShare!, count) : event.amount;
+  const sharePerMember = fixed ? terms.fixedShare! : Math.ceil(terms.amount / count);
+  const paidAmount = fixed ? fixedSharePayout(terms.fixedShare!, count) : terms.amount;
   return {
     sharePerMember,
     activeMembers: count,
