@@ -11,6 +11,7 @@ import type {
   InsuranceMovement,
   Member,
   Payout,
+  PeriodEvent,
   Position,
   PositionAssignment,
 } from "./model";
@@ -157,3 +158,38 @@ export function assurableTimeline(
     return { month, ceiling: ceilingAt(versions, month), value: assurableValueAt(versions, aids, month) };
   });
 }
+
+// ---------- Périodes de saisie (R56 à R60) ----------
+
+export interface PeriodState {
+  /** Le mois ouvert à la saisie, s'il y en a un. */
+  open: Month | null;
+  /** Mois clôturés, du plus ancien au plus récent. */
+  closed: Month[];
+  /** Mois qu'on peut ouvrir maintenant : null si un mois est ouvert ou si c'est la première ouverture (choix libre). */
+  next: Month | null;
+  /** Aucune période n'a encore été ouverte. */
+  first: boolean;
+}
+
+/** L'état d'un mois est celui de sa dernière action ; un seul mois est ouvert à la fois. */
+export function periodState(events: PeriodEvent[]): PeriodState {
+  const last = new Map<Month, PeriodEvent>();
+  for (const e of [...events].sort((a, b) => a.at.localeCompare(b.at))) last.set(e.month, e);
+  const open = [...last.values()].find((e) => e.action !== "CLOSE")?.month ?? null;
+  const closed = [...last.values()].filter((e) => e.action === "CLOSE").map((e) => e.month).sort();
+  const first = events.length === 0;
+  const next = open || first ? null : addMonths(closed[closed.length - 1]!, 1);
+  return { open, closed, next, first };
+}
+
+/** R58 : ne saisit et ne corrige que dans le mois ouvert. */
+export function assertOpen(state: PeriodState, month: Month): void {
+  if (state.open !== month) fail("PERIOD_NOT_OPEN", { month: state.open ?? "" });
+}
+
+// ---------- Correctifs (R62) ----------
+
+/** Ce qu'il reste d'une ligne une fois ses correctifs déduits. */
+export const remainingOf = <T extends { id: Id; amount: Amount; reversesId: Id | null }>(line: T, all: T[]): Amount =>
+  line.amount + all.filter((m) => m.reversesId === line.id).reduce((s, m) => s + m.amount, 0);

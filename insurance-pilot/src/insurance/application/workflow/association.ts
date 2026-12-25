@@ -6,6 +6,7 @@ import type { AssociationApi, ReadinessCheck } from "../api";
 import type { Repositories } from "../spi";
 import { currentMonth, loadSettings, nowIso, today, type WorkflowContext } from "./context";
 import { openingWaiver } from "./members";
+import { loadPeriods, openPeriod } from "./periods";
 
 /** R47, points 1 à 5 : ce qui doit exister avant de saisir les montants d'ouverture. */
 async function readiness(ctx: WorkflowContext, r: Repositories): Promise<ReadinessCheck[]> {
@@ -65,6 +66,10 @@ export function associationWorkflow(ctx: WorkflowContext): AssociationApi {
         if (missing) fail("INSURANCE_NOT_READY", { key: missing.key });
         const [ceilings, aids, members, movements] = await Promise.all([r.ceilings.list(), r.aids.list(), r.members.list(), r.insuranceMovements.list()]);
         if (ceilingAt(ceilings, startMonth) === 0) fail("INSURANCE_NOT_READY", { key: "CEILING" });
+        // R61 : le mois de démarrage est le mois ouvert ; sans mois ouvert, l'activation l'ouvre.
+        const periods = await loadPeriods(r);
+        if (periods.open && periods.open !== startMonth) fail("INSURANCE_START_NOT_OPEN", { month: periods.open });
+        if (!periods.open) await openPeriod(ctx, r, startMonth);
         const active = members.filter((m) => m.status === "ACTIVE");
         for (const o of openings) if (!active.some((m) => m.id === o.memberId)) fail("NOT_FOUND", { entity: "member", id: o.memberId });
 
@@ -81,7 +86,7 @@ export function associationWorkflow(ctx: WorkflowContext): AssociationApi {
           if (waiver) waivers.push(waiver);
           if (amount > 0) {
             const month = m.joinedMonth > startMonth ? m.joinedMonth : startMonth;
-            added.push({ id: ctx.ids.next(), memberId: m.id, month, at, type: "OPENING", amount, aidId: null, fundMovementId: null, note: null });
+            added.push({ id: ctx.ids.next(), memberId: m.id, month, at, type: "OPENING", amount, aidId: null, fundMovementId: null, reversesId: null, note: null });
           }
         }
         await r.insuranceMovements.add(added);

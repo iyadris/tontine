@@ -117,7 +117,7 @@ export function ButtonLink({ variant = "primary", className, ...rest }: Componen
   return <Link className={cn(buttonVariants[variant], className)} {...rest} />;
 }
 
-const inputClass =
+export const inputClass =
   "min-h-11 w-full rounded-xl border border-line bg-card px-3 text-[16px] text-ink placeholder:text-mute/70 focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/20";
 
 export function Input({ className, ...rest }: ComponentProps<"input">) {

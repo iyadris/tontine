@@ -3,7 +3,6 @@ import type {
   AidView,
   AssociationSummary,
   ChangeRequestView,
-  CorrectionView,
   DashboardView,
   EventView,
   GridView,
@@ -13,6 +12,7 @@ import type {
   JournalView,
   MemberSummary,
   MemberView,
+  PeriodsView,
   PositionView,
   WithdrawalView,
 } from "@/insurance/application/api";
@@ -31,7 +31,7 @@ interface Snapshot {
   positions: PositionView[];
   withdrawals: WithdrawalView[];
   changes: ChangeRequestView[];
-  corrections: CorrectionView[];
+  periods: PeriodsView;
   module: InsuranceModuleView;
 }
 
@@ -187,13 +187,18 @@ export class InsuranceTesterResult {
     return this;
   }
 
-  corrections(expected: { name: string; old: number; new: number }[]) {
-    expect(this.s.corrections.map((c) => ({ name: c.memberName, old: c.oldAmount, new: c.newAmount }))).toEqual(expected);
+  // ----- Périodes (R56 à R61) -----
+  /** Le mois ouvert, les mois clôturés, et le mois qu'on peut ouvrir ensuite. */
+  periods(expected: { open: Month | null; closed?: Month[]; next?: Month | null }) {
+    const { open, closed, next } = this.s.periods;
+    expect({ open, ...(expected.closed ? { closed } : {}), ...(expected.next !== undefined ? { next } : {}) }).toEqual(expected);
     return this;
   }
 
-  journalCorrections(n: number) {
-    expect(this.s.journal.corrections).toHaveLength(n);
+  /** Qui a fait quoi sur un mois, dans l'ordre. */
+  periodTrail(month: Month, expected: string[]) {
+    const p = this.s.periods.periods.find((x) => x.month === month);
+    expect(p?.events.map((e) => [e.action, e.byName, e.reason].filter(Boolean).join(" "))).toEqual(expected);
     return this;
   }
 

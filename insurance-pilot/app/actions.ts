@@ -7,7 +7,7 @@ import { DomainError } from "@/insurance/domain/errors";
 import type { EventStatus, Ledger, MemberStatus } from "@/insurance/domain/model";
 import type { HistoryRow, ImportRow } from "@/insurance/application/api";
 import { getDict, type Dict } from "@/i18n";
-import { fmt, money } from "@/i18n/format";
+import { fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { createSessionToken, passwordMatches, SESSION_COOKIE, SESSION_MAX_AGE } from "@/server/session";
 import type { ActionResult } from "@/ui/client";
@@ -28,6 +28,7 @@ function errorMessage(d: Dict, error: DomainError): string {
       if (typeof v === "number") return [k, money(d, v)];
       if (k === "field") return [k, (d.fields as Record<string, string>)[v] ?? v];
       if (k === "key") return [k, (d.activation.checks as Record<string, { label: string }>)[v]?.label ?? v];
+      if (k === "month" && /^\d{4}-\d{2}$/.test(String(v))) return [k, monthLabel(d, String(v))];
       return [k, v];
     }),
   );
@@ -340,15 +341,41 @@ export async function payWithdrawal(_: ActionResult, fd: FormData) {
 
 // ---------- Corrections et reprise (R28, R40, R41) ----------
 
-export async function correctLine(_: ActionResult, fd: FormData) {
+// R62 : correctif = ligne négative liée à la ligne corrigée.
+export async function reverseLine(_: ActionResult, fd: FormData) {
   return run(async () => {
-    await (await insurance()).contributions.correct({
+    await (await insurance()).contributions.reverse({
       ledger: str(fd, "ledger") as Ledger,
       movementId: str(fd, "movementId"),
-      newAmount: int(fd, "newAmount"),
+      amount: int(fd, "amount"),
       reason: str(fd, "reason"),
     });
     return (await getDict()).entries.corrected;
+  });
+}
+
+// ---------- Périodes de saisie (R56 à R61) ----------
+
+export async function openPeriod(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).periods.open(str(fd, "month"));
+    return (await getDict()).periods.opened;
+  });
+}
+
+export async function closePeriod(_: ActionResult, fd: FormData) {
+  if (!fd.get("confirm")) return { ok: false, message: (await getDict()).aids.confirmRequired, at: Date.now() };
+  return run(async () => {
+    await (await insurance()).periods.close({ month: str(fd, "id"), validatorId: str(fd, "validatorId") });
+    return (await getDict()).periods.closed;
+  });
+}
+
+export async function reopenPeriod(_: ActionResult, fd: FormData) {
+  if (!fd.get("confirm")) return { ok: false, message: (await getDict()).aids.confirmRequired, at: Date.now() };
+  return run(async () => {
+    await (await insurance()).periods.reopen({ month: str(fd, "id"), validatorId: str(fd, "validatorId"), reason: str(fd, "reason") });
+    return (await getDict()).periods.reopened;
   });
 }
 

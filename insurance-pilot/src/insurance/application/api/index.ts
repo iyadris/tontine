@@ -15,12 +15,14 @@ import type {
   Member,
   MemberStatus,
   Payout,
+  PeriodEvent,
   Position,
   PositionAssignment,
   Withdrawal,
 } from "../../domain/model";
 import type { Month } from "../../domain/month";
 import type { IdentityConflict } from "../../domain/identity";
+import type { PeriodState } from "../../domain/rules";
 
 export type { IdentityConflict };
 
@@ -97,7 +99,8 @@ export interface ChangeRequestView extends EventChangeRequest {
   rejectedByName: string | null;
 }
 
-export interface CorrectableLine {
+/** R62 : une ligne saisie à la main (ouverture ou cotisation), ou un correctif (montant négatif). */
+export interface EntryLine {
   ledger: Ledger;
   movementId: Id;
   memberId: Id;
@@ -106,6 +109,39 @@ export interface CorrectableLine {
   type: "OPENING" | "CONTRIBUTION";
   amount: Amount;
   at: string;
+  /** Motif d'un correctif. */
+  note: string | null;
+  /** Ligne corrigée par ce correctif. */
+  reversesId: Id | null;
+  /** Ce qu'on peut encore retirer de la ligne (0 pour un correctif). */
+  remaining: Amount;
+}
+
+/** R56 à R60 */
+export interface PeriodEventView extends PeriodEvent {
+  byName: string | null;
+}
+
+export interface PeriodView {
+  month: Month;
+  status: "OPEN" | "CLOSED";
+  events: PeriodEventView[];
+}
+
+export interface PeriodsView extends PeriodState {
+  currentMonth: Month;
+  /** Du plus récent au plus ancien. */
+  periods: PeriodView[];
+}
+
+export interface PeriodSummary {
+  month: Month;
+  insurance: Amount;
+  fund: Amount;
+  lines: number;
+  /** Membres actifs attendus ce mois-là. */
+  members: number;
+  missing: { memberId: Id; name: string }[];
 }
 
 export interface CorrectionView extends Correction {
@@ -404,10 +440,21 @@ export interface ContributionApi {
   /** R40 : tout ou rien. */
   importHistory(input: { rows: HistoryRow[] }): Promise<{ insurance: number; fund: number }>;
   transferFundToInsurance(input: { memberId: Id; amount: Amount; note: string | null }): Promise<void>;
-  /** R28 : lignes saisies à la main pour un mois. */
-  lines(month: Month): Promise<CorrectableLine[]>;
-  correct(input: { ledger: Ledger; movementId: Id; newAmount: Amount; reason: string }): Promise<Correction>;
+  /** Lignes saisies à la main pour un mois, correctifs compris. */
+  lines(month: Month): Promise<EntryLine[]>;
+  /** R62 : retire tout ou partie d'une ligne du mois ouvert par une ligne négative. */
+  reverse(input: { ledger: Ledger; movementId: Id; amount: Amount; reason: string }): Promise<EntryLine>;
+  /** Corrections d'avant R62 (historique). */
   corrections(month?: Month): Promise<CorrectionView[]>;
+}
+
+/** R56 à R60 */
+export interface PeriodApi {
+  state(): Promise<PeriodsView>;
+  open(month: Month): Promise<PeriodEvent>;
+  summary(month: Month): Promise<PeriodSummary>;
+  close(input: { month: Month; validatorId: Id }): Promise<PeriodEvent>;
+  reopen(input: { month: Month; validatorId: Id; reason: string }): Promise<PeriodEvent>;
 }
 
 /** R31 à R34 */
@@ -452,6 +499,7 @@ export interface AssociationApi {
 
 export interface InsuranceApis {
   association: AssociationApi;
+  periods: PeriodApi;
   config: InsuranceConfigApi;
   events: InsurableEventApi;
   changes: EventChangeApi;

@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { OpeningCandidate } from "@/insurance/application/api";
 import type { Dict } from "@/i18n";
 import { fmt, money as formatMoney } from "@/i18n/format";
-import { ActionForm, SubmitButton } from "@/ui/client";
+import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { Avatar, Badge, Field, Input, Select, cn, td, th } from "@/ui";
 import type { Validator } from "@/ui/validators";
 import { activateInsurance } from "@app/actions";
@@ -105,10 +105,9 @@ export function ActivationForm({
                   </td>
                   <td className={`${td} tabular text-right text-mute`}>{money(c.balance)}</td>
                   <td className={`${td} min-w-36`}>
-                    <Input
+                    <AmountInput
                       id={`amount_${c.memberId}`}
                       name={`amount_${c.memberId}`}
-                      inputMode="numeric"
                       placeholder="0"
                       value={amounts[c.memberId] ?? ""}
                       onChange={(e) => setAmounts((a) => ({ ...a, [c.memberId]: e.target.value }))}

@@ -4,7 +4,7 @@ import { Save, Send } from "lucide-react";
 import { useState } from "react";
 import type { Dict } from "@/i18n";
 import { fmt, money } from "@/i18n/format";
-import { ActionForm, SubmitButton, type FormAction } from "@/ui/client";
+import { ActionForm, SubmitButton, type FormAction, AmountInput } from "@/ui/client";
 import { Field, Input, Select } from "@/ui";
 
 export interface TermsDefaults {
@@ -40,11 +40,11 @@ export function TermsFields({ d, prefix, activeMembers, defaults }: { d: Dict; p
       </label>
       {useFixed ? (
         <Field label={d.events.fixedShare} hint={d.events.fixedShareHint}>
-          <Input id={`${prefix}-fixedShare`} name="fixedShare" inputMode="numeric" value={share} onChange={(e) => setShare(e.target.value)} required />
+          <AmountInput id={`${prefix}-fixedShare`} name="fixedShare" value={share} onChange={(e) => setShare(e.target.value)} required />
         </Field>
       ) : (
         <Field label={d.events.amount}>
-          <Input id={`${prefix}-amount`} name="amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          <AmountInput id={`${prefix}-amount`} name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} required />
         </Field>
       )}
       <p className="rounded-xl border border-dashed border-primary/40 px-3 py-2 text-sm font-medium text-primary-strong">{preview}</p>

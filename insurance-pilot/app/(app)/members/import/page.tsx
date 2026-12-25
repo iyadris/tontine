@@ -3,7 +3,7 @@ import { addMonths, isoDateOf, monthOf } from "@/insurance/domain/month";
 import { getDict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { ActionForm, SubmitButton } from "@/ui/client";
+import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { ButtonLink, Card, CardTitle, Field, Input, PageHeader, pickTab, Segmented, Select } from "@/ui";
 import { importAid } from "@app/actions";
 import { HistoryImport, MembersImport } from "./csv-import";
@@ -97,10 +97,10 @@ export default async function TakeoverPage({ searchParams }: { searchParams: Pro
                   <Input id="ia-delay" name="delayMonths" type="number" min={0} step={1} required />
                 </Field>
                 <Field label={d.import.share}>
-                  <Input id="ia-share" name="sharePerMember" inputMode="numeric" required />
+                  <AmountInput id="ia-share" name="sharePerMember" required />
                 </Field>
                 <Field label={d.import.paidAmount}>
-                  <Input id="ia-paid" name="paidAmount" inputMode="numeric" required />
+                  <AmountInput id="ia-paid" name="paidAmount" required />
                 </Field>
                 <Field label={d.import.activeMembers}>
                   <Input id="ia-active" name="activeMembers" type="number" min={1} defaultValue={active.length || ""} required />

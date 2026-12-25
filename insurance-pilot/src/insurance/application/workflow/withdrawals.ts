@@ -89,7 +89,7 @@ export function withdrawalWorkflow(ctx: WorkflowContext): WithdrawalApi {
         const at = nowIso(ctx);
         const month = currentMonth(ctx);
         await r.insuranceMovements.add([
-          { id: ctx.ids.next(), memberId: w.memberId, month, at, type: "WITHDRAWAL", amount: w.amount, aidId: null, fundMovementId: null, note: w.note },
+          { id: ctx.ids.next(), memberId: w.memberId, month, at, type: "WITHDRAWAL", amount: w.amount, aidId: null, fundMovementId: null, reversesId: null, note: w.note },
         ]);
         const updated: Withdrawal = { ...w, status: "PAID", paidAt: at, paidMonth: month };
         await r.withdrawals.save(updated);

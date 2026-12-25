@@ -20,6 +20,8 @@ export function ValidatorForm({
   confirmPrefix,
   submitLabel,
   icon = <Check className="h-4 w-4" />,
+  successHref,
+  children,
 }: {
   d: Dict;
   action: FormAction;
@@ -28,6 +30,10 @@ export function ValidatorForm({
   confirmPrefix: string;
   submitLabel: string;
   icon?: ReactNode;
+  /** Après succès, on quitte le formulaire (ex. fermer le panneau). */
+  successHref?: string;
+  /** Champs en plus, avant le choix du valideur (ex. un motif). */
+  children?: ReactNode;
 }) {
   const [validatorId, setValidatorId] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -36,8 +42,9 @@ export function ValidatorForm({
   if (validators.length === 0) return <p className="rounded-lg bg-primary-soft px-3 py-2 text-xs text-primary-strong">{d.aids.noValidators}</p>;
 
   return (
-    <ActionForm action={action} className="flex flex-col gap-2">
+    <ActionForm action={action} successHref={successHref} className="flex flex-col gap-2">
       <input type="hidden" name="id" value={id} />
+      {children}
       <Select
         id={`validator-${id}`}
         name="validatorId"

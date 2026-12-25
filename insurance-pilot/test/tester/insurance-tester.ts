@@ -286,20 +286,39 @@ export abstract class InsuranceTester {
     });
   }
 
-  /** R28 : corrige la ligne saisie à la main pour ce membre, ce mois, ce registre (la plus récente). */
-  async correct(name: string, month: Month, ledger: Ledger, newAmount: number, reason = "erreur de saisie", type: "CONTRIBUTION" | "OPENING" = "CONTRIBUTION") {
-    const line = (await this.apis.contributions.lines(month)).filter((l) => l.memberId === this.id(name) && l.ledger === ledger && l.type === type).at(-1);
+  /** R62 : retire `amount` de la dernière ligne saisie à la main pour ce membre, ce mois, ce registre. */
+  async reverse(name: string, month: Month, ledger: Ledger, amount: number, reason = "erreur de saisie", type: "CONTRIBUTION" | "OPENING" = "CONTRIBUTION") {
+    const line = (await this.apis.contributions.lines(month))
+      .filter((l) => l.memberId === this.id(name) && l.ledger === ledger && l.type === type && !l.reversesId)
+      .at(-1);
     if (!line) throw new Error(`Aucune ligne ${ledger} ${type} pour ${name} en ${month}`);
-    await this.apis.contributions.correct({ ledger, movementId: line.movementId, newAmount, reason });
+    return this.apis.contributions.reverse({ ledger, movementId: line.movementId, amount, reason });
   }
 
-  /** Pour les cas d'erreur : corrige un mouvement par son id (ex. une déduction). */
-  async correctMovement(ledger: Ledger, movementId: Id, newAmount: number, reason = "erreur") {
-    await this.apis.contributions.correct({ ledger, movementId, newAmount, reason });
+  /** Pour les cas d'erreur : vise un mouvement par son id (ex. un correctif, une déduction). */
+  async reverseMovement(ledger: Ledger, movementId: Id, amount: number, reason = "erreur") {
+    return this.apis.contributions.reverse({ ledger, movementId, amount, reason });
   }
 
-  async correctableLines(month: Month) {
+  async entryLines(month: Month) {
     return this.apis.contributions.lines(month);
+  }
+
+  // ----- Périodes de saisie (R56 à R61) -----
+  async openPeriod(month: Month) {
+    await this.apis.periods.open(month);
+  }
+
+  async closePeriod(month: Month, validator: string) {
+    await this.apis.periods.close({ month, validatorId: this.id(validator) });
+  }
+
+  async reopenPeriod(month: Month, validator: string, reason = "oubli d'une cotisation") {
+    await this.apis.periods.reopen({ month, validatorId: this.id(validator), reason });
+  }
+
+  async periodSummary(month: Month) {
+    return this.apis.periods.summary(month);
   }
 
   // ----- Retraits d'excédent (R31 à R34) -----
@@ -381,7 +400,7 @@ export abstract class InsuranceTester {
   async result(month?: Month): Promise<InsuranceTesterResult> {
     const dashboard = await this.apis.reports.dashboard();
     const reportMonth = month ?? dashboard.month;
-    const [members, events, aids, association, journal, positions, withdrawals, changes, corrections, module] = await Promise.all([
+    const [members, events, aids, association, journal, positions, withdrawals, changes, periods, module] = await Promise.all([
       this.apis.members.list(),
       this.apis.events.list(),
       this.apis.aids.list(),
@@ -390,14 +409,14 @@ export abstract class InsuranceTester {
       this.apis.positions.list(),
       this.apis.withdrawals.list(),
       this.apis.changes.list(),
-      this.apis.contributions.corrections(),
+      this.apis.periods.state(),
       this.apis.association.insuranceModule(),
     ]);
     const memberSummaries = new Map(
       await Promise.all(members.map(async (m) => [m.name, await this.apis.reports.member(m.id, reportMonth)] as const)),
     );
     const grid = await this.apis.reports.grid({ from: "2026-01", to: reportMonth });
-    return new InsuranceTesterResult({ dashboard, members, events, aids, association, journal, memberSummaries, grid, positions, withdrawals, changes, corrections, module });
+    return new InsuranceTesterResult({ dashboard, members, events, aids, association, journal, memberSummaries, grid, positions, withdrawals, changes, periods, module });
   }
 
   async aidStatus(aidId: Id): Promise<AidStatus> {

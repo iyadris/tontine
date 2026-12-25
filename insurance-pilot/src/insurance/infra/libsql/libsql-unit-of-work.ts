@@ -154,11 +154,13 @@ function repositories(db: Executor): Repositories {
         f?.month
           ? all("SELECT * FROM correction WHERE month = ? ORDER BY at", RowConverter.correction, [f.month])
           : all("SELECT * FROM correction ORDER BY at", RowConverter.correction),
-      add: async (c) => {
+    },
+    periods: {
+      list: () => all("SELECT * FROM entry_period ORDER BY at", RowConverter.period),
+      add: async (e) => {
         await db.execute({
-          sql: `INSERT INTO correction (id, ledger, movement_id, member_id, month, movement_type, old_amount, new_amount, reason, at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [c.id, c.ledger, c.movementId, c.memberId, c.month, c.movementType, c.oldAmount, c.newAmount, c.reason, c.at],
+          sql: "INSERT INTO entry_period (id, month, action, by_id, reason, at) VALUES (?, ?, ?, ?, ?, ?)",
+          args: [e.id, e.month, e.action, e.byId, e.reason, e.at],
         });
       },
     },
@@ -194,14 +196,12 @@ function repositories(db: Executor): Repositories {
         return all(`SELECT * FROM insurance_movement ${where} ORDER BY at`, RowConverter.insuranceMovement, args);
       },
       get: (id) => one("SELECT * FROM insurance_movement WHERE id = ?", RowConverter.insuranceMovement, [id]),
-      setAmount: async (id, amount) => void (await db.execute({ sql: "UPDATE insurance_movement SET amount = ? WHERE id = ?", args: [amount, id] })),
-      remove: async (id) => void (await db.execute({ sql: "DELETE FROM insurance_movement WHERE id = ?", args: [id] })),
       add: async (ms) => {
         for (const m of ms) {
           await db.execute({
-            sql: `INSERT INTO insurance_movement (id, member_id, month, at, type, amount, aid_id, fund_movement_id, note)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            args: [m.id, m.memberId, m.month, m.at, m.type, m.amount, m.aidId, m.fundMovementId, m.note],
+            sql: `INSERT INTO insurance_movement (id, member_id, month, at, type, amount, aid_id, fund_movement_id, reverses_id, note)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            args: [m.id, m.memberId, m.month, m.at, m.type, m.amount, m.aidId, m.fundMovementId, m.reversesId, m.note],
           });
         }
       },
@@ -222,13 +222,11 @@ function repositories(db: Executor): Repositories {
         return all(`SELECT * FROM fund_movement ${where} ORDER BY at`, RowConverter.fundMovement, args);
       },
       get: (id) => one("SELECT * FROM fund_movement WHERE id = ?", RowConverter.fundMovement, [id]),
-      setAmount: async (id, amount) => void (await db.execute({ sql: "UPDATE fund_movement SET amount = ? WHERE id = ?", args: [amount, id] })),
-      remove: async (id) => void (await db.execute({ sql: "DELETE FROM fund_movement WHERE id = ?", args: [id] })),
       add: async (ms) => {
         for (const m of ms) {
           await db.execute({
-            sql: `INSERT INTO fund_movement (id, member_id, month, at, type, amount, note) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            args: [m.id, m.memberId, m.month, m.at, m.type, m.amount, m.note],
+            sql: `INSERT INTO fund_movement (id, member_id, month, at, type, amount, reverses_id, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            args: [m.id, m.memberId, m.month, m.at, m.type, m.amount, m.reversesId, m.note],
           });
         }
       },
@@ -319,6 +317,21 @@ async function activateLegacyInsurance(client: Client) {
   });
 }
 
+/** R63 : une base qui a déjà des cotisations a pour mois ouvert le dernier mois saisi. */
+async function openLegacyPeriod(client: Client) {
+  if ((await client.execute("SELECT 1 FROM entry_period LIMIT 1")).rows.length > 0) return;
+  const last = (
+    await client.execute(
+      "SELECT MAX(month) AS m FROM (SELECT month FROM insurance_movement WHERE type = 'CONTRIBUTION' UNION ALL SELECT month FROM fund_movement WHERE type = 'CONTRIBUTION')",
+    )
+  ).rows[0]?.m;
+  if (last === null || last === undefined) return;
+  await client.execute({
+    sql: "INSERT INTO entry_period (id, month, action, by_id, reason, at) VALUES (?, ?, 'OPEN', NULL, NULL, ?)",
+    args: [crypto.randomUUID(), String(last), new Date().toISOString()],
+  });
+}
+
 export async function migrate(client: Client): Promise<void> {
   // Colonnes ajoutées au membre avant le schéma (il pourrait un jour s'en servir dans un index).
   if ((await tableSql(client, "member")) !== "") await splitLegacyNames(client);
@@ -330,13 +343,14 @@ export async function migrate(client: Client): Promise<void> {
   await client.execute(
     "UPDATE aid_request SET delay_months = (SELECT delay_months FROM insurable_event e WHERE e.id = aid_request.event_id) WHERE delay_months IS NULL",
   );
-  // Nouveaux types de mouvement (retrait R33, ouverture du fonds R39).
-  if (!(await tableSql(client, "insurance_movement")).includes("WITHDRAWAL"))
+  // Nouveaux types de mouvement (retrait R33, ouverture du fonds R39) et correctifs en ligne négative (R62).
+  if (!(await tableSql(client, "insurance_movement")).includes("reverses_id"))
     await rebuild(client, "insurance_movement", insuranceMovementTable, INSURANCE_MOVEMENT_INDEX, "id, member_id, month, at, type, amount, aid_id, fund_movement_id, note");
-  if (!(await tableSql(client, "fund_movement")).includes("'OPENING'"))
+  if (!(await tableSql(client, "fund_movement")).includes("reverses_id"))
     await rebuild(client, "fund_movement", fundMovementTable, FUND_MOVEMENT_INDEX, "id, member_id, month, at, type, amount, note");
   await convertLegacyRoles(client);
   await activateLegacyInsurance(client);
+  await openLegacyPeriod(client);
 }
 
 /** Adapter SPI libsql : SQL explicite, écritures en transaction. */

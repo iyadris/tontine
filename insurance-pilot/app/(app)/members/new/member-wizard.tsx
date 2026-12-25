@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, ShieldAlert, UserPlus } from "lu
 import { useState, useTransition, type ReactNode } from "react";
 import type { Dict } from "@/i18n";
 import { fmt, money, monthLabel } from "@/i18n/format";
-import { ActionForm, SubmitButton } from "@/ui/client";
+import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { Field, Input, Select, cn } from "@/ui";
 import type { Validator } from "@/ui/validators";
 import { checkMemberIdentity, registerMember, type IdentityCheck } from "@app/actions";
@@ -132,7 +132,7 @@ export function MemberWizard({
               <div className="text-sm text-primary-strong/80">{d.wizard.requiredHint}</div>
             </div>
             <Field label={d.wizard.opening}>
-              <Input id="opening" inputMode="numeric" value={v.opening} onChange={set("opening")} placeholder={String(need)} autoFocus />
+              <AmountInput id="opening" value={v.opening} onChange={set("opening")} placeholder={String(need)} autoFocus />
             </Field>
             {below && (
               <div className="flex flex-col gap-3 rounded-xl border border-warn/30 bg-[color-mix(in_srgb,var(--warn)_7%,transparent)] p-4">
@@ -194,7 +194,7 @@ export function MemberWizard({
 
         {step === "fund" && suggestedFund !== null && (
           <Field label={`${d.wizard.fundOpening} (${d.common.optional})`} hint={fmt(d.wizard.fundHint, { a: money(d, suggestedFund) })}>
-            <Input id="openingFund" inputMode="numeric" value={v.openingFund} onChange={set("openingFund")} placeholder="0" autoFocus />
+            <AmountInput id="openingFund" value={v.openingFund} onChange={set("openingFund")} placeholder="0" autoFocus />
           </Field>
         )}
 

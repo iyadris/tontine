@@ -81,7 +81,13 @@ async function main() {
       })),
   });
 
+  // R59, R61 : l'activation a ouvert le premier mois ; chaque début de mois, la trésorière clôture le précédent.
   for (const [i, month] of months.entries()) {
+    if (i > 0) {
+      clock.at(month, 1);
+      await apis.periods.close({ month: months[i - 1]!, validatorId: id("Clarisse") });
+      await apis.periods.open(month);
+    }
     clock.at(month, 10);
     await apis.contributions.recordMonth({
       month,
@@ -112,9 +118,9 @@ async function main() {
   await apis.aids.validate(pending.id, id("Clarisse"));
   await apis.contributions.transferFundToInsurance({ memberId: id("Joseph"), amount: 3_000, note: "Force majeure" });
 
-  // R28 : une saisie corrigée (6 000 au lieu de 5 000), tracée.
-  const line = (await apis.contributions.lines(now)).find((l) => l.memberId === id("Amina") && l.ledger === "INSURANCE" && l.type === "CONTRIBUTION");
-  if (line) await apis.contributions.correct({ ledger: "INSURANCE", movementId: line.movementId, newAmount: line.amount + 1_000, reason: "Reçu retrouvé : 1 000 F oubliés" });
+  // R62 : une saisie corrigée par une ligne négative (1 000 F de trop).
+  const line = (await apis.contributions.lines(now)).find((l) => l.ledger === "INSURANCE" && l.type === "CONTRIBUTION" && l.amount > 1_000);
+  if (line) await apis.contributions.reverse({ ledger: "INSURANCE", movementId: line.movementId, amount: 1_000, reason: "Reçu de 5 000 F, saisi 6 000 F" });
 
   // R32 : Éric a un excédent ; un retrait est en attente de validation.
   const eric = (await apis.members.list()).find((m) => m.name.startsWith("Éric"))!;

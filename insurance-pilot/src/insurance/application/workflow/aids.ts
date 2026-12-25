@@ -115,6 +115,7 @@ export function aidRequestWorkflow(ctx: WorkflowContext): AidRequestApi {
           amount: payout.sharePerMember,
           aidId: aid.id,
           fundMovementId: null,
+          reversesId: null,
           note: event.label,
         }));
         await r.insuranceMovements.add(deductions);

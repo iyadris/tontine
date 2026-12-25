@@ -157,10 +157,14 @@ export interface InsuranceMovement {
   month: Month;
   at: string;
   type: InsuranceMovementType;
-  /** Toujours positif ; le sens vient du type. */
+  /**
+   * Positif ; le sens vient du type. Négatif seulement pour un correctif (R62) :
+   * même type que la ligne corrigée, `reversesId` pointe vers elle et `note` porte le motif.
+   */
   amount: Amount;
   aidId: Id | null;
   fundMovementId: Id | null;
+  reversesId: Id | null;
   note: string | null;
 }
 
@@ -177,7 +181,9 @@ export interface FundMovement {
   month: Month;
   at: string;
   type: FundMovementType;
+  /** Négatif seulement pour un correctif (R62). */
   amount: Amount;
+  reversesId: Id | null;
   note: string | null;
 }
 
@@ -202,7 +208,20 @@ export interface Withdrawal {
 
 export type Ledger = "INSURANCE" | "FUND";
 
-/** Trace d'une correction de saisie (R28, R29). Nouveau montant 0 = ligne supprimée. */
+/** R56 à R60 : journal des périodes de saisie, communes à tous les modules. */
+export type PeriodAction = "OPEN" | "CLOSE" | "REOPEN";
+
+export interface PeriodEvent {
+  id: Id;
+  month: Month;
+  action: PeriodAction;
+  /** Valideur qui clôture ou rouvre ; null à l'ouverture. */
+  byId: Id | null;
+  reason: string | null;
+  at: string;
+}
+
+/** Trace d'une correction de saisie d'avant les correctifs en ligne négative (R28, R29) : historique en lecture seule. */
 export interface Correction {
   id: Id;
   ledger: Ledger;

@@ -11,6 +11,7 @@ import type {
   InsurableEvent,
   InsuranceMovement,
   Member,
+  PeriodEvent,
   Position,
   PositionAssignment,
   Withdrawal,
@@ -33,6 +34,7 @@ interface State {
   fund: CashFund | null;
   fundMovements: FundMovement[];
   corrections: Correction[];
+  periods: PeriodEvent[];
 }
 
 const empty = (): State => ({
@@ -51,6 +53,7 @@ const empty = (): State => ({
   fund: null,
   fundMovements: [],
   corrections: [],
+  periods: [],
 });
 const copy = <T>(v: T): T => structuredClone(v);
 
@@ -80,13 +83,6 @@ function movements<T extends { id: string; memberId: string; month: string; at: 
     list: async (f?: MovementFilter) => copy(byAt(list().filter(byFilter(f)))),
     get: async (id: string) => copy(list().find((m) => m.id === id) ?? null),
     add: async (ms: T[]) => void list().push(...copy(ms)),
-    setAmount: async (id: string, amount: number) => {
-      const m = list().find((x) => x.id === id);
-      if (m) m.amount = amount;
-    },
-    remove: async (id: string) => {
-      (s[key] as unknown as T[]) = list().filter((m) => m.id !== id);
-    },
   };
 }
 
@@ -135,7 +131,10 @@ function repositories(s: State): Repositories {
     fundMovements: movements<FundMovement>(s, "fundMovements"),
     corrections: {
       list: async (f) => copy(s.corrections.filter((c) => !f?.month || c.month === f.month)),
-      add: async (c) => void s.corrections.push(copy(c)),
+    },
+    periods: {
+      list: async () => copy(byAt(s.periods)),
+      add: async (e) => void s.periods.push(copy(e)),
     },
   };
 }

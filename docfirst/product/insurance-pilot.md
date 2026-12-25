@@ -138,9 +138,10 @@ Statuts d'une demande d'aide : `PENDING` → `VALIDATED` → `PAID` (encaissée)
 |---|---|
 | Connexion | Écran partagé en deux : un visuel, et le champ du mot de passe |
 | Tableau de bord | Valeur assurable du mois et son évolution prévue (les marches de R2), assurables / total, demandes à traiter, solde du fonds |
-| Membres | Liste, recherche, ajout (solde assurance et fonds d'ouverture), postes et excédent en badge |
+| Membres | Liste, recherche, filtre actifs/inactifs, postes en badge ; « Nouveau membre » (assistant) ; bouton « Carnet » : panneau par rubrique, pour l'instant Assurance (statut, solde, valeur assurable, excédent ou manque, demandes en cours) |
 | Fiche membre | Assurance mois par mois (avec les retraits), postes datés, demandes d'aide, retraits d'excédent, fonds de caisse, transfert de force majeure |
-| Saisie du mois | Une ligne par membre déjà entré : cotisation assurance et versement au fonds, enregistrés en une fois ; lignes du mois corrigeables avec motif, corrections du mois (R28 à R30) |
+| Saisie du mois | Statut du mois (ouvert, clôturé, hors période) ; totaux ; une ligne par membre, déroulable : ses lignes et, sous chacune, ses correctifs ; « Nouvelle saisie » par membre et « Corriger » par ligne, en panneau ; montants formatés à la frappe ; lecture seule hors du mois ouvert (R56 à R62) |
+| Périodes | Mois ouvert ; ouvrir la première période ou le mois suivant ; clôturer (récapitulatif puis valideur) ; rouvrir (valideur et motif) ; historique de chaque mois (R56 à R60) |
 | Historique : grille | Membres × mois (versé, solde, assurable en couleur), et la valeur assurable de chaque mois |
 | Historique : journal | Un mois donné : tout ce qui s'est passé (retraits et ouvertures du fonds compris), avec les totaux et les corrections |
 | Événements assurables | Conditions en vigueur, conditions à venir, historique des conditions ; libellé et activation modifiables ; lien « Demander une modification » (R35) |
@@ -227,8 +228,8 @@ Confirmées le 2026-12-20 :
 
 ### Corrections de saisie
 
-- **R28.** Une ligne saisie à la main (ouverture ou cotisation, assurance ou fonds) se **corrige** ou se **supprime** (nouveau montant 0), quel que soit le mois, avec un **motif obligatoire**.
-- **R29.** Chaque correction est gardée dans un **journal des corrections** : ligne, membre, mois, ancien montant, nouveau montant, motif, date. Les lignes créées par l'application (déductions d'aide, transferts, retraits) ne se corrigent pas.
+- **R28.** *(Remplacée par R62 le 2026-12-25.)* Une ligne saisie à la main se corrigeait ou se supprimait en changeant son montant, avec un motif.
+- **R29.** Les corrections faites selon R28 restent visibles en historique (ancien montant, nouveau montant, motif, date). Les lignes créées par l'application (déductions d'aide, transferts, retraits) ne se corrigent pas.
 - **R30.** Une correction du fonds ne peut pas rendre le fonds d'un membre négatif, à aucun mois. On ne cotise pas avant son mois d'entrée.
 
 ### Retrait d'excédent
@@ -294,3 +295,22 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
 ### Reprise d'une base existante
 
 - **R55.** Une base qui contient déjà des mouvements d'assurance est considérée comme **active**, avec pour mois de démarrage le plus ancien mois de ses mouvements. Le nom existant d'un membre est découpé : le premier mot devient le prénom, le reste le nom (vide s'il n'y a qu'un mot ; à compléter depuis la fiche).
+
+## 13. Saisie, correctifs et périodes (décidés le 2026-12-25)
+
+### Périodes de saisie
+
+- **R56.** Les saisies se font par **période mensuelle**, commune à **tous les modules** (assurance, fonds de caisse, et les modules à venir). **Un seul mois est ouvert à la fois.**
+- **R57.** La **première** fois, on ouvre le mois de son choix, au plus tard le mois en cours. Ensuite, on ne peut ouvrir que le **mois qui suit le dernier mois clôturé**, jamais dans le futur, et jamais tant qu'un autre mois est ouvert.
+- **R58.** Les cotisations, les versements au fonds et les correctifs ne se saisissent **que dans le mois ouvert**. Les autres mois restent consultables en lecture seule. La reprise des données (R39 à R41) n'est pas concernée.
+- **R59.** **Clôturer** le mois ouvert : on voit d'abord un récapitulatif (total assurance, total fonds, nombre de lignes, membres attendus sans aucune saisie), puis un **valideur** (R26) clôture, avec une confirmation à son nom. C'est tracé.
+- **R60.** **Rouvrir** un mois clôturé n'est possible que si aucun mois n'est ouvert, par un **valideur** et avec un **motif**. C'est tracé. Le mois se clôture ensuite comme les autres.
+- **R61.** Activer l'Assurance (R47) : le mois de démarrage est **le mois ouvert** ; s'il n'y en a pas, l'activation **ouvre** le mois de démarrage (selon R57).
+
+### Correctifs
+
+- **R62.** Une ligne saisie ne se modifie plus et ne se supprime plus. Pour la rattraper, on ajoute un **correctif** : une **ligne négative**, liée à la ligne corrigée, dans le même mois (le mois ouvert), avec un **motif obligatoire**. On ne retire pas plus que ce qui reste de la ligne ; un correctif ne se corrige pas ; R30 s'applique (le fonds d'un membre ne passe jamais en négatif). Un oubli se rattrape par une nouvelle saisie.
+
+### Reprise d'une base existante
+
+- **R63.** Une base qui a déjà des cotisations prend pour **mois ouvert le dernier mois** qui en contient. Les mois d'avant ne sont plus saisissables ; la reprise des données (R40) reste possible.

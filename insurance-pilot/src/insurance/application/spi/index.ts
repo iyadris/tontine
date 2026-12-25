@@ -12,6 +12,7 @@ import type {
   InsurableEvent,
   InsuranceMovement,
   Member,
+  PeriodEvent,
   Position,
   PositionAssignment,
   Withdrawal,
@@ -84,10 +85,8 @@ export interface MovementFilter {
 export interface InsuranceMovementRepository {
   list(filter?: MovementFilter): Promise<InsuranceMovement[]>;
   get(id: Id): Promise<InsuranceMovement | null>;
+  /** Les mouvements ne se modifient ni ne se suppriment : un correctif est une nouvelle ligne (R62). */
   add(movements: InsuranceMovement[]): Promise<void>;
-  /** Correction (R28) : nouveau montant, ou suppression. */
-  setAmount(id: Id, amount: number): Promise<void>;
-  remove(id: Id): Promise<void>;
 }
 
 export interface CashFundRepository {
@@ -99,13 +98,16 @@ export interface FundMovementRepository {
   list(filter?: MovementFilter): Promise<FundMovement[]>;
   get(id: Id): Promise<FundMovement | null>;
   add(movements: FundMovement[]): Promise<void>;
-  setAmount(id: Id, amount: number): Promise<void>;
-  remove(id: Id): Promise<void>;
 }
 
+/** Historique des corrections d'avant R62, en lecture seule. */
 export interface CorrectionRepository {
   list(filter?: { month?: Month }): Promise<Correction[]>;
-  add(correction: Correction): Promise<void>;
+}
+
+export interface PeriodRepository {
+  list(): Promise<PeriodEvent[]>;
+  add(event: PeriodEvent): Promise<void>;
 }
 
 export interface SettingsRepository {
@@ -135,6 +137,7 @@ export interface Repositories {
   fund: CashFundRepository;
   fundMovements: FundMovementRepository;
   corrections: CorrectionRepository;
+  periods: PeriodRepository;
 }
 
 /** Toute écriture passe par `write` : tout ou rien (ex. encaissement = N déductions). */

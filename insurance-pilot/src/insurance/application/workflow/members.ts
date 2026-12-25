@@ -1,12 +1,13 @@
 import { fail } from "../../domain/errors";
-import type { Correction, FundMovement, Id, InsuranceMovement, Member, OpeningWaiver, PositionAssignment } from "../../domain/model";
+import type { FundMovement, Id, InsuranceMovement, Ledger, Member, OpeningWaiver, PositionAssignment } from "../../domain/model";
 import { assertUnique, identityConflicts, identityOf, type Identity } from "../../domain/identity";
 import type { Month } from "../../domain/month";
-import { assurableValueAt, fundBalance, fundNeverNegative, periodsOverlap } from "../../domain/rules";
+import { assertOpen, assurableValueAt, fundBalance, fundNeverNegative, periodsOverlap, remainingOf } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
-import type { ContributionApi, CorrectableLine, HistoryRow, MemberApi, MonthEntry, WaiverInput } from "../api";
+import type { ContributionApi, EntryLine, HistoryRow, MemberApi, MonthEntry, WaiverInput } from "../api";
 import type { Repositories } from "../spi";
 import { activeMember, assertValidator, currentMonth, loadSettings, mustGet, nowIso, today, type WorkflowContext } from "./context";
+import { loadPeriods } from "./periods";
 import { loadMemberViews } from "./views";
 
 function checkMonth(ctx: WorkflowContext, month: Month): void {
@@ -59,10 +60,10 @@ async function createMember(ctx: WorkflowContext, r: Repositories, input: NewMem
   if (waiver) await r.waivers.add(waiver);
   if (input.openingInsurance > 0)
     await r.insuranceMovements.add([
-      { id: ctx.ids.next(), memberId: member.id, month: member.joinedMonth, at, type: "OPENING", amount: input.openingInsurance, aidId: null, fundMovementId: null, note: null },
+      { id: ctx.ids.next(), memberId: member.id, month: member.joinedMonth, at, type: "OPENING", amount: input.openingInsurance, aidId: null, fundMovementId: null, reversesId: null, note: null },
     ]);
   if ((input.openingFund ?? 0) > 0)
-    await r.fundMovements.add([{ id: ctx.ids.next(), memberId: member.id, month: member.joinedMonth, at, type: "OPENING", amount: input.openingFund!, note: null }]);
+    await r.fundMovements.add([{ id: ctx.ids.next(), memberId: member.id, month: member.joinedMonth, at, type: "OPENING", amount: input.openingFund!, reversesId: null, note: null }]);
   return member;
 }
 
@@ -153,25 +154,45 @@ async function recordEntries(ctx: WorkflowContext, r: Repositories, rows: (Month
     InsuranceValidator.amount(e.insurance, "insurance", { allowZero: true });
     InsuranceValidator.amount(e.fund, "fund", { allowZero: true });
     if (e.insurance > 0)
-      ins.push({ id: ctx.ids.next(), memberId: e.memberId, month: e.month, at, type: "CONTRIBUTION", amount: e.insurance, aidId: null, fundMovementId: null, note: null });
-    if (e.fund > 0) fm.push({ id: ctx.ids.next(), memberId: e.memberId, month: e.month, at, type: "CONTRIBUTION", amount: e.fund, note: null });
+      ins.push({ id: ctx.ids.next(), memberId: e.memberId, month: e.month, at, type: "CONTRIBUTION", amount: e.insurance, aidId: null, fundMovementId: null, reversesId: null, note: null });
+    if (e.fund > 0) fm.push({ id: ctx.ids.next(), memberId: e.memberId, month: e.month, at, type: "CONTRIBUTION", amount: e.fund, reversesId: null, note: null });
   }
   await r.insuranceMovements.add(ins);
   await r.fundMovements.add(fm);
   return { insurance: ins.length, fund: fm.length };
 }
 
-const correctable = (type: string): type is CorrectableLine["type"] => type === "OPENING" || type === "CONTRIBUTION";
+const isHandLine = (type: string): type is EntryLine["type"] => type === "OPENING" || type === "CONTRIBUTION";
+
+function entryLines<T extends InsuranceMovement | FundMovement>(ledger: Ledger, list: T[], name: Map<Id, string>): EntryLine[] {
+  return list
+    .filter((m) => isHandLine(m.type))
+    .map((m) => ({
+      ledger,
+      movementId: m.id,
+      memberId: m.memberId,
+      memberName: name.get(m.memberId) ?? "?",
+      month: m.month,
+      type: m.type as EntryLine["type"],
+      amount: m.amount,
+      at: m.at,
+      note: m.note,
+      reversesId: m.reversesId,
+      remaining: m.reversesId ? 0 : remainingOf(m, list),
+    }));
+}
 
 export function contributionWorkflow(ctx: WorkflowContext): ContributionApi {
   return {
+    // R58 : seulement dans le mois ouvert.
     recordMonth: ({ month, entries }) =>
       ctx.uow.write(async (r) => {
         checkMonth(ctx, month);
+        assertOpen(await loadPeriods(r), month);
         return recordEntries(ctx, r, entries.map((e) => ({ ...e, month })));
       }),
 
-    // R40
+    // R40 : reprise de l'historique, hors périodes.
     importHistory: ({ rows }) => ctx.uow.write((r) => recordEntries(ctx, r, rows as HistoryRow[])),
 
     // R21 : force majeure, simple trace ; le fonds ne passe jamais en négatif.
@@ -184,53 +205,43 @@ export function contributionWorkflow(ctx: WorkflowContext): ContributionApi {
         const month = currentMonth(ctx);
         const at = nowIso(ctx);
         const fundMovementId = ctx.ids.next();
-        await r.fundMovements.add([{ id: fundMovementId, memberId, month, at, type: "TO_INSURANCE", amount, note: note?.trim() || null }]);
+        await r.fundMovements.add([{ id: fundMovementId, memberId, month, at, type: "TO_INSURANCE", amount, reversesId: null, note: note?.trim() || null }]);
         await r.insuranceMovements.add([
-          { id: ctx.ids.next(), memberId, month, at, type: "FROM_FUND", amount, aidId: null, fundMovementId, note: note?.trim() || null },
+          { id: ctx.ids.next(), memberId, month, at, type: "FROM_FUND", amount, aidId: null, fundMovementId, reversesId: null, note: note?.trim() || null },
         ]);
       }),
 
-    // R28 : ce qui a été saisi à la main ce mois-là.
     lines: (month) =>
       ctx.uow.read(async (r) => {
         const [ins, fund, members] = await Promise.all([r.insuranceMovements.list({ month }), r.fundMovements.list({ month }), r.members.list()]);
         const name = new Map(members.map((m) => [m.id, m.name]));
-        const lines: CorrectableLine[] = [
-          ...ins.filter((m) => correctable(m.type)).map((m) => ({ ledger: "INSURANCE" as const, movementId: m.id, memberId: m.memberId, month: m.month, type: m.type as CorrectableLine["type"], amount: m.amount, at: m.at })),
-          ...fund.filter((m) => correctable(m.type)).map((m) => ({ ledger: "FUND" as const, movementId: m.id, memberId: m.memberId, month: m.month, type: m.type as CorrectableLine["type"], amount: m.amount, at: m.at })),
-        ].map((l) => ({ ...l, memberName: name.get(l.memberId) ?? "?" }));
-        return lines.sort((a, b) => a.memberName.localeCompare(b.memberName) || a.ledger.localeCompare(b.ledger) || a.at.localeCompare(b.at));
+        const lines = [...entryLines("INSURANCE", ins, name), ...entryLines("FUND", fund, name)];
+        return lines.sort((a, b) => a.memberName.localeCompare(b.memberName) || a.at.localeCompare(b.at) || a.ledger.localeCompare(b.ledger));
       }),
 
-    // R28 à R30
-    correct: ({ ledger, movementId, newAmount, reason }) =>
+    // R62 : on ne modifie pas une ligne, on ajoute une ligne négative liée, dans le mois ouvert.
+    reverse: ({ ledger, movementId, amount, reason }) =>
       ctx.uow.write(async (r) => {
         const why = InsuranceValidator.required(reason, "reason");
-        InsuranceValidator.amount(newAmount, "newAmount", { allowZero: true });
+        InsuranceValidator.amount(amount, "amount");
         const repo = ledger === "INSURANCE" ? r.insuranceMovements : r.fundMovements;
-        const movement = await mustGet<InsuranceMovement | FundMovement>(repo.get(movementId), "movement", movementId);
-        if (!correctable(movement.type)) fail("MOVEMENT_NOT_CORRECTABLE");
-        if (movement.amount === newAmount) fail("CORRECTION_UNCHANGED");
-        if (newAmount === 0) await repo.remove(movementId);
-        else await repo.setAmount(movementId, newAmount);
-        if (ledger === "FUND" && !fundNeverNegative(await r.fundMovements.list({ memberId: movement.memberId }))) {
-          const member = await mustGet(r.members.get(movement.memberId), "member", movement.memberId);
-          fail("CORRECTION_FUND_NEGATIVE", { name: member.name });
+        const line = await mustGet<InsuranceMovement | FundMovement>(repo.get(movementId), "movement", movementId);
+        if (!isHandLine(line.type) || line.reversesId) fail("MOVEMENT_NOT_CORRECTABLE");
+        assertOpen(await loadPeriods(r), line.month);
+        const siblings = (await repo.list({ memberId: line.memberId, month: line.month })) as (InsuranceMovement | FundMovement)[];
+        const remaining = remainingOf(line, siblings);
+        if (amount > remaining) fail("CORRECTION_EXCEEDS", { remaining });
+        const base = { id: ctx.ids.next(), memberId: line.memberId, month: line.month, at: nowIso(ctx), type: line.type, amount: -amount, reversesId: line.id, note: why };
+        if (ledger === "INSURANCE") await r.insuranceMovements.add([{ ...(base as InsuranceMovement), aidId: null, fundMovementId: null }]);
+        else {
+          await r.fundMovements.add([base as FundMovement]);
+          if (!fundNeverNegative(await r.fundMovements.list({ memberId: line.memberId }))) {
+            const member = await mustGet(r.members.get(line.memberId), "member", line.memberId);
+            fail("CORRECTION_FUND_NEGATIVE", { name: member.name });
+          }
         }
-        const correction: Correction = {
-          id: ctx.ids.next(),
-          ledger,
-          movementId,
-          memberId: movement.memberId,
-          month: movement.month,
-          movementType: movement.type,
-          oldAmount: movement.amount,
-          newAmount,
-          reason: why,
-          at: nowIso(ctx),
-        };
-        await r.corrections.add(correction);
-        return correction;
+        const [after, members] = await Promise.all([repo.list({ memberId: line.memberId, month: line.month }), r.members.list()]);
+        return entryLines(ledger, after as (InsuranceMovement | FundMovement)[], new Map(members.map((m) => [m.id, m.name]))).find((l) => l.movementId === base.id)!;
       }),
 
     corrections: (month) =>

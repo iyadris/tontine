@@ -3,9 +3,9 @@
 import { CheckCircle2, Loader2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { buttonVariants, cn } from "./index";
+import { buttonVariants, cn, inputClass } from "./index";
 
 export type ActionResult = { ok: boolean; message: string; at: number } | null;
 export type FormAction = (prev: ActionResult, data: FormData) => Promise<ActionResult>;
@@ -89,5 +89,35 @@ export function NavLink({ href, icon, children }: { href: string; icon: ReactNod
       {icon}
       <span>{children}</span>
     </Link>
+  );
+}
+
+/** « 125000 » → « 125 000 » : chiffres seuls, groupés par trois. Le serveur retire les espaces. */
+export const formatAmountText = (raw: string): string =>
+  raw
+    .replace(/\D/g, "")
+    .replace(/^0+(?=\d)/, "")
+    .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+/** Champ montant formaté pendant la frappe, le curseur reste à sa place. */
+export function AmountInput({ onChange, value, defaultValue, className, ...rest }: ComponentProps<"input">) {
+  return (
+    <input
+      inputMode="numeric"
+      autoComplete="off"
+      {...rest}
+      className={cn(inputClass, "tabular", className)}
+      value={value === undefined ? undefined : formatAmountText(String(value))}
+      defaultValue={defaultValue === undefined ? undefined : formatAmountText(String(defaultValue))}
+      onChange={(e) => {
+        const el = e.currentTarget;
+        const fromEnd = el.value.length - (el.selectionStart ?? el.value.length);
+        const next = formatAmountText(el.value);
+        el.value = next;
+        const pos = Math.max(0, next.length - fromEnd);
+        el.setSelectionRange(pos, pos);
+        onChange?.(e);
+      }}
+    />
   );
 }

@@ -263,10 +263,14 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.ceiling("2026-01", 10_000);
       tester.today("2026-02-20");
       await tester.fund(2_000);
-      await tester.members(["Amina Ndiaye"]);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
+      await tester.openPeriod("2026-01");
 
-      // WHEN
+      // WHEN janvier, clôture, puis février
       await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 6_000, fund: 2_000 });
+      await tester.closePeriod("2026-01", "Paul Tchoua");
+      await tester.openPeriod("2026-02");
       await tester.contribute("2026-02", "Amina Ndiaye", { insurance: 5_000, fund: 1_500 });
 
       // THEN
@@ -282,6 +286,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
     it("INS-19 on ne verse au fonds de caisse qu'après sa création (R18)", async () => {
       await tester.members(["Amina Ndiaye"]);
+      await tester.openPeriod("2026-01");
       await tester.expectError("FUND_NOT_CREATED", () => tester.contribute("2026-01", "Amina Ndiaye", { fund: 1_000 }));
     });
 
@@ -291,6 +296,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       // GIVEN Amina a 4 000 au fonds et un solde assurance négatif
       await tester.fund(2_000);
       await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.openPeriod("2026-01");
       await tester.contribute("2026-01", "Amina Ndiaye", { fund: 4_000 });
       await tester.roles({ "Amina Ndiaye": "AUDITOR" });
       await tester.event("Décès", { amount: 10_000, delay: 1 });
@@ -314,6 +320,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.member("Clarisse Mbarga", { opening: 0 });
       await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 30_000, delay: 2 });
+      await tester.openPeriod("2026-01");
       await tester.contribute("2026-01", "Clarisse Mbarga", { insurance: 10_000 });
 
       // WHEN
@@ -508,46 +515,53 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       (await tester.result()).canValidate("Paul Tchoua", false);
     });
 
-    // ---------- Corrections de saisie (R28 à R30) ----------
+    // ---------- Correctifs de saisie (R30, R62) ----------
 
-    it("INS-34 corriger une cotisation change le solde et laisse une trace (R28, R29)", async () => {
+    it("INS-34 un correctif est une ligne négative liée à la ligne corrigée, avec son motif (R62)", async () => {
       // GIVEN 6 000 saisis au lieu de 5 000
       await tester.ceiling("2026-01", 5_000);
       await tester.members(["Amina Ndiaye"]);
+      await tester.openPeriod("2026-01");
       await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 6_000 });
 
       // WHEN
-      await tester.correct("Amina Ndiaye", "2026-01", "INSURANCE", 5_000, "faute de frappe");
+      await tester.reverse("Amina Ndiaye", "2026-01", "INSURANCE", 1_000, "faute de frappe");
 
-      // THEN
-      (await tester.result())
-        .balanceOf("Amina Ndiaye", 5_000)
-        .memberMonth("Amina Ndiaye", "2026-01", { contributions: 5_000 })
-        .corrections([{ name: "Amina Ndiaye", old: 6_000, new: 5_000 }])
-        .journalCorrections(1);
+      // THEN la ligne d'origine reste, le correctif la suit
+      (await tester.result()).balanceOf("Amina Ndiaye", 5_000).memberMonth("Amina Ndiaye", "2026-01", { contributions: 5_000 });
+      const [line, fix] = await tester.entryLines("2026-01");
+      expect([line!.amount, line!.remaining, line!.reversesId]).toEqual([6_000, 5_000, null]);
+      expect([fix!.amount, fix!.remaining, fix!.reversesId, fix!.note]).toEqual([-1_000, 0, line!.movementId, "faute de frappe"]);
     });
 
-    it("INS-35 supprimer une ligne = nouveau montant 0 ; motif obligatoire ; montant identique refusé (R28)", async () => {
+    it("INS-35 motif obligatoire ; on ne retire pas plus que ce qui reste ; un correctif ne se corrige pas (R62)", async () => {
       await tester.fund(2_000);
       await tester.members(["Amina Ndiaye"]);
+      await tester.openPeriod("2026-01");
       await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 3_000, fund: 2_000 });
-      await tester.expectError("REQUIRED_FIELD", () => tester.correct("Amina Ndiaye", "2026-01", "FUND", 1_000, "  "));
-      await tester.expectError("CORRECTION_UNCHANGED", () => tester.correct("Amina Ndiaye", "2026-01", "FUND", 2_000));
-      await tester.correct("Amina Ndiaye", "2026-01", "FUND", 0, "saisi sur le mauvais membre");
-      (await tester.result()).fundBalanceOf("Amina Ndiaye", 0).balanceOf("Amina Ndiaye", 3_000).corrections([{ name: "Amina Ndiaye", old: 2_000, new: 0 }]);
-      expect((await tester.correctableLines("2026-01")).map((l) => l.ledger)).toEqual(["INSURANCE"]);
+      await tester.expectError("REQUIRED_FIELD", () => tester.reverse("Amina Ndiaye", "2026-01", "FUND", 1_000, "  "));
+      await tester.expectError("CORRECTION_EXCEEDS", () => tester.reverse("Amina Ndiaye", "2026-01", "FUND", 2_001));
+
+      // WHEN on retire toute la ligne saisie sur le mauvais membre
+      const fix = await tester.reverse("Amina Ndiaye", "2026-01", "FUND", 2_000, "saisi sur le mauvais membre");
+
+      // THEN
+      (await tester.result()).fundBalanceOf("Amina Ndiaye", 0).balanceOf("Amina Ndiaye", 3_000);
+      await tester.expectError("CORRECTION_EXCEEDS", () => tester.reverse("Amina Ndiaye", "2026-01", "FUND", 1));
+      await tester.expectError("MOVEMENT_NOT_CORRECTABLE", () => tester.reverseMovement("FUND", fix.movementId, 1));
     });
 
-    it("INS-36 une correction ne peut pas rendre le fonds d'un membre négatif (R30)", async () => {
+    it("INS-36 un correctif ne peut pas rendre le fonds d'un membre négatif (R30)", async () => {
       // GIVEN 4 000 au fonds, dont 3 000 transférés en force majeure
       await tester.fund(2_000);
       await tester.members(["Amina Ndiaye"]);
+      await tester.openPeriod("2026-01");
       await tester.contribute("2026-01", "Amina Ndiaye", { fund: 4_000 });
       await tester.transferFund("Amina Ndiaye", 3_000);
 
       // WHEN / THEN
-      await tester.expectError("CORRECTION_FUND_NEGATIVE", () => tester.correct("Amina Ndiaye", "2026-01", "FUND", 2_000));
-      await tester.correct("Amina Ndiaye", "2026-01", "FUND", 3_000);
+      await tester.expectError("CORRECTION_FUND_NEGATIVE", () => tester.reverse("Amina Ndiaye", "2026-01", "FUND", 2_000));
+      await tester.reverse("Amina Ndiaye", "2026-01", "FUND", 1_000);
       (await tester.result()).fundBalanceOf("Amina Ndiaye", 0);
     });
 
@@ -557,15 +571,16 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.member("Amina Ndiaye", { opening: 10_000 });
       await tester.member("Paul Tchoua", { opening: 10_000 });
       await tester.roles({ "Paul Tchoua": "TREASURER" });
+      await tester.openPeriod("2026-01");
       await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 2_000 });
       await tester.event("Décès", { amount: 2_000, delay: 1 });
       await tester.paidAid("Décès", "Amina Ndiaye", "Paul Tchoua");
 
       // THEN les déductions ne sont pas proposées ; l'ouverture se corrige
-      const lines = await tester.correctableLines("2026-01");
+      const lines = await tester.entryLines("2026-01");
       expect(lines.map((l) => `${l.memberName}:${l.type}`)).toEqual(["Amina Ndiaye:OPENING", "Amina Ndiaye:CONTRIBUTION", "Paul Tchoua:OPENING"]);
-      await tester.correct("Amina Ndiaye", "2026-01", "INSURANCE", 12_000, "solde de départ revu", "OPENING");
-      (await tester.result()).balanceOf("Amina Ndiaye", 13_000);
+      await tester.reverse("Amina Ndiaye", "2026-01", "INSURANCE", 2_000, "solde de départ revu", "OPENING");
+      (await tester.result()).balanceOf("Amina Ndiaye", 9_000);
 
       // AND un membre entré en février ne cotise pas en janvier
       tester.today("2026-02-10");
@@ -871,7 +886,8 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
         .balanceOf("Clarisse Mbarga", 50_000)
         .balanceOf("Paul Tchoua", 10_000)
         .waiverOf("Paul Tchoua", { by: "Amina Ndiaye", reason: "arrivé en cours d'année", required: 50_000, opened: 10_000 })
-        .waiverOf("Amina Ndiaye", null);
+        .waiverOf("Amina Ndiaye", null)
+        .periods({ open: "2026-01" });
       await tester.expectError("INSURANCE_ALREADY_ACTIVE", () => tester.activateInsurance("2026-01", {}));
     });
 
@@ -903,6 +919,90 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.expectError("REQUIRED_FIELD", () => tester.renameAssociation("  "));
       await tester.renameAssociation("Mutuelle des Amis");
       (await tester.result()).associationName("Mutuelle des Amis");
+    });
+
+    // ---------- Périodes de saisie (R56 à R61) ----------
+
+    it("INS-55 un seul mois ouvert : la première fois au choix, ensuite le mois suivant (R56, R57, R58)", async () => {
+      // GIVEN
+      tester.today("2026-03-10");
+      await tester.fund(1_000);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
+      await tester.expectError("PERIOD_NOT_OPEN", () => tester.contribute("2026-03", "Amina Ndiaye", { insurance: 1_000 }));
+      await tester.expectError("FUTURE_MONTH", () => tester.openPeriod("2026-04"));
+
+      // WHEN la première ouverture choisit janvier
+      await tester.openPeriod("2026-01");
+
+      // THEN on ne saisit qu'en janvier, et on n'ouvre rien d'autre
+      await tester.expectError("PERIOD_NOT_OPEN", () => tester.contribute("2026-02", "Amina Ndiaye", { insurance: 1_000 }));
+      await tester.expectError("PERIOD_ALREADY_OPEN", () => tester.openPeriod("2026-02"));
+      await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 1_000 });
+      (await tester.result()).periods({ open: "2026-01", closed: [], next: null });
+
+      // AND après la clôture, seul février peut s'ouvrir
+      await tester.closePeriod("2026-01", "Paul Tchoua");
+      await tester.expectError("PERIOD_NOT_OPEN", () => tester.contribute("2026-01", "Amina Ndiaye", { insurance: 1_000 }));
+      await tester.expectError("PERIOD_NOT_NEXT", () => tester.openPeriod("2026-03"));
+      await tester.openPeriod("2026-02");
+      (await tester.result()).periods({ open: "2026-02", closed: ["2026-01"], next: null });
+    });
+
+    it("INS-56 un valideur clôture après le récapitulatif du mois ; rouvrir exige un valideur et un motif (R59, R60)", async () => {
+      // GIVEN janvier ouvert, Amina a payé, Clarisse non
+      await tester.fund(1_000);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
+      await tester.openPeriod("2026-01");
+      await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 5_000, fund: 1_000 });
+      await tester.contribute("2026-01", "Paul Tchoua", { insurance: 4_000 });
+      await tester.reverse("Paul Tchoua", "2026-01", "INSURANCE", 500, "trop saisi");
+
+      // THEN le récapitulatif compte net et nomme qui n'a rien versé
+      expect(await tester.periodSummary("2026-01")).toEqual({
+        month: "2026-01",
+        insurance: 8_500,
+        fund: 1_000,
+        lines: 4,
+        members: 3,
+        missing: [{ memberId: expect.any(String), name: "Clarisse Mbarga" }],
+      });
+
+      // WHEN seul un valideur clôture
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.closePeriod("2026-01", "Amina Ndiaye"));
+      await tester.closePeriod("2026-01", "Paul Tchoua");
+
+      // THEN un mois clôturé ne se corrige plus, sauf réouverture
+      await tester.expectError("PERIOD_NOT_OPEN", () => tester.reverse("Amina Ndiaye", "2026-01", "INSURANCE", 1_000));
+      await tester.expectError("PERIOD_NOT_CLOSED", () => tester.reopenPeriod("2025-12", "Paul Tchoua"));
+      await tester.expectError("REQUIRED_FIELD", () => tester.reopenPeriod("2026-01", "Paul Tchoua", " "));
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.reopenPeriod("2026-01", "Clarisse Mbarga"));
+      await tester.reopenPeriod("2026-01", "Paul Tchoua", "Clarisse a payé en retard");
+      await tester.contribute("2026-01", "Clarisse Mbarga", { insurance: 3_000 });
+      await tester.closePeriod("2026-01", "Paul Tchoua");
+      (await tester.result())
+        .periods({ open: null, closed: ["2026-01"], next: "2026-02" })
+        .periodTrail("2026-01", ["OPEN", "CLOSE Paul Tchoua", "REOPEN Paul Tchoua Clarisse a payé en retard", "CLOSE Paul Tchoua"]);
+      tester.today("2026-02-05");
+      await tester.openPeriod("2026-02");
+      await tester.expectError("PERIOD_ALREADY_OPEN", () => tester.reopenPeriod("2026-01", "Paul Tchoua"));
+    });
+
+    it("INS-57 l'activation de l'Assurance démarre au mois ouvert, ou l'ouvre (R61)", async () => {
+      // GIVEN les points de la liste réglés et un mois déjà ouvert pour le fonds
+      await tester.ceiling("2026-01", 50_000);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.event("Décès", { amount: 20_000, delay: 3 });
+      tester.today("2026-02-10");
+      await tester.fund(2_000);
+      await tester.roles({ "Paul Tchoua": "TREASURER", "Amina Ndiaye": "AUDITOR" });
+      await tester.openPeriod("2026-02");
+
+      // WHEN / THEN
+      await tester.expectError("INSURANCE_START_NOT_OPEN", () => tester.activateInsurance("2026-01", { "Amina Ndiaye": 50_000, "Paul Tchoua": 50_000 }));
+      await tester.activateInsurance("2026-02", { "Amina Ndiaye": 50_000, "Paul Tchoua": 50_000 });
+      (await tester.result()).insuranceActive(true, "2026-02").periods({ open: "2026-02", closed: [] });
     });
   });
 }

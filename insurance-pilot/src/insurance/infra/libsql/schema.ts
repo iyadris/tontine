@@ -6,9 +6,10 @@ export const insuranceMovementTable = (name: string) => `CREATE TABLE IF NOT EXI
     month TEXT NOT NULL,
     at TEXT NOT NULL,
     type TEXT NOT NULL CHECK (type IN ('OPENING','CONTRIBUTION','DEDUCTION','FROM_FUND','WITHDRAWAL')),
-    amount INTEGER NOT NULL CHECK (amount > 0),
+    amount INTEGER NOT NULL CHECK (amount <> 0),
     aid_id TEXT REFERENCES aid_request(id),
     fund_movement_id TEXT,
+    reverses_id TEXT,
     note TEXT
   )`;
 
@@ -18,7 +19,8 @@ export const fundMovementTable = (name: string) => `CREATE TABLE IF NOT EXISTS $
     month TEXT NOT NULL,
     at TEXT NOT NULL,
     type TEXT NOT NULL CHECK (type IN ('OPENING','CONTRIBUTION','TO_INSURANCE')),
-    amount INTEGER NOT NULL CHECK (amount > 0),
+    amount INTEGER NOT NULL CHECK (amount <> 0),
+    reverses_id TEXT,
     note TEXT
   )`;
 
@@ -163,6 +165,14 @@ export const SCHEMA: string[] = [
     at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS correction_month ON correction (month)`,
+  `CREATE TABLE IF NOT EXISTS entry_period (
+    id TEXT PRIMARY KEY,
+    month TEXT NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('OPEN','CLOSE','REOPEN')),
+    by_id TEXT REFERENCES member(id),
+    reason TEXT,
+    at TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS opening_waiver (
     id TEXT PRIMARY KEY,
     member_id TEXT NOT NULL REFERENCES member(id),

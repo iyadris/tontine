@@ -1,187 +1,336 @@
-import { PencilLine, Save, Users } from "lucide-react";
-import { monthOf } from "@/insurance/domain/month";
-import { getDict } from "@/i18n";
-import { dateLabel, fmt, money } from "@/i18n/format";
+import { CalendarClock, ChevronDown, CornerDownRight, Lock, PencilLine, Plus, Save, Undo2, Users } from "lucide-react";
+import Link from "next/link";
+import type { EntryLine } from "@/insurance/application/api";
+import { getDict, type Dict } from "@/i18n";
+import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { ActionForm, SubmitButton } from "@/ui/client";
-import { Avatar, Badge, Card, CardTitle, EmptyState, Field, Input, PageHeader, td, th } from "@/ui";
+import { ActionForm, AmountInput, SubmitButton } from "@/ui/client";
+import { Avatar, Badge, ButtonLink, Card, CardTitle, EmptyState, Field, Input, PageHeader, Segmented, SlideOver, Toolbar, cn, pickTab } from "@/ui";
 import { MonthPicker, pickMonth } from "@/ui/month-picker";
-import { correctLine, recordMonth } from "@app/actions";
+import { recordMonth, reverseLine } from "@app/actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function EntriesPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+const FILTERS = ["all", "paid", "unpaid"] as const;
+
+interface Group {
+  memberId: string;
+  name: string;
+  lines: EntryLine[];
+  insurance: number;
+  fund: number;
+}
+
+/** R56 à R58, R62 : la saisie du mois, regroupée par membre ; nouvelle saisie et correctifs en panneau. */
+export default async function EntriesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string; member?: string; fix?: string; filter?: string }>;
+}) {
+  const sp = await searchParams;
   const d = await getDict();
-  const current = monthOf(new Date());
-  const month = pickMonth((await searchParams).month, current, current);
   const api = await insurance();
-  const [members, grid, config, lines, corrections] = await Promise.all([
-    api.members.list(),
-    api.reports.grid({ from: month, to: month }),
-    api.config.get(),
-    api.contributions.lines(month),
-    api.contributions.corrections(month),
-  ]);
-  // R30 : on ne cotise qu'à partir de son mois d'entrée.
-  const active = members.filter((m) => m.status === "ACTIVE" && m.joinedMonth <= month);
-  const already = new Map(grid.rows.map((r) => [r.member.id, r.cells[0]!]));
+  const periods = await api.periods.state();
+  const current = periods.currentMonth;
+  const month = pickMonth(sp.month, periods.open ?? current, current);
+  const isOpen = periods.open === month;
+  const isClosed = periods.closed.includes(month);
+  const filter = pickTab(sp.filter, FILTERS);
+  const [members, lines, config, legacy] = await Promise.all([api.members.list(), api.contributions.lines(month), api.config.get(), api.contributions.corrections(month)]);
   const fund = config.fund;
+
+  // Les membres attendus ce mois-là, plus ceux qui ont des lignes (ex. devenus inactifs).
+  const expected = members.filter((m) => (m.status === "ACTIVE" && m.joinedMonth <= month) || lines.some((l) => l.memberId === m.id));
+  const groups: Group[] = expected
+    .map((m) => {
+      const own = lines.filter((l) => l.memberId === m.id);
+      const sum = (ledger: EntryLine["ledger"]) => own.filter((l) => l.ledger === ledger).reduce((s, l) => s + l.amount, 0);
+      return { memberId: m.id, name: m.name, lines: own, insurance: sum("INSURANCE"), fund: sum("FUND") };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const paid = groups.filter((g) => g.lines.length > 0);
+  const shown = filter === "paid" ? paid : filter === "unpaid" ? groups.filter((g) => g.lines.length === 0) : groups;
+  const base = `/insurance/entries?month=${month}${filter !== "all" ? `&filter=${filter}` : ""}`;
+  const total = (ledger: EntryLine["ledger"]) => lines.filter((l) => l.ledger === ledger).reduce((s, l) => s + l.amount, 0);
+
+  const newFor = isOpen && sp.member ? groups.find((g) => g.memberId === sp.member) : undefined;
+  const fixLine = isOpen && sp.fix ? lines.find((l) => l.movementId === sp.fix && !l.reversesId && l.remaining > 0) : undefined;
 
   return (
     <>
-      <PageHeader title={d.entries.title} subtitle={d.entries.subtitle} actions={<MonthPicker d={d} month={month} max={current} base="/insurance/entries" />} />
-      {!fund && <p className="mb-4 rounded-xl bg-primary-soft px-4 py-3 text-sm font-medium text-primary-strong">{d.entries.noFund}</p>}
-      {active.length === 0 ? (
+      <PageHeader
+        title={d.entries.title}
+        subtitle={d.entries.subtitle}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <PeriodBadge d={d} open={isOpen} closed={isClosed} />
+            <MonthPicker d={d} month={month} max={current} base="/insurance/entries" extra={filter !== "all" ? { filter } : {}} />
+          </div>
+        }
+      />
+
+      {!periods.open ? (
+        <Notice icon={<CalendarClock className="h-5 w-5" />} title={d.entries.noPeriod} hint={d.entries.noPeriodHint} href="/settings/periods" label={d.entries.goPeriods} />
+      ) : (
+        !isOpen && (
+          <Notice
+            icon={<Lock className="h-5 w-5" />}
+            title={d.entries.readOnly}
+            hint={`${d.periods.current} : ${monthLabel(d, periods.open)}`}
+            href={`/insurance/entries?month=${periods.open}`}
+            label={d.entries.goOpen}
+          />
+        )
+      )}
+      {isOpen && !fund && <p className="mb-4 rounded-xl bg-primary-soft px-4 py-3 text-sm font-medium text-primary-strong">{d.entries.noFund}</p>}
+
+      {groups.length === 0 ? (
         <EmptyState icon={<Users className="h-6 w-6" />} title={d.entries.empty} />
       ) : (
-        <Card className="p-0">
-          <ActionForm action={recordMonth} key={month}>
-            <input type="hidden" name="month" value={month} />
-            <div className="overflow-x-auto">
-              <table className="w-full text-[15px]">
-                <thead>
-                  <tr>
-                    <th className={th}>{d.common.member}</th>
-                    <th className={th}>{d.entries.insurance}</th>
-                    <th className={th}>
-                      {d.entries.fund}
-                      {fund && <span className="ml-1 font-normal">· {fmt(d.entries.suggested, { a: money(d, fund.suggestedMonthly) })}</span>}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {active.map((m) => {
-                    const done = already.get(m.id);
-                    return (
-                      <tr key={m.id}>
-                        <td className={td}>
-                          <input type="hidden" name="memberId" value={m.id} />
-                          <div className="flex items-center gap-3">
-                            <Avatar name={m.name} />
-                            <div>
-                              <div className="font-semibold">{m.name}</div>
-                              <div className={`tabular text-xs ${m.balance < 0 ? "text-bad" : "text-mute"}`}>{money(d, m.balance)}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className={`${td} min-w-40`}>
-                          <Input id={`ins_${m.id}`} name={`ins_${m.id}`} inputMode="numeric" placeholder="0" aria-label={`${d.entries.insurance} ${m.name}`} />
-                          {done && done.insurance > 0 && (
-                            <div className="mt-1 text-xs text-ok">
-                              {d.entries.already} : {money(d, done.insurance)}
-                            </div>
-                          )}
-                        </td>
-                        <td className={`${td} min-w-40`}>
-                          <Input
-                            id={`fund_${m.id}`}
-                            name={`fund_${m.id}`}
-                            inputMode="numeric"
-                            disabled={!fund}
-                            placeholder={fund ? String(fund.suggestedMonthly) : "—"}
-                            aria-label={`${d.entries.fund} ${m.name}`}
-                          />
-                          {done && done.fund > 0 && (
-                            <div className="mt-1 text-xs text-ok">
-                              {d.entries.already} : {money(d, done.fund)}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex justify-end p-4">
-              <SubmitButton>
-                <Save className="h-4 w-4" />
-                {d.entries.submit}
-              </SubmitButton>
-            </div>
-          </ActionForm>
+        <>
+          <div className="mb-5 grid gap-3 sm:grid-cols-3">
+            <Total label={d.entries.insurance} value={money(d, total("INSURANCE"))} />
+            <Total label={d.entries.fund} value={fund ? money(d, total("FUND")) : "—"} />
+            <Total label={d.entries.totalMonth} value={fmt(d.entries.paidCount, { n: paid.length, t: groups.length })} />
+          </div>
+          <Toolbar right={fmt(d.lists.count, { n: shown.length })}>
+            <Segmented
+              items={FILTERS.map((f) => ({
+                href: `/insurance/entries?month=${month}${f !== "all" ? `&filter=${f}` : ""}`,
+                label: d.entries.filter[f],
+                active: f === filter,
+              }))}
+            />
+          </Toolbar>
+          <Card className="divide-y divide-line/70 p-0">
+            {shown.map((g) => (
+              <MemberGroup key={g.memberId} d={d} g={g} hasFund={!!fund} canEdit={isOpen} base={base} />
+            ))}
+          </Card>
+        </>
+      )}
+
+      {legacy.length > 0 && (
+        <Card className="mt-6">
+          <CardTitle>{d.entries.legacy}</CardTitle>
+          <ul className="flex flex-col gap-2 text-sm">
+            {legacy.map((c) => (
+              <li key={c.id} className="flex flex-wrap justify-between gap-2 rounded-xl bg-primary-soft/40 px-3 py-2">
+                <span className="font-semibold">{c.memberName}</span>
+                <span className="tabular">
+                  <span className="text-mute line-through">{money(d, c.oldAmount)}</span> → {c.newAmount === 0 ? d.entries.deleted : money(d, c.newAmount)}
+                </span>
+                <span className="w-full text-xs text-mute">
+                  {d.entries.ledger[c.ledger]} · {dateLabel(d, c.at)} · {c.reason}
+                </span>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 
-      <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <section>
-          <CardTitle hint={d.entries.linesHint}>{d.entries.lines}</CardTitle>
-          {lines.length === 0 ? (
-            <p className="text-sm text-mute">{d.entries.noLines}</p>
-          ) : (
-            <div className="overflow-x-auto rounded-2xl border border-line bg-card">
-              <table className="w-full text-[15px]">
-                <thead>
-                  <tr>
-                    <th className={th}>{d.common.member}</th>
-                    <th className={th}>{d.entries.ledgerLabel}</th>
-                    <th className={`${th} text-right`}>{d.common.amount}</th>
-                    <th className={th} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {lines.map((l) => (
-                    <tr key={l.movementId} className="align-top">
-                      <td className={`${td} font-semibold`}>
-                        {l.memberName}
-                        <div className="text-xs font-normal text-mute">{dateLabel(d, l.at)}</div>
-                      </td>
-                      <td className={td}>
-                        <div className="flex flex-wrap gap-1">
-                          <Badge tone={l.ledger === "INSURANCE" ? "primary" : "neutral"}>{d.entries.ledger[l.ledger]}</Badge>
-                          {l.type === "OPENING" && <Badge>{d.entries.type.OPENING}</Badge>}
-                        </div>
-                      </td>
-                      <td className={`${td} tabular text-right font-semibold`}>{money(d, l.amount)}</td>
-                      <td className={`${td} w-0`}>
-                        <details className="min-w-0">
-                          <summary className="inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap text-sm font-semibold text-primary">
-                            <PencilLine className="h-4 w-4" />
-                            {d.entries.correct}
-                          </summary>
-                          <ActionForm action={correctLine} className="mt-2 flex w-64 flex-col gap-2">
-                            <input type="hidden" name="ledger" value={l.ledger} />
-                            <input type="hidden" name="movementId" value={l.movementId} />
-                            <Field label={d.entries.newAmount}>
-                              <Input id={`new-${l.movementId}`} name="newAmount" inputMode="numeric" defaultValue={String(l.amount)} required />
-                            </Field>
-                            <Field label={d.entries.reason}>
-                              <Input id={`reason-${l.movementId}`} name="reason" required />
-                            </Field>
-                            <SubmitButton variant="soft">{d.entries.submitCorrection}</SubmitButton>
-                          </ActionForm>
-                        </details>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      {newFor && (
+        <SlideOver title={d.entries.newEntry} subtitle={`${newFor.name} · ${monthLabel(d, month)}`} closeHref={base} closeLabel={d.lists.close}>
+          <ActionForm action={recordMonth} successHref={base} className="flex flex-col gap-4">
+            <input type="hidden" name="month" value={month} />
+            <input type="hidden" name="memberId" value={newFor.memberId} />
+            <p className="text-sm text-mute">{d.entries.newEntryHint}</p>
+            {newFor.lines.length > 0 && (
+              <p className="rounded-xl bg-primary-soft/60 px-3 py-2 text-sm">
+                {d.entries.insurance} <strong className="tabular">{money(d, newFor.insurance)}</strong>
+                {fund && (
+                  <>
+                    {" · "}
+                    {d.entries.fund} <strong className="tabular">{money(d, newFor.fund)}</strong>
+                  </>
+                )}
+              </p>
+            )}
+            <Field label={d.entries.insurance}>
+              <AmountInput id={`ins_${newFor.memberId}`} name={`ins_${newFor.memberId}`} placeholder="0" autoFocus />
+            </Field>
+            {fund && (
+              <Field label={d.entries.fund} hint={fmt(d.entries.suggested, { a: money(d, fund.suggestedMonthly) })}>
+                <AmountInput id={`fund_${newFor.memberId}`} name={`fund_${newFor.memberId}`} placeholder="0" />
+              </Field>
+            )}
+            <SubmitButton>
+              <Save className="h-4 w-4" />
+              {d.entries.submit}
+            </SubmitButton>
+          </ActionForm>
+        </SlideOver>
+      )}
+
+      {fixLine && (
+        <SlideOver title={d.entries.correctTitle} subtitle={`${fixLine.memberName} · ${monthLabel(d, month)}`} closeHref={base} closeLabel={d.lists.close}>
+          <ActionForm action={reverseLine} successHref={base} className="flex flex-col gap-4">
+            <input type="hidden" name="ledger" value={fixLine.ledger} />
+            <input type="hidden" name="movementId" value={fixLine.movementId} />
+            <p className="text-sm text-mute">{d.entries.correctHint}</p>
+            <div className="rounded-xl border border-line px-4 py-3">
+              <div className="text-xs font-semibold text-mute">{d.entries.line}</div>
+              <div className="mt-1 flex items-center justify-between gap-3">
+                <span className="flex flex-wrap items-center gap-1.5 text-sm">
+                  {dateLabel(d, fixLine.at)}
+                  <LineBadges d={d} l={fixLine} />
+                </span>
+                <span className="tabular font-bold">{money(d, fixLine.amount)}</span>
+              </div>
             </div>
-          )}
-        </section>
-        <Card className="h-fit">
-          <CardTitle>{d.entries.corrections}</CardTitle>
-          {corrections.length === 0 ? (
-            <p className="text-sm text-mute">{d.entries.noCorrections}</p>
-          ) : (
-            <ul className="flex flex-col gap-3 text-sm">
-              {corrections.map((c) => (
-                <li key={c.id} className="rounded-xl bg-primary-soft/50 px-3 py-2">
-                  <div className="flex justify-between gap-2 font-semibold">
-                    <span>{c.memberName}</span>
-                    <span className="tabular">
-                      <span className="text-mute line-through">{money(d, c.oldAmount)}</span> → {c.newAmount === 0 ? d.entries.deleted : money(d, c.newAmount)}
-                    </span>
-                  </div>
-                  <div className="text-xs text-mute">
-                    {d.entries.ledger[c.ledger]} · {dateLabel(d, c.at)} · {c.reason}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+            <Field label={d.entries.amountToRemove} hint={fmt(d.entries.remaining, { a: money(d, fixLine.remaining) })}>
+              <AmountInput id="fix-amount" name="amount" defaultValue={fixLine.remaining} required autoFocus />
+            </Field>
+            <Field label={d.entries.reason}>
+              <Input id="fix-reason" name="reason" required />
+            </Field>
+            <SubmitButton>
+              <Undo2 className="h-4 w-4" />
+              {d.entries.submitCorrection}
+            </SubmitButton>
+          </ActionForm>
+        </SlideOver>
+      )}
     </>
+  );
+}
+
+function PeriodBadge({ d, open, closed }: { d: Dict; open: boolean; closed: boolean }) {
+  if (open)
+    return (
+      <Badge tone="ok" className="gap-1.5">
+        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+        {d.entries.open}
+      </Badge>
+    );
+  return (
+    <Badge className="gap-1.5">
+      <Lock className="h-3 w-3" />
+      {closed ? d.entries.closedMonth : d.entries.outside}
+    </Badge>
+  );
+}
+
+function Notice({ icon, title, hint, href, label }: { icon: React.ReactNode; title: string; hint: string; href: string; label: string }) {
+  return (
+    <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary-soft/60 px-5 py-4 sm:flex-row sm:items-center">
+      <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-card text-primary">{icon}</span>
+      <div className="flex-1">
+        <div className="font-semibold">{title}</div>
+        <div className="text-sm text-mute">{hint}</div>
+      </div>
+      <ButtonLink href={href} variant="soft">
+        {label}
+      </ButtonLink>
+    </div>
+  );
+}
+
+function Total({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-line bg-card px-4 py-3">
+      <div className="text-xs font-semibold text-mute">{label}</div>
+      <div className="tabular mt-0.5 text-lg font-bold">{value}</div>
+    </div>
+  );
+}
+
+function LineBadges({ d, l }: { d: Dict; l: EntryLine }) {
+  return (
+    <>
+      <Badge tone={l.ledger === "INSURANCE" ? "primary" : "neutral"}>{d.entries.ledger[l.ledger]}</Badge>
+      {l.type === "OPENING" && <Badge>{d.entries.type.OPENING}</Badge>}
+      {l.reversesId && <Badge tone="warn">{d.entries.fix}</Badge>}
+    </>
+  );
+}
+
+/** Une ligne par membre ; déroulée, ses saisies du mois, chaque correctif sous la ligne qu'il corrige. */
+function MemberGroup({ d, g, hasFund, canEdit, base }: { d: Dict; g: Group; hasFund: boolean; canEdit: boolean; base: string }) {
+  const amounts = (
+    <div className="tabular ml-8 flex flex-1 items-center gap-5 text-sm sm:ml-0 sm:flex-none sm:gap-8">
+      <Amount label={d.entries.ledger.INSURANCE} value={g.lines.some((l) => l.ledger === "INSURANCE") ? money(d, g.insurance) : "—"} />
+      {hasFund && <Amount label={d.entries.ledger.FUND} value={g.lines.some((l) => l.ledger === "FUND") ? money(d, g.fund) : "—"} />}
+    </div>
+  );
+  const add = canEdit && (
+    <ButtonLink href={`${base}&member=${g.memberId}`} scroll={false} variant="soft" className="min-h-9 px-3 text-sm">
+      <Plus className="h-4 w-4" />
+      <span className="hidden sm:inline">{d.entries.newEntry}</span>
+    </ButtonLink>
+  );
+  const head = (
+    <div className="flex min-w-0 basis-[calc(100%-2rem)] items-center gap-3 sm:flex-1 sm:basis-auto">
+      <Avatar name={g.name} />
+      <div className="min-w-0">
+        <div className="truncate font-semibold">{g.name}</div>
+        <div className="text-xs text-mute">{g.lines.length ? fmt(d.entries.linesCount, { n: g.lines.length }) : d.entries.noLines}</div>
+      </div>
+    </div>
+  );
+
+  if (g.lines.length === 0)
+    return (
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
+        <span className="w-5 flex-none" />
+        {head}
+        {amounts}
+        {add}
+      </div>
+    );
+
+  // Les originaux dans l'ordre, chacun suivi de ses correctifs.
+  const originals = g.lines.filter((l) => !l.reversesId);
+  const fixesOf = (id: string) => g.lines.filter((l) => l.reversesId === id);
+  return (
+    <details className="group">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3 hover:bg-primary-soft/30 sm:flex-nowrap [&::-webkit-details-marker]:hidden">
+        <ChevronDown className="h-5 w-5 flex-none -rotate-90 text-mute transition-transform group-open:rotate-0" />
+        {head}
+        {amounts}
+        {add}
+      </summary>
+      <ul className="border-t border-line/60 bg-bg/60 px-4 py-2 sm:pl-14">
+        {originals.map((l) => (
+          <li key={l.movementId}>
+            <LineRow d={d} l={l} canEdit={canEdit} base={base} />
+            {fixesOf(l.movementId).map((f) => (
+              <LineRow key={f.movementId} d={d} l={f} canEdit={false} base={base} original={l} />
+            ))}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function Amount({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-20 text-right">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">{label}</div>
+      <div className="font-semibold">{value}</div>
+    </div>
+  );
+}
+
+function LineRow({ d, l, canEdit, base, original }: { d: Dict; l: EntryLine; canEdit: boolean; base: string; original?: EntryLine }) {
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm", original && "pl-6")}>
+      {original && <CornerDownRight className="h-4 w-4 flex-none text-mute" />}
+      <span className="w-[5.5rem] flex-none text-mute sm:w-24">{dateLabel(d, l.at)}</span>
+      <span className="flex flex-wrap items-center gap-1.5">
+        <LineBadges d={d} l={l} />
+      </span>
+      {original && l.note && <span className="text-xs text-mute">« {l.note} » · {fmt(d.entries.fixOf, { date: dateLabel(d, original.at) })}</span>}
+      <span className={cn("tabular ml-auto font-semibold", l.amount < 0 && "text-bad")}>{money(d, l.amount)}</span>
+      <span className="flex-none text-right sm:w-24">
+        {canEdit && l.remaining > 0 && (
+          <Link href={`${base}&fix=${l.movementId}`} scroll={false} className="inline-flex min-h-8 items-center gap-1 font-semibold text-primary hover:underline">
+            <PencilLine className="h-3.5 w-3.5" />
+            {d.entries.correct}
+          </Link>
+        )}
+      </span>
+    </div>
   );
 }

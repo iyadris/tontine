@@ -5,7 +5,7 @@ import { monthOf } from "@/insurance/domain/month";
 import { getDict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel, phoneLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { ActionForm, SubmitButton } from "@/ui/client";
+import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { Avatar, Badge, Button, ButtonLink, Card, CardTitle, Field, Input, Stat, Table, Tabs, pickTab, td, th } from "@/ui";
 import { setMemberStatus, transferFund, updateMember } from "@app/actions";
 
@@ -240,7 +240,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
                 <input type="hidden" name="memberId" value={m.id} />
                 <p className="rounded-xl bg-primary-soft px-3 py-2 text-sm font-medium text-primary-strong">{fmt(d.member.transferAvailable, { a: money(d, m.fundBalance) })}</p>
                 <Field label={d.common.amount}>
-                  <Input id="transfer-amount" name="amount" inputMode="numeric" required />
+                  <AmountInput id="transfer-amount" name="amount" required />
                 </Field>
                 <Field label={`${d.common.note} (${d.common.optional})`}>
                   <Input id="transfer-note" name="note" />

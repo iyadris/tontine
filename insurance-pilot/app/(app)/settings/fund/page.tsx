@@ -2,7 +2,7 @@ import { PiggyBank, Save } from "lucide-react";
 import { getDict } from "@/i18n";
 import { dateLabel, fmt, money } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { ActionForm, SubmitButton } from "@/ui/client";
+import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { Badge, Card, CardTitle, Field, Input, PageHeader } from "@/ui";
 import { setupFund } from "@app/actions";
 
@@ -29,7 +29,7 @@ export default async function FundSettingsPage() {
         )}
         <ActionForm action={setupFund} className="flex flex-col gap-4 sm:flex-row sm:items-end" resetOnSuccess={false}>
           <Field label={d.fund.suggested} className="flex-1">
-            <Input id="suggestedMonthly" name="suggestedMonthly" inputMode="numeric" defaultValue={fund?.suggestedMonthly ?? ""} required />
+            <AmountInput id="suggestedMonthly" name="suggestedMonthly" defaultValue={fund?.suggestedMonthly ?? ""} required />
           </Field>
           <SubmitButton>
             <Save className="h-4 w-4" />

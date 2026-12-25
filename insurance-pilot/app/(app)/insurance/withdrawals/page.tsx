@@ -3,7 +3,7 @@ import type { WithdrawalView } from "@/insurance/application/api";
 import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { ActionForm, SubmitButton } from "@/ui/client";
+import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { ButtonLink, EmptyState, Field, Input, PageHeader, pickTab, Select, SlideOver, StatusTabs } from "@/ui";
 import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom, type Validator } from "@/ui/validators";
@@ -75,7 +75,7 @@ export default async function WithdrawalsPage({ searchParams }: { searchParams: 
                 </Select>
               </Field>
               <Field label={d.common.amount}>
-                <Input id="withdrawal-amount" name="amount" inputMode="numeric" required />
+                <AmountInput id="withdrawal-amount" name="amount" required />
               </Field>
               <Field label={`${d.withdrawals.note} (${d.common.optional})`}>
                 <Input id="withdrawal-note" name="note" />

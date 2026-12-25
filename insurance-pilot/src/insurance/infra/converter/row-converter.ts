@@ -12,6 +12,7 @@ import type {
   InsurableEvent,
   InsuranceMovement,
   Member,
+  PeriodEvent,
   Position,
   PositionAssignment,
   Withdrawal,
@@ -110,6 +111,7 @@ export const RowConverter = {
     amount: n(r.amount),
     aidId: ns(r.aid_id),
     fundMovementId: ns(r.fund_movement_id),
+    reversesId: ns(r.reverses_id),
     note: ns(r.note),
   }),
 
@@ -190,6 +192,16 @@ export const RowConverter = {
     at: s(r.at),
     type: s(r.type) as FundMovement["type"],
     amount: n(r.amount),
+    reversesId: ns(r.reverses_id),
     note: ns(r.note),
+  }),
+
+  period: (r: Row): PeriodEvent => ({
+    id: s(r.id),
+    month: s(r.month),
+    action: s(r.action) as PeriodEvent["action"],
+    byId: ns(r.by_id),
+    reason: ns(r.reason),
+    at: s(r.at),
   }),
 };

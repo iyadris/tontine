@@ -4,7 +4,7 @@ import { addMonths } from "@/insurance/domain/month";
 import { getDict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { ActionForm, SubmitButton } from "@/ui/client";
+import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { Badge, ButtonLink, Card, CardTitle, Field, Input, PageHeader, SlideOver, cn } from "@/ui";
 import { validatorsFrom } from "@/ui/validators";
 import { setCeiling } from "@app/actions";
@@ -17,14 +17,17 @@ export default async function InsuranceSettingsPage({ searchParams }: { searchPa
   const sp = await searchParams;
   const d = await getDict();
   const api = await insurance();
-  const [module, config, members] = await Promise.all([api.association.insuranceModule(), api.config.get(), api.members.list()]);
+  const [module, config, members, periods] = await Promise.all([api.association.insuranceModule(), api.config.get(), api.members.list(), api.periods.state()]);
   const { settings } = module;
   const done = module.checks.filter((c) => c.ok).length;
 
   // Mois de démarrage possibles : du premier plafond au mois courant (R47 point 4 et 6).
   const firstCeiling = [...config.ceilings].sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth))[0]?.effectiveMonth;
   const months: string[] = [];
-  if (firstCeiling) for (let m = firstCeiling; m <= module.currentMonth && months.length < 36; m = addMonths(m, 1)) months.push(m);
+  // R61 : avec un mois ouvert, c'est lui ; sans mois ouvert après des clôtures, le suivant.
+  const only = periods.open ?? periods.next;
+  if (firstCeiling)
+    for (let m = firstCeiling; m <= module.currentMonth && months.length < 36; m = addMonths(m, 1)) if (!only || m === only) months.push(m);
   const values = months.length ? (await api.reports.grid({ from: months[0]!, to: months.at(-1)! })).values : [];
   const required = Object.fromEntries(values.map((v) => [v.month, v.value]));
   const currentVersion = config.ceilings.find((v) => v.effectiveMonth <= config.currentMonth);
@@ -166,7 +169,7 @@ export default async function InsuranceSettingsPage({ searchParams }: { searchPa
               <Input id="effectiveMonth" name="effectiveMonth" type="month" min={config.currentMonth} defaultValue={config.currentMonth} required />
             </Field>
             <Field label={d.common.amount}>
-              <Input id="ceiling-amount" name="amount" inputMode="numeric" defaultValue={config.currentCeiling || ""} required />
+              <AmountInput id="ceiling-amount" name="amount" defaultValue={config.currentCeiling || ""} required />
             </Field>
             <SubmitButton>
               <Save className="h-4 w-4" />
