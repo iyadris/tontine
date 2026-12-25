@@ -1,5 +1,7 @@
 import type {
   AidRequest,
+  AssociationSettings,
+  OpeningWaiver,
   CashFund,
   CeilingVersion,
   Correction,
@@ -106,7 +108,20 @@ export interface CorrectionRepository {
   add(correction: Correction): Promise<void>;
 }
 
+export interface SettingsRepository {
+  /** Null tant que rien n'a été réglé. */
+  get(): Promise<AssociationSettings | null>;
+  save(settings: AssociationSettings): Promise<void>;
+}
+
+export interface OpeningWaiverRepository {
+  list(): Promise<OpeningWaiver[]>;
+  add(waiver: OpeningWaiver): Promise<void>;
+}
+
 export interface Repositories {
+  settings: SettingsRepository;
+  waivers: OpeningWaiverRepository;
   members: MemberRepository;
   positions: PositionRepository;
   assignments: AssignmentRepository;

@@ -1,6 +1,6 @@
 import { fail } from "../../domain/errors";
 import { canValidateOn } from "../../domain/rules";
-import type { Id } from "../../domain/model";
+import type { AssociationSettings, Id } from "../../domain/model";
 import { monthOf, isoDateOf, type Month } from "../../domain/month";
 import type { Clock, IdGenerator, Repositories, UnitOfWork } from "../spi";
 
@@ -39,3 +39,8 @@ export async function assertValidator(ctx: WorkflowContext, r: Repositories, val
   if (!canValidateOn(validatorId, assignments, positions, today(ctx))) fail("VALIDATOR_ROLE_NOT_ALLOWED", { name: validator.name });
   return validator;
 }
+
+/** R42 : réglages par défaut d'une association qui démarre. */
+export const DEFAULT_SETTINGS: AssociationSettings = { name: "", insuranceActive: false, insuranceStartMonth: null, insuranceActivatedAt: null };
+
+export const loadSettings = async (r: Repositories): Promise<AssociationSettings> => (await r.settings.get()) ?? DEFAULT_SETTINGS;

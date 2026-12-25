@@ -5,7 +5,7 @@ import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { ButtonLink, Card, CardTitle, Field, Input, PageHeader, pickTab, Segmented, Select } from "@/ui";
-import { importAid } from "../../../actions";
+import { importAid } from "@app/actions";
 import { HistoryImport, MembersImport } from "./csv-import";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +42,7 @@ export default async function TakeoverPage({ searchParams }: { searchParams: Pro
           {positions.length === 0 && (
             <p className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-strong">
               {d.import.postsFirst}
-              <ButtonLink href="/positions" variant="soft" className="min-h-9">
+              <ButtonLink href="/members/positions" variant="soft" className="min-h-9">
                 {d.nav.positions}
               </ButtonLink>
             </p>

@@ -1,10 +1,10 @@
-import { CalendarClock, Clock, FilePenLine, ShieldCheck, ShieldOff } from "lucide-react";
+import { CalendarClock, Clock, FilePenLine, Plus, ShieldCheck, ShieldOff } from "lucide-react";
 import type { EventTerms } from "@/insurance/domain/model";
 import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { Badge, Button, ButtonLink, Card, CardTitle, EmptyState, PageHeader } from "@/ui";
-import { createEvent, setEventStatus, updateEvent } from "../../actions";
+import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader, SlideOver } from "@/ui";
+import { createEvent, setEventStatus, updateEvent } from "@app/actions";
 import { CreateEventForm, EditEventForm } from "./event-form";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,8 @@ const termsText = (d: Dict, t: EventTerms) =>
     ? fmt(d.changes.fixedLine, { s: money(d, t.fixedShare), n: t.delayMonths })
     : fmt(d.changes.termsLine, { a: money(d, t.amount), n: t.delayMonths });
 
-export default async function EventsPage() {
+export default async function EventsPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  const sp = await searchParams;
   const d = await getDict();
   const api = await insurance();
   const [events, members] = await Promise.all([api.events.list(), api.members.list()]);
@@ -26,14 +27,20 @@ export default async function EventsPage() {
         title={d.events.title}
         subtitle={d.events.subtitle}
         actions={
-          <ButtonLink href="/changes" variant="soft">
-            <FilePenLine className="h-4 w-4" />
-            {d.nav.changes}
-          </ButtonLink>
+          <>
+            <ButtonLink href="/insurance/changes" variant="ghost" className="border border-line">
+              <FilePenLine className="h-4 w-4" />
+              {d.nav.changes}
+            </ButtonLink>
+            <ButtonLink href="/settings/events?new=1" scroll={false}>
+              <Plus className="h-4 w-4" />
+              {d.lists.newEvent}
+            </ButtonLink>
+          </>
         }
       />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex flex-col gap-4">
+      <p className="-mt-3 mb-5 text-sm text-mute">{d.events.termsHint}</p>
+      <div className="grid gap-4 2xl:grid-cols-2">
           {events.length === 0 ? (
             <EmptyState icon={<ShieldCheck className="h-6 w-6" />} title={d.events.empty} hint={d.events.emptyHint} />
           ) : (
@@ -89,7 +96,7 @@ export default async function EventsPage() {
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-3">
-                  <ButtonLink href={`/changes?event=${e.id}`} variant="ghost" className="-ml-3 text-sm text-primary">
+                  <ButtonLink href={`/insurance/changes?event=${e.id}`} variant="ghost" className="-ml-3 text-sm text-primary">
                     <FilePenLine className="h-4 w-4" />
                     {d.events.requestChange}
                   </ButtonLink>
@@ -124,15 +131,12 @@ export default async function EventsPage() {
               </Card>
             ))
           )}
-        </div>
-        <div className="flex flex-col gap-4">
-          <Card className="h-fit">
-            <CardTitle>{d.events.create}</CardTitle>
-            <CreateEventForm d={d} action={createEvent} activeMembers={activeMembers} />
-          </Card>
-          <p className="px-1 text-sm text-mute">{d.events.termsHint}</p>
-        </div>
       </div>
+      {sp.new === "1" && (
+        <SlideOver title={d.events.create} subtitle={d.events.termsHint} closeHref="/settings/events" closeLabel={d.lists.close}>
+          <CreateEventForm d={d} action={createEvent} activeMembers={activeMembers} successHref="/settings/events" />
+        </SlideOver>
+      )}
     </>
   );
 }

@@ -11,7 +11,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
     beforeEach(() => tester.clear());
     afterAll(() => tester.close?.());
 
-    const tenMembers = ["Amina", "Paul", "Clarisse", "Joseph", "Mireille", "Ibrahim", "Sandrine", "Eric", "Nadia", "Yves"];
+    const tenMembers = ["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga", "Joseph Kamga", "Mireille Fotso", "Ibrahim Bello", "Sandrine Ewane", "Eric Nana", "Nadia Talla", "Yves Ekane"];
 
     // ---------- Valeur assurable ----------
 
@@ -19,15 +19,15 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       // GIVEN un plafond de 100k et 10 membres à 100k chacun
       await tester.ceiling("2026-01", 100_000);
       await tester.members(tenMembers, 100_000);
-      await tester.roles({ Paul: "TREASURER", Amina: "AUDITOR" });
+      await tester.roles({ "Paul Tchoua": "TREASURER", "Amina Ndiaye": "AUDITOR" });
       await tester.event("a", { amount: 200_000, delay: 3 });
       await tester.event("b", { amount: 100_000, delay: 1 });
       await tester.event("c", { amount: 500_000, delay: 5 });
 
       // WHEN les trois aides sont encaissées au mois 0 (parts : 20k, 10k, 50k)
-      await tester.paidAid("a", "Amina", "Paul");
-      await tester.paidAid("b", "Paul", "Amina");
-      await tester.paidAid("c", "Clarisse", "Amina");
+      await tester.paidAid("a", "Amina Ndiaye", "Paul Tchoua");
+      await tester.paidAid("b", "Paul Tchoua", "Amina Ndiaye");
+      await tester.paidAid("c", "Clarisse Mbarga", "Amina Ndiaye");
 
       // THEN 20k au mois 0, 30k au mois 1, 50k au mois 3, 100k au mois 5
       (await tester.result()).assurableValueIs(20_000).timelineIs({
@@ -43,10 +43,10 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
     it("INS-02 la valeur se recalcule à la lecture quand le temps passe, sans tâche planifiée (R3)", async () => {
       // GIVEN une aide encaissée en janvier avec un délai de 2 mois
       await tester.ceiling("2026-01", 50_000);
-      await tester.members(["Amina", "Paul"], 50_000);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"], 50_000);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 20_000, delay: 2 });
-      await tester.paidAid("Décès", "Amina", "Paul");
+      await tester.paidAid("Décès", "Amina Ndiaye", "Paul Tchoua");
 
       // WHEN on se place en mars
       tester.today("2026-03-02");
@@ -58,11 +58,11 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
     it("INS-03 un membre est assurable si son solde atteint la valeur assurable (R4)", async () => {
       // GIVEN
       await tester.ceiling("2026-01", 30_000);
-      await tester.member("Amina", { opening: 30_000 });
-      await tester.member("Paul", { opening: 12_000 });
+      await tester.member("Amina Ndiaye", { opening: 30_000 });
+      await tester.member("Paul Tchoua", { opening: 12_000 });
 
       // THEN
-      (await tester.result()).assurable("Amina").assurable("Paul", false).missingFor("Paul", 18_000).missingFor("Amina", 0);
+      (await tester.result()).assurable("Amina Ndiaye").assurable("Paul Tchoua", false).missingFor("Paul Tchoua", 18_000).missingFor("Amina Ndiaye", 0);
     });
 
     // ---------- Plafond ----------
@@ -71,9 +71,9 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       // GIVEN une aide de part 20k encaissée en janvier, délai 3
       await tester.ceiling("2026-01", 100_000);
       await tester.members(tenMembers, 100_000);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("a", { amount: 200_000, delay: 3 });
-      const aid = await tester.paidAid("a", "Amina", "Paul");
+      const aid = await tester.paidAid("a", "Amina Ndiaye", "Paul Tchoua");
 
       // WHEN le plafond passe à 120k à partir de mars
       await tester.ceiling("2026-03", 120_000);
@@ -99,24 +99,24 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
     it("INS-07 avec une part fixe, le bénéficiaire reçoit part × membres actifs (R8)", async () => {
       // GIVEN 4 membres actifs et un événement à part fixe de 5 000
       await tester.ceiling("2026-01", 10_000);
-      await tester.members(["Amina", "Paul", "Clarisse", "Joseph"], 10_000);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga", "Joseph Kamga"], 10_000);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Naissance", { amount: 1, delay: 1, fixedShare: 5_000 });
       (await tester.result()).fixedPayoutPreview("Naissance", 20_000);
 
       // WHEN l'aide est encaissée
-      const aid = await tester.paidAid("Naissance", "Amina", "Paul");
+      const aid = await tester.paidAid("Naissance", "Amina Ndiaye", "Paul Tchoua");
 
       // THEN
-      (await tester.result()).payout(aid, { share: 5_000, paid: 20_000, activeMembers: 4 }).balanceOf("Joseph", 5_000);
+      (await tester.result()).payout(aid, { share: 5_000, paid: 20_000, activeMembers: 4 }).balanceOf("Joseph Kamga", 5_000);
     });
 
     it("INS-08 montant, délai et part ne se modifient que par une demande ; le libellé se modifie directement (R35)", async () => {
       // GIVEN une demande d'aide en attente sur « Mariage »
-      await tester.members(["Amina", "Paul"]);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Mariage", { amount: 40_000, delay: 2 });
-      await tester.requestAid("Mariage", "Amina");
+      await tester.requestAid("Mariage", "Amina Ndiaye");
 
       // WHEN on renomme, et on demande un nouveau montant pour ce mois-ci
       await tester.updateEvent("Mariage", { label: "Mariage civil" });
@@ -124,112 +124,112 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
       // THEN rien ne change tant que la demande n'est pas appliquée
       (await tester.result()).change(change, "PENDING").eventAmount("Mariage civil", 40_000);
-      await tester.applyChange(change, "Paul");
+      await tester.applyChange(change, "Paul Tchoua");
       (await tester.result()).change(change, "APPLIED").eventTerms("Mariage civil", { amount: 60_000, delay: 2 });
     });
 
     it("INS-09 une demande appliquée vaut à partir de son mois d'effet ; avant, les anciennes conditions restent (R37, R38)", async () => {
       // GIVEN
-      await tester.members(["Amina", "Paul"]);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Mariage", { amount: 40_000, delay: 2 });
 
       // WHEN on passe à 60 000 sur 3 mois à partir de mars
-      await tester.changeEvent("Mariage", "2026-03", { amount: 60_000, delay: 3 }, "Paul");
+      await tester.changeEvent("Mariage", "2026-03", { amount: 60_000, delay: 3 }, "Paul Tchoua");
 
       // THEN en janvier, rien ne change ; une aide pour un événement de février garde 40 000 et 2 mois
       (await tester.result()).eventTerms("Mariage", { amount: 40_000, delay: 2 }).upcomingTerms("Mariage", ["2026-03"]);
-      const feb = await tester.requestAid("Mariage", "Amina", "2026-01-20");
+      const feb = await tester.requestAid("Mariage", "Amina Ndiaye", "2026-01-20");
       (await tester.result()).aidDelay(feb, 2, 2);
 
       // THEN en mars, les nouvelles conditions s'appliquent
       tester.today("2026-03-02");
-      const mar = await tester.requestAid("Mariage", "Amina", "2026-03-01");
+      const mar = await tester.requestAid("Mariage", "Amina Ndiaye", "2026-03-01");
       (await tester.result()).eventTerms("Mariage", { amount: 60_000, delay: 3 }).aidDelay(mar, 3, 3).upcomingTerms("Mariage", []);
     });
 
     it("INS-10 une modification appliquée ne change pas une aide déjà encaissée (R15)", async () => {
       // GIVEN une aide encaissée
-      await tester.members(["Amina", "Paul"]);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Collation", { amount: 10_000, delay: 0 });
-      const aid = await tester.paidAid("Collation", "Amina", "Paul");
+      const aid = await tester.paidAid("Collation", "Amina Ndiaye", "Paul Tchoua");
 
       // WHEN le montant double à partir de ce mois
-      await tester.changeEvent("Collation", "2026-01", { amount: 20_000 }, "Paul");
+      await tester.changeEvent("Collation", "2026-01", { amount: 20_000 }, "Paul Tchoua");
 
       // THEN la photo reste celle de l'encaissement
-      (await tester.result()).payout(aid, { share: 5_000, paid: 10_000, activeMembers: 2 }).balanceOf("Paul", -5_000).eventAmount("Collation", 20_000);
+      (await tester.result()).payout(aid, { share: 5_000, paid: 10_000, activeMembers: 2 }).balanceOf("Paul Tchoua", -5_000).eventAmount("Collation", 20_000);
     });
 
     // ---------- Demandes d'aide ----------
 
     it("INS-11 une demande exige un événement utilisable à la date de l'événement (R9, R11)", async () => {
-      await tester.members(["Amina"]);
+      await tester.members(["Amina Ndiaye"]);
       await tester.event("Décès", { amount: 100_000, delay: 6, activeFrom: "2026-03-01" });
-      await tester.expectError("EVENT_NOT_USABLE", () => tester.requestAid("Décès", "Amina", "2026-02-28"));
+      await tester.expectError("EVENT_NOT_USABLE", () => tester.requestAid("Décès", "Amina Ndiaye", "2026-02-28"));
       await tester.eventStatus("Décès", "INACTIVE");
-      await tester.expectError("EVENT_NOT_USABLE", () => tester.requestAid("Décès", "Amina", "2026-03-05"));
+      await tester.expectError("EVENT_NOT_USABLE", () => tester.requestAid("Décès", "Amina Ndiaye", "2026-03-05"));
     });
 
     it("INS-12 on ne valide pas la demande d'un membre non assurable (R12)", async () => {
       await tester.ceiling("2026-01", 50_000);
-      await tester.member("Amina", { opening: 20_000 });
-      await tester.member("Paul", { opening: 50_000 });
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.member("Amina Ndiaye", { opening: 20_000 });
+      await tester.member("Paul Tchoua", { opening: 50_000 });
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 100_000, delay: 6 });
-      const aid = await tester.requestAid("Décès", "Amina");
-      await tester.expectError("MEMBER_NOT_ASSURABLE", () => tester.validateAid(aid, "Paul"));
+      const aid = await tester.requestAid("Décès", "Amina Ndiaye");
+      await tester.expectError("MEMBER_NOT_ASSURABLE", () => tester.validateAid(aid, "Paul Tchoua"));
     });
 
     it("INS-13 le valideur est noté et ne peut pas être le bénéficiaire (R12)", async () => {
       // GIVEN
-      await tester.members(["Amina", "Paul"]);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 100_000, delay: 6 });
-      const aid = await tester.requestAid("Décès", "Amina");
+      const aid = await tester.requestAid("Décès", "Amina Ndiaye");
 
       // WHEN / THEN
-      await tester.expectError("VALIDATOR_IS_BENEFICIARY", () => tester.validateAid(aid, "Amina"));
-      await tester.validateAid(aid, "Paul");
-      (await tester.result()).aid(aid, "VALIDATED").validatorOf(aid, "Paul");
+      await tester.expectError("VALIDATOR_IS_BENEFICIARY", () => tester.validateAid(aid, "Amina Ndiaye"));
+      await tester.validateAid(aid, "Paul Tchoua");
+      (await tester.result()).aid(aid, "VALIDATED").validatorOf(aid, "Paul Tchoua");
     });
 
     it("INS-14 une demande rejetée ne peut plus être validée ni encaissée (R13)", async () => {
-      await tester.members(["Amina", "Paul"]);
-      await tester.roles({ Paul: "AUDITOR" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "AUDITOR" });
       await tester.event("Décès", { amount: 100_000, delay: 6 });
-      const aid = await tester.requestAid("Décès", "Amina");
-      await tester.rejectAid(aid, "Paul", "Pièces manquantes");
-      await tester.expectError("AID_ALREADY_REJECTED", () => tester.validateAid(aid, "Paul"));
+      const aid = await tester.requestAid("Décès", "Amina Ndiaye");
+      await tester.rejectAid(aid, "Paul Tchoua", "Pièces manquantes");
+      await tester.expectError("AID_ALREADY_REJECTED", () => tester.validateAid(aid, "Paul Tchoua"));
       await tester.expectError("AID_NOT_VALIDATED", () => tester.payAid(aid));
       (await tester.result()).aid(aid, "REJECTED");
     });
 
     it("INS-15 l'encaissement déduit la part arrondie au franc supérieur à chaque membre actif, bénéficiaire compris (R14)", async () => {
       // GIVEN 3 actifs, 1 inactif
-      await tester.members(["Amina", "Paul", "Clarisse", "Joseph"]);
-      await tester.deactivate("Joseph");
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga", "Joseph Kamga"]);
+      await tester.deactivate("Joseph Kamga");
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 100_000, delay: 6 });
 
       // WHEN
-      const aid = await tester.paidAid("Décès", "Amina", "Paul");
+      const aid = await tester.paidAid("Décès", "Amina Ndiaye", "Paul Tchoua");
 
       // THEN 100 000 / 3 = 33 334 ; les soldes peuvent être négatifs ; l'inactif n'est pas touché
       (await tester.result())
         .aid(aid, "PAID")
         .payout(aid, { share: 33_334, paid: 100_000, activeMembers: 3 })
-        .balanceOf("Amina", -33_334)
-        .balanceOf("Clarisse", -33_334)
-        .balanceOf("Joseph", 0);
+        .balanceOf("Amina Ndiaye", -33_334)
+        .balanceOf("Clarisse Mbarga", -33_334)
+        .balanceOf("Joseph Kamga", 0);
     });
 
     it("INS-16 une aide ne s'encaisse qu'une fois (R14)", async () => {
-      await tester.members(["Amina", "Paul"]);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 10_000, delay: 1 });
-      const aid = await tester.paidAid("Décès", "Amina", "Paul");
+      const aid = await tester.paidAid("Décès", "Amina Ndiaye", "Paul Tchoua");
       await tester.expectError("AID_ALREADY_PAID", () => tester.payAid(aid));
     });
 
@@ -242,20 +242,20 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
       // WHEN on importe pour février
       await tester.importMembers("2026-02", [
-        { name: "Amina", opening: 30_000 },
-        { name: "Paul", opening: 10_000 },
+        { name: "Amina Ndiaye", opening: 30_000 },
+        { name: "Paul Tchoua", opening: 10_000 },
       ]);
 
       // THEN
       (await tester.result())
         .memberCount(2)
-        .memberJoined("Amina", "2026-02")
-        .memberMonth("Amina", "2026-02", { opening: 30_000, balanceEnd: 30_000 })
-        .gridCell("Paul", "2026-01", { member: false })
-        .gridCell("Paul", "2026-02", { insurance: 10_000, member: true })
-        .assurable("Amina")
-        .assurable("Paul", false);
-      await tester.expectError("FUTURE_MONTH", () => tester.importMembers("2026-04", [{ name: "Eric", opening: 0 }]));
+        .memberJoined("Amina Ndiaye", "2026-02")
+        .memberMonth("Amina Ndiaye", "2026-02", { opening: 30_000, balanceEnd: 30_000 })
+        .gridCell("Paul Tchoua", "2026-01", { member: false })
+        .gridCell("Paul Tchoua", "2026-02", { insurance: 10_000, member: true })
+        .assurable("Amina Ndiaye")
+        .assurable("Paul Tchoua", false);
+      await tester.expectError("FUTURE_MONTH", () => tester.importMembers("2026-04", [{ name: "Eric Nana", opening: 0 }]));
     });
 
     it("INS-18 les cotisations mensuelles libres alimentent l'historique assurance et fonds (R17, R19)", async () => {
@@ -263,26 +263,26 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.ceiling("2026-01", 10_000);
       tester.today("2026-02-20");
       await tester.fund(2_000);
-      await tester.members(["Amina"]);
+      await tester.members(["Amina Ndiaye"]);
 
       // WHEN
-      await tester.contribute("2026-01", "Amina", { insurance: 6_000, fund: 2_000 });
-      await tester.contribute("2026-02", "Amina", { insurance: 5_000, fund: 1_500 });
+      await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 6_000, fund: 2_000 });
+      await tester.contribute("2026-02", "Amina Ndiaye", { insurance: 5_000, fund: 1_500 });
 
       // THEN
       (await tester.result())
-        .balanceOf("Amina", 11_000)
-        .fundBalanceOf("Amina", 3_500)
-        .memberMonth("Amina", "2026-01", { contributions: 6_000, balanceEnd: 6_000, assurable: false, fundIn: 2_000 })
-        .memberMonth("Amina", "2026-02", { contributions: 5_000, balanceEnd: 11_000, assurable: true, fundBalanceEnd: 3_500 })
-        .gridCell("Amina", "2026-02", { insurance: 5_000, fund: 1_500, balance: 11_000, assurable: true })
+        .balanceOf("Amina Ndiaye", 11_000)
+        .fundBalanceOf("Amina Ndiaye", 3_500)
+        .memberMonth("Amina Ndiaye", "2026-01", { contributions: 6_000, balanceEnd: 6_000, assurable: false, fundIn: 2_000 })
+        .memberMonth("Amina Ndiaye", "2026-02", { contributions: 5_000, balanceEnd: 11_000, assurable: true, fundBalanceEnd: 3_500 })
+        .gridCell("Amina Ndiaye", "2026-02", { insurance: 5_000, fund: 1_500, balance: 11_000, assurable: true })
         .journalTotal("CONTRIBUTION", 5_000)
         .journalTotal("FUND_IN", 1_500);
     });
 
     it("INS-19 on ne verse au fonds de caisse qu'après sa création (R18)", async () => {
-      await tester.members(["Amina"]);
-      await tester.expectError("FUND_NOT_CREATED", () => tester.contribute("2026-01", "Amina", { fund: 1_000 }));
+      await tester.members(["Amina Ndiaye"]);
+      await tester.expectError("FUND_NOT_CREATED", () => tester.contribute("2026-01", "Amina Ndiaye", { fund: 1_000 }));
     });
 
     // ---------- Fonds de caisse ----------
@@ -290,18 +290,18 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
     it("INS-20 en force majeure, le fonds paie l'assurance du membre, sans jamais passer en négatif (R21)", async () => {
       // GIVEN Amina a 4 000 au fonds et un solde assurance négatif
       await tester.fund(2_000);
-      await tester.members(["Amina", "Paul"]);
-      await tester.contribute("2026-01", "Amina", { fund: 4_000 });
-      await tester.roles({ Amina: "AUDITOR" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.contribute("2026-01", "Amina Ndiaye", { fund: 4_000 });
+      await tester.roles({ "Amina Ndiaye": "AUDITOR" });
       await tester.event("Décès", { amount: 10_000, delay: 1 });
-      await tester.paidAid("Décès", "Paul", "Amina");
+      await tester.paidAid("Décès", "Paul Tchoua", "Amina Ndiaye");
 
       // WHEN on transfère 3 000 du fonds vers l'assurance
-      await tester.transferFund("Amina", 3_000);
+      await tester.transferFund("Amina Ndiaye", 3_000);
 
       // THEN
-      (await tester.result()).fundBalanceOf("Amina", 1_000).balanceOf("Amina", -2_000).journalTotal("FUND_OUT", 3_000).journalTotal("FROM_FUND", 3_000);
-      await tester.expectError("FUND_INSUFFICIENT", () => tester.transferFund("Amina", 1_001));
+      (await tester.result()).fundBalanceOf("Amina Ndiaye", 1_000).balanceOf("Amina Ndiaye", -2_000).journalTotal("FUND_OUT", 3_000).journalTotal("FROM_FUND", 3_000);
+      await tester.expectError("FUND_INSUFFICIENT", () => tester.transferFund("Amina Ndiaye", 1_001));
     });
 
     // ---------- Rapports ----------
@@ -309,15 +309,15 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
     it("INS-21 le rapport compte les vraies déductions, les montants versés et les soldes négatifs (R22)", async () => {
       // GIVEN
       await tester.ceiling("2026-01", 10_000);
-      await tester.member("Amina", { opening: 10_000 });
-      await tester.member("Paul", { opening: 30_000 });
-      await tester.member("Clarisse", { opening: 0 });
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.member("Amina Ndiaye", { opening: 10_000 });
+      await tester.member("Paul Tchoua", { opening: 30_000 });
+      await tester.member("Clarisse Mbarga", { opening: 0 });
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 30_000, delay: 2 });
-      await tester.contribute("2026-01", "Clarisse", { insurance: 10_000 });
+      await tester.contribute("2026-01", "Clarisse Mbarga", { insurance: 10_000 });
 
       // WHEN
-      await tester.paidAid("Décès", "Amina", "Paul");
+      await tester.paidAid("Décès", "Amina Ndiaye", "Paul Tchoua");
 
       // THEN chacun perd 10 000 ; valeur 0 ; solde net = 0 + 20 000 + 0
       (await tester.result())
@@ -341,42 +341,42 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
     it("INS-22 seuls un trésorier ou un commissaire aux comptes peuvent valider ou rejeter une demande (R12)", async () => {
       // GIVEN Paul est président, Clarisse simple membre
-      await tester.members(["Amina", "Paul", "Clarisse"]);
-      await tester.roles({ Paul: "PRESIDENT" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga"]);
+      await tester.roles({ "Paul Tchoua": "PRESIDENT" });
       await tester.event("Décès", { amount: 30_000, delay: 2 });
-      const aid = await tester.requestAid("Décès", "Amina");
+      const aid = await tester.requestAid("Décès", "Amina Ndiaye");
 
       // WHEN / THEN
-      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateAid(aid, "Paul"));
-      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateAid(aid, "Clarisse"));
-      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.rejectAid(aid, "Clarisse", "Non"));
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateAid(aid, "Paul Tchoua"));
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateAid(aid, "Clarisse Mbarga"));
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.rejectAid(aid, "Clarisse Mbarga", "Non"));
       (await tester.result()).aid(aid, "PENDING");
     });
 
     it("INS-23 plusieurs membres peuvent occuper le même poste ; chacun peut valider (R12)", async () => {
       // GIVEN deux trésoriers et un commissaire aux comptes
-      await tester.members(["Amina", "Paul", "Clarisse", "Joseph"]);
-      await tester.roles({ Paul: "TREASURER", Clarisse: "TREASURER", Joseph: "AUDITOR" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga", "Joseph Kamga"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER", "Clarisse Mbarga": "TREASURER", "Joseph Kamga": "AUDITOR" });
       await tester.event("Naissance", { amount: 8_000, delay: 1 });
 
       // WHEN
-      const a1 = await tester.requestAid("Naissance", "Amina");
-      const a2 = await tester.requestAid("Naissance", "Paul");
-      const a3 = await tester.requestAid("Naissance", "Joseph");
-      await tester.validateAid(a1, "Clarisse");
-      await tester.validateAid(a2, "Clarisse");
-      await tester.validateAid(a3, "Paul");
+      const a1 = await tester.requestAid("Naissance", "Amina Ndiaye");
+      const a2 = await tester.requestAid("Naissance", "Paul Tchoua");
+      const a3 = await tester.requestAid("Naissance", "Joseph Kamga");
+      await tester.validateAid(a1, "Clarisse Mbarga");
+      await tester.validateAid(a2, "Clarisse Mbarga");
+      await tester.validateAid(a3, "Paul Tchoua");
 
       // THEN
-      (await tester.result()).validatorOf(a1, "Clarisse").validatorOf(a2, "Clarisse").validatorOf(a3, "Paul").positionsOf("Joseph", ["Commissaire aux comptes"]);
+      (await tester.result()).validatorOf(a1, "Clarisse Mbarga").validatorOf(a2, "Clarisse Mbarga").validatorOf(a3, "Paul Tchoua").positionsOf("Joseph Kamga", ["Commissaire aux comptes"]);
     });
 
     it("INS-24 un trésorier bénéficiaire ne valide pas sa propre demande (R12)", async () => {
-      await tester.members(["Amina", "Paul"]);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 30_000, delay: 2 });
-      const aid = await tester.requestAid("Décès", "Paul");
-      await tester.expectError("VALIDATOR_IS_BENEFICIARY", () => tester.validateAid(aid, "Paul"));
+      const aid = await tester.requestAid("Décès", "Paul Tchoua");
+      await tester.expectError("VALIDATOR_IS_BENEFICIARY", () => tester.validateAid(aid, "Paul Tchoua"));
     });
 
     it("INS-25 ajouter quelqu'un en fait un membre sans poste ; l'import peut affecter un poste daté (R24, R39)", async () => {
@@ -386,45 +386,45 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
       // WHEN
       await tester.importMembers("2026-02", [
-        { name: "Amina", opening: 0, post: "Commissaire aux comptes", since: "2025-06-01" },
-        { name: "Paul", opening: 0 },
+        { name: "Amina Ndiaye", opening: 0, post: "Commissaire aux comptes", since: "2025-06-01" },
+        { name: "Paul Tchoua", opening: 0 },
       ]);
-      await tester.member("Clarisse");
+      await tester.member("Clarisse Mbarga");
 
       // THEN
       (await tester.result())
-        .positionsOf("Amina", ["Commissaire aux comptes"])
-        .canValidate("Amina")
-        .positionsOf("Paul", [])
-        .positionsOf("Clarisse", [])
-        .canValidate("Clarisse", false);
+        .positionsOf("Amina Ndiaye", ["Commissaire aux comptes"])
+        .canValidate("Amina Ndiaye")
+        .positionsOf("Paul Tchoua", [])
+        .positionsOf("Clarisse Mbarga", [])
+        .canValidate("Clarisse Mbarga", false);
     });
     // ---------- Délai revu par demande (R11b) ----------
 
     it("INS-26 sans choix, la demande reprend le délai prévu par l'événement (R11b)", async () => {
-      await tester.members(["Amina", "Paul"]);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
       await tester.event("Décès", { amount: 20_000, delay: 4 });
-      const aid = await tester.requestAid("Décès", "Amina");
+      const aid = await tester.requestAid("Décès", "Amina Ndiaye");
       (await tester.result()).aidDelay(aid, 4, 4);
     });
 
     it("INS-27 un autre délai exige une confirmation (R11b)", async () => {
-      await tester.members(["Amina", "Paul"]);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
       await tester.event("Décès", { amount: 20_000, delay: 4 });
-      await tester.expectError("DELAY_CHANGE_NOT_CONFIRMED", () => tester.requestAid("Décès", "Amina", "2026-01-15", { months: 6, confirmed: false }));
-      await tester.expectError("INVALID_DELAY", () => tester.requestAid("Décès", "Amina", "2026-01-15", { months: -1, confirmed: true }));
+      await tester.expectError("DELAY_CHANGE_NOT_CONFIRMED", () => tester.requestAid("Décès", "Amina Ndiaye", "2026-01-15", { months: 6, confirmed: false }));
+      await tester.expectError("INVALID_DELAY", () => tester.requestAid("Décès", "Amina Ndiaye", "2026-01-15", { months: -1, confirmed: true }));
     });
 
     it("INS-28 le délai revu et confirmé fixe la durée de la baisse, sans changer l'événement (R1, R11b)", async () => {
       // GIVEN plafond 50k, 2 membres, événement prévu sur 4 mois
       await tester.ceiling("2026-01", 50_000);
-      await tester.members(["Amina", "Paul"], 50_000);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"], 50_000);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 20_000, delay: 4 });
 
       // WHEN la demande est faite sur 2 mois seulement, puis encaissée
-      const aid = await tester.requestAid("Décès", "Amina", "2026-01-15", { months: 2, confirmed: true });
-      await tester.validateAid(aid, "Paul");
+      const aid = await tester.requestAid("Décès", "Amina Ndiaye", "2026-01-15", { months: 2, confirmed: true });
+      await tester.validateAid(aid, "Paul Tchoua");
       await tester.payAid(aid);
 
       // THEN la part (10k) ne compte que janvier et février
@@ -440,72 +440,72 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
     it("INS-29 seul un poste « peut valider » donne le droit de valider (R24, R26)", async () => {
       // GIVEN Paul est président (sans droit de validation)
-      await tester.members(["Amina", "Paul"]);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
       await tester.post("Président");
-      await tester.assign("Paul", "Président");
+      await tester.assign("Paul Tchoua", "Président");
       await tester.event("Décès", { amount: 10_000, delay: 1 });
-      const aid = await tester.requestAid("Décès", "Amina");
-      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateAid(aid, "Paul"));
+      const aid = await tester.requestAid("Décès", "Amina Ndiaye");
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateAid(aid, "Paul Tchoua"));
 
       // WHEN le poste reçoit le droit de valider
       await tester.updatePost("Président", { canValidate: true });
 
       // THEN
-      await tester.validateAid(aid, "Paul");
-      (await tester.result()).aid(aid, "VALIDATED").canValidate("Paul").holdersOf("Président", ["Paul"]);
+      await tester.validateAid(aid, "Paul Tchoua");
+      (await tester.result()).aid(aid, "VALIDATED").canValidate("Paul Tchoua").holdersOf("Président", ["Paul Tchoua"]);
     });
 
     it("INS-30 après la date de fin de son poste, un membre ne valide plus ; l'historique reste (R25, R26)", async () => {
       // GIVEN Paul trésorier du 1er au 31 janvier
-      await tester.members(["Amina", "Paul"]);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
       await tester.post("Trésorier", true);
-      const a = await tester.assign("Paul", "Trésorier", "2026-01-01");
+      const a = await tester.assign("Paul Tchoua", "Trésorier", "2026-01-01");
       await tester.endAssignment(a, "2026-01-31");
       await tester.event("Décès", { amount: 10_000, delay: 1 });
 
       // WHEN on est le 1er février
       tester.today("2026-02-01");
-      const aid = await tester.requestAid("Décès", "Amina");
+      const aid = await tester.requestAid("Décès", "Amina Ndiaye");
 
       // THEN
-      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateAid(aid, "Paul"));
-      (await tester.result()).canValidate("Paul", false).holdersOf("Trésorier", []).postHistoryCount("Trésorier", 1);
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateAid(aid, "Paul Tchoua"));
+      (await tester.result()).canValidate("Paul Tchoua", false).holdersOf("Trésorier", []).postHistoryCount("Trésorier", 1);
     });
 
     it("INS-31 pas de chevauchement sur un même poste, pas de fin avant le début, libellé unique (R24, R25)", async () => {
-      await tester.members(["Paul"]);
+      await tester.members(["Paul Tchoua"]);
       await tester.post("Trésorier", true);
       await tester.expectError("POSITION_LABEL_TAKEN", () => tester.post("trésorier"));
-      const a = await tester.assign("Paul", "Trésorier", "2026-01-01");
-      await tester.expectError("ASSIGNMENT_OVERLAP", () => tester.assign("Paul", "Trésorier", "2026-03-01"));
+      const a = await tester.assign("Paul Tchoua", "Trésorier", "2026-01-01");
+      await tester.expectError("ASSIGNMENT_OVERLAP", () => tester.assign("Paul Tchoua", "Trésorier", "2026-03-01"));
       await tester.expectError("INVALID_PERIOD", () => tester.endAssignment(a, "2025-12-31"));
       await tester.endAssignment(a, "2026-02-28");
       await tester.expectError("ASSIGNMENT_ENDED", () => tester.endAssignment(a, "2026-03-31"));
-      await tester.assign("Paul", "Trésorier", "2026-03-01");
+      await tester.assign("Paul Tchoua", "Trésorier", "2026-03-01");
       (await tester.result()).postHistoryCount("Trésorier", 2);
     });
 
     it("INS-32 un membre tient plusieurs postes ; une affectation future ne compte pas encore (R25)", async () => {
-      await tester.members(["Amina"]);
+      await tester.members(["Amina Ndiaye"]);
       await tester.post("Président");
       await tester.post("Commissaire aux comptes", true);
-      await tester.assign("Amina", "Président", "2026-01-01");
-      await tester.assign("Amina", "Commissaire aux comptes", "2026-02-01");
-      (await tester.result()).positionsOf("Amina", ["Président"]).canValidate("Amina", false);
+      await tester.assign("Amina Ndiaye", "Président", "2026-01-01");
+      await tester.assign("Amina Ndiaye", "Commissaire aux comptes", "2026-02-01");
+      (await tester.result()).positionsOf("Amina Ndiaye", ["Président"]).canValidate("Amina Ndiaye", false);
       tester.today("2026-02-01");
-      (await tester.result()).positionsOf("Amina", ["Président", "Commissaire aux comptes"]).canValidate("Amina");
+      (await tester.result()).positionsOf("Amina Ndiaye", ["Président", "Commissaire aux comptes"]).canValidate("Amina Ndiaye");
     });
 
     it("INS-33 un membre inactif ne valide pas et ne reçoit pas de poste (R25, R26)", async () => {
-      await tester.members(["Amina", "Paul", "Clarisse"]);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 10_000, delay: 1 });
-      const aid = await tester.requestAid("Décès", "Amina");
-      await tester.deactivate("Paul");
-      await tester.deactivate("Clarisse");
-      await tester.expectError("MEMBER_INACTIVE", () => tester.validateAid(aid, "Paul"));
-      await tester.expectError("MEMBER_INACTIVE", () => tester.assign("Clarisse", "Trésorier"));
-      (await tester.result()).canValidate("Paul", false);
+      const aid = await tester.requestAid("Décès", "Amina Ndiaye");
+      await tester.deactivate("Paul Tchoua");
+      await tester.deactivate("Clarisse Mbarga");
+      await tester.expectError("MEMBER_INACTIVE", () => tester.validateAid(aid, "Paul Tchoua"));
+      await tester.expectError("MEMBER_INACTIVE", () => tester.assign("Clarisse Mbarga", "Trésorier"));
+      (await tester.result()).canValidate("Paul Tchoua", false);
     });
 
     // ---------- Corrections de saisie (R28 à R30) ----------
@@ -513,129 +513,129 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
     it("INS-34 corriger une cotisation change le solde et laisse une trace (R28, R29)", async () => {
       // GIVEN 6 000 saisis au lieu de 5 000
       await tester.ceiling("2026-01", 5_000);
-      await tester.members(["Amina"]);
-      await tester.contribute("2026-01", "Amina", { insurance: 6_000 });
+      await tester.members(["Amina Ndiaye"]);
+      await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 6_000 });
 
       // WHEN
-      await tester.correct("Amina", "2026-01", "INSURANCE", 5_000, "faute de frappe");
+      await tester.correct("Amina Ndiaye", "2026-01", "INSURANCE", 5_000, "faute de frappe");
 
       // THEN
       (await tester.result())
-        .balanceOf("Amina", 5_000)
-        .memberMonth("Amina", "2026-01", { contributions: 5_000 })
-        .corrections([{ name: "Amina", old: 6_000, new: 5_000 }])
+        .balanceOf("Amina Ndiaye", 5_000)
+        .memberMonth("Amina Ndiaye", "2026-01", { contributions: 5_000 })
+        .corrections([{ name: "Amina Ndiaye", old: 6_000, new: 5_000 }])
         .journalCorrections(1);
     });
 
     it("INS-35 supprimer une ligne = nouveau montant 0 ; motif obligatoire ; montant identique refusé (R28)", async () => {
       await tester.fund(2_000);
-      await tester.members(["Amina"]);
-      await tester.contribute("2026-01", "Amina", { insurance: 3_000, fund: 2_000 });
-      await tester.expectError("REQUIRED_FIELD", () => tester.correct("Amina", "2026-01", "FUND", 1_000, "  "));
-      await tester.expectError("CORRECTION_UNCHANGED", () => tester.correct("Amina", "2026-01", "FUND", 2_000));
-      await tester.correct("Amina", "2026-01", "FUND", 0, "saisi sur le mauvais membre");
-      (await tester.result()).fundBalanceOf("Amina", 0).balanceOf("Amina", 3_000).corrections([{ name: "Amina", old: 2_000, new: 0 }]);
+      await tester.members(["Amina Ndiaye"]);
+      await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 3_000, fund: 2_000 });
+      await tester.expectError("REQUIRED_FIELD", () => tester.correct("Amina Ndiaye", "2026-01", "FUND", 1_000, "  "));
+      await tester.expectError("CORRECTION_UNCHANGED", () => tester.correct("Amina Ndiaye", "2026-01", "FUND", 2_000));
+      await tester.correct("Amina Ndiaye", "2026-01", "FUND", 0, "saisi sur le mauvais membre");
+      (await tester.result()).fundBalanceOf("Amina Ndiaye", 0).balanceOf("Amina Ndiaye", 3_000).corrections([{ name: "Amina Ndiaye", old: 2_000, new: 0 }]);
       expect((await tester.correctableLines("2026-01")).map((l) => l.ledger)).toEqual(["INSURANCE"]);
     });
 
     it("INS-36 une correction ne peut pas rendre le fonds d'un membre négatif (R30)", async () => {
       // GIVEN 4 000 au fonds, dont 3 000 transférés en force majeure
       await tester.fund(2_000);
-      await tester.members(["Amina"]);
-      await tester.contribute("2026-01", "Amina", { fund: 4_000 });
-      await tester.transferFund("Amina", 3_000);
+      await tester.members(["Amina Ndiaye"]);
+      await tester.contribute("2026-01", "Amina Ndiaye", { fund: 4_000 });
+      await tester.transferFund("Amina Ndiaye", 3_000);
 
       // WHEN / THEN
-      await tester.expectError("CORRECTION_FUND_NEGATIVE", () => tester.correct("Amina", "2026-01", "FUND", 2_000));
-      await tester.correct("Amina", "2026-01", "FUND", 3_000);
-      (await tester.result()).fundBalanceOf("Amina", 0);
+      await tester.expectError("CORRECTION_FUND_NEGATIVE", () => tester.correct("Amina Ndiaye", "2026-01", "FUND", 2_000));
+      await tester.correct("Amina Ndiaye", "2026-01", "FUND", 3_000);
+      (await tester.result()).fundBalanceOf("Amina Ndiaye", 0);
     });
 
     it("INS-37 seules les lignes saisies à la main se corrigent ; on ne cotise pas avant son mois d'entrée (R29, R30)", async () => {
       // GIVEN une ouverture, une cotisation et une déduction d'aide en janvier
       await tester.ceiling("2026-01", 1_000);
-      await tester.member("Amina", { opening: 10_000 });
-      await tester.member("Paul", { opening: 10_000 });
-      await tester.roles({ Paul: "TREASURER" });
-      await tester.contribute("2026-01", "Amina", { insurance: 2_000 });
+      await tester.member("Amina Ndiaye", { opening: 10_000 });
+      await tester.member("Paul Tchoua", { opening: 10_000 });
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
+      await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 2_000 });
       await tester.event("Décès", { amount: 2_000, delay: 1 });
-      await tester.paidAid("Décès", "Amina", "Paul");
+      await tester.paidAid("Décès", "Amina Ndiaye", "Paul Tchoua");
 
       // THEN les déductions ne sont pas proposées ; l'ouverture se corrige
       const lines = await tester.correctableLines("2026-01");
-      expect(lines.map((l) => `${l.memberName}:${l.type}`)).toEqual(["Amina:OPENING", "Amina:CONTRIBUTION", "Paul:OPENING"]);
-      await tester.correct("Amina", "2026-01", "INSURANCE", 12_000, "solde de départ revu", "OPENING");
-      (await tester.result()).balanceOf("Amina", 13_000);
+      expect(lines.map((l) => `${l.memberName}:${l.type}`)).toEqual(["Amina Ndiaye:OPENING", "Amina Ndiaye:CONTRIBUTION", "Paul Tchoua:OPENING"]);
+      await tester.correct("Amina Ndiaye", "2026-01", "INSURANCE", 12_000, "solde de départ revu", "OPENING");
+      (await tester.result()).balanceOf("Amina Ndiaye", 13_000);
 
       // AND un membre entré en février ne cotise pas en janvier
       tester.today("2026-02-10");
-      await tester.member("Clarisse", { joinedMonth: "2026-02" });
-      await tester.expectError("CONTRIBUTION_BEFORE_JOIN", () => tester.contribute("2026-01", "Clarisse", { insurance: 1_000 }));
+      await tester.member("Clarisse Mbarga", { joinedMonth: "2026-02" });
+      await tester.expectError("CONTRIBUTION_BEFORE_JOIN", () => tester.contribute("2026-01", "Clarisse Mbarga", { insurance: 1_000 }));
     });
 
     // ---------- Retrait d'excédent (R31 à R34) ----------
 
     it("INS-38 l'excédent est ce qui dépasse le plafond du mois (R31)", async () => {
       await tester.ceiling("2026-01", 50_000);
-      await tester.member("Amina", { opening: 65_000 });
-      await tester.member("Paul", { opening: 40_000 });
-      (await tester.result()).excessOf("Amina", 15_000).excessOf("Paul", 0);
+      await tester.member("Amina Ndiaye", { opening: 65_000 });
+      await tester.member("Paul Tchoua", { opening: 40_000 });
+      (await tester.result()).excessOf("Amina Ndiaye", 15_000).excessOf("Paul Tchoua", 0);
     });
 
     it("INS-39 un retrait validé puis décaissé baisse le solde et reste dans l'historique (R32 à R34)", async () => {
       // GIVEN Amina a 15 000 au-dessus du plafond
       await tester.ceiling("2026-01", 50_000);
-      await tester.member("Amina", { opening: 65_000 });
-      await tester.member("Paul", { opening: 50_000 });
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.member("Amina Ndiaye", { opening: 65_000 });
+      await tester.member("Paul Tchoua", { opening: 50_000 });
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
 
       // WHEN
-      const w = await tester.requestWithdrawal("Amina", 10_000, "Rentrée scolaire");
-      await tester.validateWithdrawal(w, "Paul");
+      const w = await tester.requestWithdrawal("Amina Ndiaye", 10_000, "Rentrée scolaire");
+      await tester.validateWithdrawal(w, "Paul Tchoua");
       await tester.payWithdrawal(w);
 
       // THEN
       (await tester.result())
         .withdrawal(w, "PAID")
-        .withdrawalValidator(w, "Paul")
-        .balanceOf("Amina", 55_000)
-        .excessOf("Amina", 5_000)
-        .assurable("Amina")
-        .memberMonth("Amina", "2026-01", { withdrawals: 10_000, balanceEnd: 55_000 })
+        .withdrawalValidator(w, "Paul Tchoua")
+        .balanceOf("Amina Ndiaye", 55_000)
+        .excessOf("Amina Ndiaye", 5_000)
+        .assurable("Amina Ndiaye")
+        .memberMonth("Amina Ndiaye", "2026-01", { withdrawals: 10_000, balanceEnd: 55_000 })
         .journalTotal("WITHDRAWAL", 10_000)
         .report({ withdrawals12: 10_000 });
     });
 
     it("INS-40 on ne retire pas plus que l'excédent, retraits en cours compris (R32)", async () => {
       await tester.ceiling("2026-01", 50_000);
-      await tester.member("Amina", { opening: 65_000 });
-      await tester.expectError("WITHDRAWAL_EXCEEDS_EXCESS", () => tester.requestWithdrawal("Amina", 15_001));
-      await tester.requestWithdrawal("Amina", 10_000);
-      await tester.expectError("WITHDRAWAL_EXCEEDS_EXCESS", () => tester.requestWithdrawal("Amina", 6_000));
-      await tester.requestWithdrawal("Amina", 5_000);
+      await tester.member("Amina Ndiaye", { opening: 65_000 });
+      await tester.expectError("WITHDRAWAL_EXCEEDS_EXCESS", () => tester.requestWithdrawal("Amina Ndiaye", 15_001));
+      await tester.requestWithdrawal("Amina Ndiaye", 10_000);
+      await tester.expectError("WITHDRAWAL_EXCEEDS_EXCESS", () => tester.requestWithdrawal("Amina Ndiaye", 6_000));
+      await tester.requestWithdrawal("Amina Ndiaye", 5_000);
     });
 
     it("INS-41 au décaissement l'excédent est revérifié ; valideur autorisé, jamais le bénéficiaire (R26, R33)", async () => {
       // GIVEN un retrait de 10 000 sur 15 000 d'excédent
       await tester.ceiling("2026-01", 50_000);
-      await tester.member("Amina", { opening: 65_000 });
-      await tester.member("Paul", { opening: 50_000 });
-      await tester.member("Clarisse", { opening: 50_000 });
-      await tester.roles({ Paul: "TREASURER", Amina: "AUDITOR" });
-      const w = await tester.requestWithdrawal("Amina", 10_000);
+      await tester.member("Amina Ndiaye", { opening: 65_000 });
+      await tester.member("Paul Tchoua", { opening: 50_000 });
+      await tester.member("Clarisse Mbarga", { opening: 50_000 });
+      await tester.roles({ "Paul Tchoua": "TREASURER", "Amina Ndiaye": "AUDITOR" });
+      const w = await tester.requestWithdrawal("Amina Ndiaye", 10_000);
       await tester.expectError("REQUEST_NOT_VALIDATED", () => tester.payWithdrawal(w));
-      await tester.expectError("VALIDATOR_IS_BENEFICIARY", () => tester.validateWithdrawal(w, "Amina"));
-      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateWithdrawal(w, "Clarisse"));
-      await tester.validateWithdrawal(w, "Paul");
+      await tester.expectError("VALIDATOR_IS_BENEFICIARY", () => tester.validateWithdrawal(w, "Amina Ndiaye"));
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateWithdrawal(w, "Clarisse Mbarga"));
+      await tester.validateWithdrawal(w, "Paul Tchoua");
 
       // WHEN le plafond monte à 60 000 ce mois-ci : l'excédent tombe à 5 000
       await tester.ceiling("2026-01", 60_000);
 
       // THEN
       await tester.expectError("WITHDRAWAL_EXCEEDS_EXCESS", () => tester.payWithdrawal(w));
-      await tester.rejectWithdrawal(w, "Paul", "Plafond relevé");
+      await tester.rejectWithdrawal(w, "Paul Tchoua", "Plafond relevé");
       await tester.expectError("REQUEST_CLOSED", () => tester.payWithdrawal(w));
-      (await tester.result()).withdrawal(w, "REJECTED").balanceOf("Amina", 65_000);
+      (await tester.result()).withdrawal(w, "REJECTED").balanceOf("Amina Ndiaye", 65_000);
     });
 
     // ---------- Modification d'un événement (R35 à R38) ----------
@@ -651,8 +651,8 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
     it("INS-43 une demande dont le mois d'effet est passé n'est plus éligible : on ne peut que la rejeter (R36, R37)", async () => {
       // GIVEN une demande pour janvier, restée en attente
-      await tester.members(["Paul"]);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Décès", { amount: 100_000, delay: 6 });
       const q = await tester.requestChange("Décès", "2026-01", { amount: 120_000 });
 
@@ -661,44 +661,44 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
       // THEN
       (await tester.result()).changeBlockedBy(q, "CHANGE_BACKDATED");
-      await tester.expectError("CHANGE_BACKDATED", () => tester.applyChange(q, "Paul"));
-      await tester.rejectChange(q, "Paul", "Trop tard, à refaire pour mars");
+      await tester.expectError("CHANGE_BACKDATED", () => tester.applyChange(q, "Paul Tchoua"));
+      await tester.rejectChange(q, "Paul Tchoua", "Trop tard, à refaire pour mars");
       (await tester.result()).change(q, "REJECTED").eventAmount("Décès", 100_000);
     });
 
     it("INS-44 seul un valideur applique une demande ; passer en part fixe (R8, R26, R37)", async () => {
       // GIVEN
       await tester.ceiling("2026-01", 10_000);
-      await tester.members(["Amina", "Paul", "Clarisse"], 10_000);
-      await tester.roles({ Paul: "TREASURER" });
+      await tester.members(["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga"], 10_000);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
       await tester.event("Naissance", { amount: 9_000, delay: 1 });
       const q = await tester.requestChange("Naissance", "2026-01", { fixedShare: 2_000 });
 
       // WHEN
-      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.applyChange(q, "Clarisse"));
-      await tester.applyChange(q, "Paul");
-      const aid = await tester.paidAid("Naissance", "Amina", "Paul");
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.applyChange(q, "Clarisse Mbarga"));
+      await tester.applyChange(q, "Paul Tchoua");
+      const aid = await tester.paidAid("Naissance", "Amina Ndiaye", "Paul Tchoua");
 
       // THEN 2 000 × 3 membres actifs
       (await tester.result()).eventTerms("Naissance", { amount: 0, fixedShare: 2_000 }).payout(aid, { share: 2_000, paid: 6_000, activeMembers: 3 });
-      await tester.expectError("REQUEST_CLOSED", () => tester.applyChange(q, "Paul"));
+      await tester.expectError("REQUEST_CLOSED", () => tester.applyChange(q, "Paul Tchoua"));
     });
 
     // ---------- Reprise d'une association existante (R39 à R41) ----------
 
     it("INS-45 l'import reprend les soldes assurance et fonds ; le fonds doit exister (R39)", async () => {
-      await tester.expectError("FUND_NOT_CREATED", () => tester.importMembers("2026-01", [{ name: "Amina", opening: 10_000, openingFund: 4_000 }]));
+      await tester.expectError("FUND_NOT_CREATED", () => tester.importMembers("2026-01", [{ name: "Amina Ndiaye", opening: 10_000, openingFund: 4_000 }]));
       await tester.fund(2_000);
       await tester.importMembers("2026-01", [
-        { name: "Amina", opening: 10_000, openingFund: 4_000 },
-        { name: "Paul", opening: 7_000 },
+        { name: "Amina Ndiaye", opening: 10_000, openingFund: 4_000 },
+        { name: "Paul Tchoua", opening: 7_000 },
       ]);
       (await tester.result())
         .memberCount(2)
-        .balanceOf("Amina", 10_000)
-        .fundBalanceOf("Amina", 4_000)
-        .fundBalanceOf("Paul", 0)
-        .memberMonth("Amina", "2026-01", { opening: 10_000, fundIn: 4_000, fundBalanceEnd: 4_000 })
+        .balanceOf("Amina Ndiaye", 10_000)
+        .fundBalanceOf("Amina Ndiaye", 4_000)
+        .fundBalanceOf("Paul Tchoua", 0)
+        .memberMonth("Amina Ndiaye", "2026-01", { opening: 10_000, fundIn: 4_000, fundBalanceEnd: 4_000 })
         .journalTotal("FUND_OPENING", 4_000);
     });
 
@@ -706,38 +706,38 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       // GIVEN deux membres repris en octobre 2025
       await tester.fund(1_000);
       await tester.importMembers("2025-10", [
-        { name: "Amina", opening: 20_000 },
-        { name: "Paul", opening: 0 },
+        { name: "Amina Ndiaye", opening: 20_000 },
+        { name: "Paul Tchoua", opening: 0 },
       ]);
 
       // WHEN une ligne est avant le mois d'entrée : rien n'est enregistré
       await tester.expectError("CONTRIBUTION_BEFORE_JOIN", () =>
         tester.importHistory([
-          { name: "Amina", month: "2025-10", insurance: 5_000 },
-          { name: "Paul", month: "2025-09", insurance: 5_000 },
+          { name: "Amina Ndiaye", month: "2025-10", insurance: 5_000 },
+          { name: "Paul Tchoua", month: "2025-09", insurance: 5_000 },
         ]),
       );
-      (await tester.result()).balanceOf("Amina", 20_000);
+      (await tester.result()).balanceOf("Amina Ndiaye", 20_000);
 
       // WHEN l'historique est correct
       await tester.importHistory([
-        { name: "Amina", month: "2025-10", insurance: 5_000, fund: 1_000 },
-        { name: "Amina", month: "2025-11", insurance: 5_000, fund: 1_000 },
-        { name: "Paul", month: "2025-12", insurance: 8_000 },
+        { name: "Amina Ndiaye", month: "2025-10", insurance: 5_000, fund: 1_000 },
+        { name: "Amina Ndiaye", month: "2025-11", insurance: 5_000, fund: 1_000 },
+        { name: "Paul Tchoua", month: "2025-12", insurance: 8_000 },
       ]);
 
       // THEN
-      (await tester.result()).balanceOf("Amina", 30_000).fundBalanceOf("Amina", 2_000).balanceOf("Paul", 8_000);
+      (await tester.result()).balanceOf("Amina Ndiaye", 30_000).fundBalanceOf("Amina Ndiaye", 2_000).balanceOf("Paul Tchoua", 8_000);
     });
 
     it("INS-47 une aide en cours reprise baisse la valeur assurable sans déduire personne (R41)", async () => {
       // GIVEN plafond 50 000, deux membres
       await tester.ceiling("2026-01", 50_000);
-      await tester.members(["Amina", "Paul"], 50_000);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"], 50_000);
       await tester.event("Décès", { amount: 20_000, delay: 3 });
 
       // WHEN on reprend une aide versée en décembre 2025 : part 10 000 sur 3 mois
-      const aid = await tester.importAid("Décès", "Amina", { paidMonth: "2025-12", delay: 3, share: 10_000, paid: 20_000, activeMembers: 2 });
+      const aid = await tester.importAid("Décès", "Amina Ndiaye", { paidMonth: "2025-12", delay: 3, share: 10_000, paid: 20_000, activeMembers: 2 });
 
       // THEN elle compte jusqu'en février ; les soldes ne bougent pas
       (await tester.result())
@@ -745,9 +745,164 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
         .aidOrigin(aid, "IMPORTED")
         .assurableValueIs(40_000)
         .timelineIs({ "2026-01": 40_000, "2026-02": 40_000, "2026-03": 50_000 })
-        .balanceOf("Amina", 50_000)
-        .balanceOf("Paul", 50_000);
-      await tester.expectError("FUTURE_MONTH", () => tester.importAid("Décès", "Paul", { paidMonth: "2026-02", delay: 1, share: 1_000, paid: 2_000, activeMembers: 2 }));
+        .balanceOf("Amina Ndiaye", 50_000)
+        .balanceOf("Paul Tchoua", 50_000);
+      await tester.expectError("FUTURE_MONTH", () => tester.importAid("Décès", "Paul Tchoua", { paidMonth: "2026-02", delay: 1, share: 1_000, paid: 2_000, activeMembers: 2 }));
+    });
+
+    // ---------- Identité des membres (R51, R52) ----------
+
+    it("INS-48 un membre a un prénom, un nom, un téléphone obligatoire et un email facultatif, normalisés (R51)", async () => {
+      // WHEN
+      await tester.member("Amina Ndiaye", { phone: " 699 00-01.01 ", email: " Amina.Ndiaye@Mail.com " });
+      await tester.member("Paul  Tchoua", { phone: "0033 6 12 34 56 78" });
+
+      // THEN
+      (await tester.result())
+        .identityOf("Amina Ndiaye", { firstName: "Amina", lastName: "Ndiaye", phone: "699000101", email: "amina.ndiaye@mail.com" })
+        .identityOf("Paul Tchoua", { firstName: "Paul", lastName: "Tchoua", phone: "+33612345678", email: null });
+      await tester.expectError("REQUIRED_FIELD", () => tester.member("Joseph"));
+      await tester.expectError("REQUIRED_FIELD", () => tester.member("Joseph Kamga", { phone: null }));
+      await tester.expectError("INVALID_PHONE", () => tester.member("Joseph Kamga", { phone: "69-ab" }));
+      await tester.expectError("INVALID_EMAIL", () => tester.member("Joseph Kamga", { email: "joseph@" }));
+      (await tester.result()).memberCount(2);
+    });
+
+    it("INS-49 prénom + nom, téléphone et email sont uniques, inactifs compris (R52)", async () => {
+      // GIVEN Amina, désactivée ensuite, et Joseph au numéro international
+      await tester.member("Amina Ndiaye", { phone: "699 000 101", email: "amina@mail.com" });
+      await tester.member("Joseph Kamga", { phone: "+237 699 000 999" });
+      await tester.deactivate("Amina Ndiaye");
+
+      // WHEN / THEN : accents, majuscules et espaces ne font pas une autre personne
+      await tester.expectError("MEMBER_NAME_TAKEN", () => tester.member("amína   NDIAYE"));
+      await tester.expectError("PHONE_TAKEN", () => tester.member("Paul Tchoua", { phone: "699.000.101" }));
+      await tester.expectError("PHONE_TAKEN", () => tester.member("Paul Tchoua", { phone: "00237 699 000 999" }));
+      await tester.expectError("EMAIL_TAKEN", () => tester.member("Paul Tchoua", { email: "AMINA@mail.com" }));
+
+      // L'étape Identité de l'assistant voit tous les conflits d'un coup, et ignore le membre lui-même
+      expect((await tester.checkIdentity("Amina Ndiaye", { phone: "699000101", email: "amina@mail.com" })).map((c) => c.code)).toEqual([
+        "MEMBER_NAME_TAKEN",
+        "PHONE_TAKEN",
+        "EMAIL_TAKEN",
+      ]);
+      expect(await tester.checkIdentity("Amina Ndiaye", { phone: "699000101", email: "amina@mail.com", except: "Amina Ndiaye" })).toEqual([]);
+
+      // Une modification respecte aussi l'unicité
+      await tester.member("Paul Tchoua");
+      await tester.expectError("MEMBER_NAME_TAKEN", () => tester.updateMember("Paul Tchoua", { name: "Joseph Kamga" }));
+      await tester.updateMember("Paul Tchoua", { email: "paul@mail.com" });
+      (await tester.result()).memberCount(3).identityOf("Paul Tchoua", { email: "paul@mail.com" });
+    });
+
+    it("INS-50 la reprise applique l'unicité dans le fichier et avec l'existant ; téléphone facultatif (R52)", async () => {
+      // GIVEN
+      await tester.member("Amina Ndiaye", { phone: "699000101" });
+
+      // WHEN / THEN : tout ou rien
+      await tester.expectError("MEMBER_NAME_TAKEN", () =>
+        tester.importMembers("2026-01", [
+          { name: "Paul Tchoua", opening: 0 },
+          { name: "PAUL tchoua", opening: 0 },
+        ]),
+      );
+      await tester.expectError("PHONE_TAKEN", () => tester.importMembers("2026-01", [{ name: "Paul Tchoua", opening: 0, phone: "699 000 101" }]));
+      (await tester.result()).memberCount(1);
+
+      await tester.importMembers("2026-01", [{ name: "Paul Tchoua", opening: 0 }, { name: "Clarisse Mbarga", opening: 0, email: "clarisse@mail.com" }]);
+      (await tester.result()).memberCount(3).identityOf("Paul Tchoua", { phone: null });
+    });
+
+    // ---------- Module Assurance (R42 à R50) ----------
+
+    it("INS-51 la liste de contrôle d'activation se remplit point par point (R47)", async () => {
+      // GIVEN rien
+      (await tester.result())
+        .insuranceActive(false)
+        .readyToActivate(false)
+        .checklist({ MEMBERS: false, EVENT: false, FUND: false, CEILING: false, VALIDATORS: false });
+
+      // WHEN on règle tout sauf le deuxième valideur
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.event("Décès", { amount: 20_000, delay: 3 });
+      await tester.fund(2_000);
+      await tester.ceiling("2026-01", 50_000);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
+
+      // THEN il manque un valideur : l'activation est refusée
+      (await tester.result()).readyToActivate(false).checklist({ MEMBERS: true, EVENT: true, FUND: true, CEILING: true, VALIDATORS: false });
+      await tester.expectError("INSURANCE_NOT_READY", () => tester.activateInsurance("2026-01", { "Amina Ndiaye": 50_000, "Paul Tchoua": 50_000 }));
+
+      // WHEN un deuxième valideur arrive
+      await tester.roles({ "Amina Ndiaye": "AUDITOR" });
+
+      // THEN
+      (await tester.result()).readyToActivate(true).checklist({ VALIDATORS: true }).insuranceActive(false);
+    });
+
+    it("INS-52 l'activation saisit les montants d'ouverture, avec exception autorisée, une seule fois (R48, R50)", async () => {
+      // GIVEN une association prête ; Clarisse a déjà 20 000 (reprise)
+      await tester.ceiling("2026-01", 50_000);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.member("Clarisse Mbarga", { opening: 20_000 });
+      await tester.event("Décès", { amount: 20_000, delay: 3 });
+      await tester.fund(2_000);
+      await tester.roles({ "Paul Tchoua": "TREASURER", "Amina Ndiaye": "AUDITOR" });
+
+      // WHEN / THEN : refus tant qu'un membre reste sous la valeur assurable sans exception
+      await tester.expectError("OPENING_BELOW_VALUE", () => tester.activateInsurance("2026-01", { "Amina Ndiaye": 50_000, "Clarisse Mbarga": 30_000 }));
+      await tester.expectError("VALIDATOR_IS_BENEFICIARY", () =>
+        tester.activateInsurance("2026-01", { "Amina Ndiaye": 50_000, "Clarisse Mbarga": 30_000, "Paul Tchoua": { amount: 10_000, waivedBy: "Paul Tchoua" } }),
+      );
+      await tester.expectError("FUTURE_MONTH", () => tester.activateInsurance("2026-02", {}));
+      (await tester.result()).insuranceActive(false).balanceOf("Amina Ndiaye", 0);
+
+      // WHEN
+      await tester.activateInsurance("2026-01", {
+        "Amina Ndiaye": 50_000,
+        "Clarisse Mbarga": 30_000,
+        "Paul Tchoua": { amount: 10_000, waivedBy: "Amina Ndiaye", reason: "arrivé en cours d'année" },
+      });
+
+      // THEN
+      (await tester.result())
+        .insuranceActive(true, "2026-01")
+        .balanceOf("Amina Ndiaye", 50_000)
+        .balanceOf("Clarisse Mbarga", 50_000)
+        .balanceOf("Paul Tchoua", 10_000)
+        .waiverOf("Paul Tchoua", { by: "Amina Ndiaye", reason: "arrivé en cours d'année", required: 50_000, opened: 10_000 })
+        .waiverOf("Amina Ndiaye", null);
+      await tester.expectError("INSURANCE_ALREADY_ACTIVE", () => tester.activateInsurance("2026-01", {}));
+    });
+
+    it("INS-53 module actif : un nouveau membre ouvre au moins la valeur assurable, sauf exception d'un valideur (R49, R50)", async () => {
+      // GIVEN une association active, valeur assurable 50 000
+      await tester.ceiling("2026-01", 50_000);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua", "Mireille Fotso"]);
+      await tester.event("Décès", { amount: 20_000, delay: 3 });
+      await tester.fund(2_000);
+      await tester.roles({ "Paul Tchoua": "TREASURER", "Amina Ndiaye": "AUDITOR" });
+      await tester.activateInsurance("2026-01", { "Amina Ndiaye": 50_000, "Paul Tchoua": 50_000, "Mireille Fotso": 50_000 });
+
+      // WHEN / THEN
+      await tester.expectError("OPENING_BELOW_VALUE", () => tester.member("Joseph Kamga", { opening: 30_000 }));
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.member("Joseph Kamga", { opening: 30_000, waivedBy: "Mireille Fotso" }));
+      await tester.expectError("REQUIRED_FIELD", () => tester.member("Joseph Kamga", { opening: 30_000, waivedBy: "Paul Tchoua", reason: " " }));
+      await tester.member("Joseph Kamga", { opening: 30_000, waivedBy: "Paul Tchoua", reason: "paiera le reste en mars" });
+      await tester.member("Yves Ekane", { opening: 50_000, waivedBy: "Paul Tchoua" });
+
+      (await tester.result())
+        .memberCount(5)
+        .waiverOf("Joseph Kamga", { by: "Paul Tchoua", reason: "paiera le reste en mars", required: 50_000, opened: 30_000 })
+        .waiverOf("Yves Ekane", null)
+        .assurable("Joseph Kamga", false)
+        .assurable("Yves Ekane", true);
+    });
+
+    it("INS-54 l'association porte un nom (R46)", async () => {
+      await tester.expectError("REQUIRED_FIELD", () => tester.renameAssociation("  "));
+      await tester.renameAssociation("Mutuelle des Amis");
+      (await tester.result()).associationName("Mutuelle des Amis");
     });
   });
 }

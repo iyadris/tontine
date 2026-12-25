@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { DomainError } from "@/insurance/domain/errors";
 import type { EventStatus, Ledger, MemberStatus } from "@/insurance/domain/model";
 import type { HistoryRow, ImportRow } from "@/insurance/application/api";
-import { getDict } from "@/i18n";
+import { getDict, type Dict } from "@/i18n";
 import { fmt, money } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { createSessionToken, passwordMatches, SESSION_COOKIE, SESSION_MAX_AGE } from "@/server/session";
@@ -21,6 +21,19 @@ const int = (fd: FormData, k: string) => {
 };
 const ok = (message: string): ActionResult => ({ ok: true, message, at: Date.now() });
 
+/** Message traduit d'une erreur métier : montants formatés, noms de champs et points de contrôle traduits. */
+function errorMessage(d: Dict, error: DomainError): string {
+  const params = Object.fromEntries(
+    Object.entries(error.params).map(([k, v]) => {
+      if (typeof v === "number") return [k, money(d, v)];
+      if (k === "field") return [k, (d.fields as Record<string, string>)[v] ?? v];
+      if (k === "key") return [k, (d.activation.checks as Record<string, { label: string }>)[v]?.label ?? v];
+      return [k, v];
+    }),
+  );
+  return fmt(d.errors[error.code], params);
+}
+
 async function run(work: () => Promise<string>): Promise<ActionResult> {
   const d = await getDict();
   try {
@@ -28,12 +41,7 @@ async function run(work: () => Promise<string>): Promise<ActionResult> {
     revalidatePath("/", "layout");
     return ok(message);
   } catch (error) {
-    if (error instanceof DomainError) {
-      const params = Object.fromEntries(
-        Object.entries(error.params).map(([k, v]) => [k, typeof v === "number" ? money(d, v) : v]),
-      );
-      return { ok: false, message: fmt(d.errors[error.code], params), at: Date.now() };
-    }
+    if (error instanceof DomainError) return { ok: false, message: errorMessage(d, error), at: Date.now() };
     console.error(error);
     return { ok: false, message: d.errors.UNKNOWN, at: Date.now() };
   }
@@ -75,17 +83,81 @@ export async function setPreference(fd: FormData) {
 
 // ---------- Membres ----------
 
-export async function addMember(_: ActionResult, fd: FormData) {
-  return run(async () => {
-    const api = await insurance();
-    await api.members.add({
-      name: str(fd, "name"),
-      phone: str(fd, "phone") || null,
+const identityFrom = (fd: FormData) => ({
+  firstName: str(fd, "firstName"),
+  lastName: str(fd, "lastName"),
+  phone: str(fd, "phone") || null,
+  email: str(fd, "email") || null,
+});
+
+const waiverFrom = (fd: FormData, prefix = "") =>
+  str(fd, `${prefix}waiverBy`) ? { authorizedById: str(fd, `${prefix}waiverBy`), reason: str(fd, `${prefix}waiverReason`) } : null;
+
+export type IdentityCheck = { fields: Partial<Record<"firstName" | "lastName" | "phone" | "email", string>>; error: string | null };
+
+/** R52 : étape Identité de l'assistant. Les conflits vont sous leur champ ; les erreurs de saisie aussi. */
+export async function checkMemberIdentity(input: { firstName: string; lastName: string; phone: string; email: string; exceptId?: string }): Promise<IdentityCheck> {
+  const d = await getDict();
+  try {
+    const conflicts = await (await insurance()).members.checkIdentity({
+      firstName: input.firstName,
+      lastName: input.lastName,
+      phone: input.phone || null,
+      email: input.email || null,
+      exceptId: input.exceptId,
+    });
+    const fields: IdentityCheck["fields"] = {};
+    for (const c of conflicts) {
+      const message = fmt(d.errors[c.code], { name: c.memberName });
+      if (c.field === "name") (fields.firstName = message), (fields.lastName = message);
+      else fields[c.field] = message;
+    }
+    return { fields, error: null };
+  } catch (error) {
+    if (!(error instanceof DomainError)) throw error;
+    const message = errorMessage(d, error);
+    const field = error.code === "INVALID_PHONE" ? "phone" : error.code === "INVALID_EMAIL" ? "email" : String(error.params.field ?? "");
+    if (field === "firstName" || field === "lastName" || field === "phone" || field === "email") return { fields: { [field]: message }, error: null };
+    return { fields: {}, error: message };
+  }
+}
+
+/** R49 à R53 : fin de l'assistant ; ouvre la fiche du nouveau membre. */
+export async function registerMember(_: ActionResult, fd: FormData) {
+  let id = "";
+  const result = await run(async () => {
+    const member = await (await insurance()).members.register({
+      ...identityFrom(fd),
       joinedMonth: str(fd, "joinedMonth"),
       openingInsurance: int(fd, "opening"),
       openingFund: int(fd, "openingFund"),
+      waiver: waiverFrom(fd),
     });
+    id = member.id;
+    return (await getDict()).wizard.created;
+  });
+  if (result?.ok) redirect(`/members/${id}?created=1`);
+  return result;
+}
+
+// ---------- Association et module Assurance ----------
+
+export async function renameAssociation(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).association.rename(str(fd, "name"));
     return (await getDict()).common.saved;
+  });
+}
+
+/** R47, R48 : une ligne par membre actif (`member`), montant et exception éventuelle. */
+export async function activateInsurance(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    const ids = fd.getAll("member").map(String);
+    await (await insurance()).association.activateInsurance({
+      startMonth: str(fd, "startMonth"),
+      openings: ids.map((memberId) => ({ memberId, amount: int(fd, `amount_${memberId}`), waiver: waiverFrom(fd, `${memberId}_`) })),
+    });
+    return (await getDict()).activation.done;
   });
 }
 
@@ -99,10 +171,7 @@ export async function importMembers(_: ActionResult, fd: FormData) {
 
 export async function updateMember(_: ActionResult, fd: FormData) {
   return run(async () => {
-    await (await insurance()).members.update(str(fd, "id"), {
-      name: str(fd, "name"),
-      phone: str(fd, "phone") || null,
-    });
+    await (await insurance()).members.update(str(fd, "id"), identityFrom(fd));
     return (await getDict()).common.saved;
   });
 }

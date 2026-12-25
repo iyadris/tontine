@@ -4,7 +4,7 @@ import { ActionForm, SubmitButton } from "@/ui/client";
 import { Input } from "@/ui";
 import { Logo } from "@/ui/logo";
 import { isChristmasSeason } from "@/ui/season";
-import { login } from "../actions";
+import { login } from "@app/actions";
 
 export default async function LoginPage() {
   const d = await getDict();

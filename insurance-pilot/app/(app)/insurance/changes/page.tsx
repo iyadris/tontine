@@ -1,15 +1,15 @@
-import { ArrowRight, Check, FilePenLine, Inbox, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check, FilePenLine, Inbox, Plus, TriangleAlert } from "lucide-react";
 import type { ChangeRequestView } from "@/insurance/application/api";
 import type { EventTerms } from "@/insurance/domain/model";
 import { monthOf } from "@/insurance/domain/month";
 import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { Badge, ButtonLink, Card, CardTitle, EmptyState, PageHeader, pickTab, StatusTabs } from "@/ui";
+import { Badge, ButtonLink, Card, CardTitle, EmptyState, PageHeader, pickTab, SlideOver, StatusTabs } from "@/ui";
 import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom, type Validator } from "@/ui/validators";
-import { applyChange, createChange, rejectChange } from "../../actions";
-import { ChangeRequestForm } from "../events/event-form";
+import { applyChange, createChange, rejectChange } from "@app/actions";
+import { ChangeRequestForm } from "@app/(app)/settings/events/event-form";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ const termsText = (d: Dict, t: EventTerms) =>
     ? fmt(d.changes.fixedLine, { s: money(d, t.fixedShare), n: t.delayMonths })
     : fmt(d.changes.termsLine, { a: money(d, t.amount), n: t.delayMonths });
 
-export default async function ChangesPage({ searchParams }: { searchParams: Promise<{ tab?: string; event?: string }> }) {
+export default async function ChangesPage({ searchParams }: { searchParams: Promise<{ tab?: string; event?: string; new?: string }> }) {
   const sp = await searchParams;
   const tab = pickTab(sp.tab, columns);
   const d = await getDict();
@@ -32,34 +32,23 @@ export default async function ChangesPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title={d.changes.title} subtitle={d.changes.subtitle} />
-      <div className="grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
-        <Card className="h-fit">
-          <CardTitle>{d.changes.create}</CardTitle>
-          {events.length === 0 ? (
-            <div className="flex flex-col items-start gap-3">
-              <p className="text-sm text-mute">{d.changes.noEvents}</p>
-              <ButtonLink href="/events" variant="soft">
-                {d.events.create}
-              </ButtonLink>
-            </div>
-          ) : (
-            <ChangeRequestForm
-              d={d}
-              action={createChange}
-              activeMembers={active.length}
-              month={monthOf(new Date())}
-              initialEventId={sp.event}
-              events={events.map((e) => ({ id: e.id, label: e.label, amount: e.amount, delayMonths: e.delayMonths, fixedShare: e.fixedShare, pending: e.pendingChangeId !== null }))}
-            />
-          )}
-        </Card>
+      <PageHeader
+        title={d.changes.title}
+        subtitle={d.changes.subtitle}
+        actions={
+          <ButtonLink href={`/insurance/changes?tab=${tab}&new=1`} scroll={false}>
+            <Plus className="h-4 w-4" />
+            {d.lists.newChange}
+          </ButtonLink>
+        }
+      />
+      <div>
 
         <div className="flex min-w-0 flex-col gap-4">
           <StatusTabs
             label={d.changes.title}
             current={tab}
-            href={(k) => `/changes?tab=${k}`}
+            href={(k) => `/insurance/changes?tab=${k}`}
             items={columns.map((s) => ({ key: s, label: d.changes.columns[s], count: changes.filter((q) => q.status === s).length }))}
           />
           {list.length === 0 ? (
@@ -73,6 +62,28 @@ export default async function ChangesPage({ searchParams }: { searchParams: Prom
           )}
         </div>
       </div>
+      {(sp.new === "1" || sp.event) && (
+        <SlideOver title={d.changes.create} closeHref={`/insurance/changes?tab=${tab}`} closeLabel={d.lists.close}>
+          {events.length === 0 ? (
+            <div className="flex flex-col items-start gap-3">
+              <p className="text-sm text-mute">{d.changes.noEvents}</p>
+              <ButtonLink href="/settings/events" variant="soft">
+                {d.events.create}
+              </ButtonLink>
+            </div>
+          ) : (
+            <ChangeRequestForm
+              successHref="/insurance/changes?tab=PENDING"
+              d={d}
+              action={createChange}
+              activeMembers={active.length}
+              month={monthOf(new Date())}
+              initialEventId={sp.event}
+              events={events.map((e) => ({ id: e.id, label: e.label, amount: e.amount, delayMonths: e.delayMonths, fixedShare: e.fixedShare, pending: e.pendingChangeId !== null }))}
+            />
+          )}
+        </SlideOver>
+      )}
     </>
   );
 }

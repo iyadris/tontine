@@ -225,3 +225,62 @@ export function StatusTabs({ label, items, current, href }: { label: string; ite
 export function pickTab<T extends string>(raw: string | undefined, allowed: readonly T[]): T {
   return (allowed as readonly string[]).includes(raw ?? "") ? (raw as T) : allowed[0]!;
 }
+
+/**
+ * R54 : formulaire de création dans un panneau latéral, ouvert par l'adresse (`?new=1`…).
+ * Fermer = revenir à la liste ; fonctionne sans JavaScript.
+ */
+export function SlideOver({ title, subtitle, closeHref, closeLabel, children }: { title: string; subtitle?: string; closeHref: string; closeLabel: string; children: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+      <Link href={closeHref} scroll={false} aria-label={closeLabel} className="absolute inset-0 bg-[rgba(8,22,40,.45)] backdrop-blur-[1px]" />
+      <div className="relative flex h-full w-full max-w-[480px] flex-col bg-card shadow-[-12px_0_40px_rgba(8,26,46,.25)]">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-5">
+          <div>
+            <h2 className="text-lg font-bold">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-sm text-mute">{subtitle}</p>}
+          </div>
+          <Link href={closeHref} scroll={false} className="grid h-10 w-10 flex-none place-items-center rounded-xl text-mute hover:bg-primary-soft hover:text-ink" aria-label={closeLabel}>
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </Link>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Barre d'outils au-dessus d'une liste : filtres à gauche, compteur à droite. */
+export function Toolbar({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      {right && <div className="text-sm text-mute">{right}</div>}
+    </div>
+  );
+}
+
+/** Onglets soulignés d'une fiche ; l'onglet actif vit dans l'URL. */
+export function Tabs({ items, label }: { items: { href: string; label: string; active: boolean; count?: number }[]; label: string }) {
+  return (
+    <nav aria-label={label} className="mb-6 flex gap-1 overflow-x-auto border-b border-line">
+      {items.map((it) => (
+        <Link
+          key={it.href}
+          href={it.href}
+          scroll={false}
+          aria-current={it.active ? "page" : undefined}
+          className={cn(
+            "-mb-px inline-flex min-h-11 flex-none items-center gap-2 border-b-2 px-3 text-sm font-semibold transition-colors",
+            it.active ? "border-primary text-primary" : "border-transparent text-mute hover:text-ink",
+          )}
+        >
+          {it.label}
+          {it.count !== undefined && <span className="rounded-full bg-primary-soft px-1.5 text-xs font-bold text-primary-strong">{it.count}</span>}
+        </Link>
+      ))}
+    </nav>
+  );
+}

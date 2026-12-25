@@ -23,14 +23,35 @@ function repositories(db: Executor): Repositories {
     (await all(sql, map, args))[0] ?? null;
 
   return {
+    settings: {
+      get: () => one("SELECT * FROM association_settings WHERE id = 1", RowConverter.settings, []),
+      save: async (v) => {
+        await db.execute({
+          sql: `INSERT INTO association_settings (id, name, insurance_active, insurance_start_month, insurance_activated_at) VALUES (1, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET name = excluded.name, insurance_active = excluded.insurance_active,
+                  insurance_start_month = excluded.insurance_start_month, insurance_activated_at = excluded.insurance_activated_at`,
+          args: [v.name, v.insuranceActive ? 1 : 0, v.insuranceStartMonth, v.insuranceActivatedAt],
+        });
+      },
+    },
+    waivers: {
+      list: () => all("SELECT * FROM opening_waiver ORDER BY at", RowConverter.waiver),
+      add: async (w) => {
+        await db.execute({
+          sql: "INSERT INTO opening_waiver (id, member_id, authorized_by_id, reason, required, opened, at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          args: [w.id, w.memberId, w.authorizedById, w.reason, w.required, w.opened, w.at],
+        });
+      },
+    },
     members: {
       list: () => all("SELECT * FROM member", RowConverter.member),
       get: (id) => one("SELECT * FROM member WHERE id = ?", RowConverter.member, [id]),
       save: async (m) => {
         await db.execute({
-          sql: `INSERT INTO member (id, name, phone, status, joined_month, created_at) VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET name = excluded.name, phone = excluded.phone, status = excluded.status`,
-          args: [m.id, m.name, m.phone, m.status, m.joinedMonth, m.createdAt],
+          sql: `INSERT INTO member (id, name, first_name, last_name, email, phone, status, joined_month, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET name = excluded.name, first_name = excluded.first_name, last_name = excluded.last_name,
+                  email = excluded.email, phone = excluded.phone, status = excluded.status`,
+          args: [m.id, m.name, m.firstName, m.lastName, m.email, m.phone, m.status, m.joinedMonth, m.createdAt],
         });
       },
     },
@@ -267,7 +288,40 @@ async function convertLegacyRoles(client: Client) {
   await client.batch(statements, "write");
 }
 
+/** R55 : prénom = premier mot du nom existant, nom = le reste. */
+async function splitLegacyNames(client: Client) {
+  const columns = await columnsOf(client, "member");
+  const statements: InStatement[] = [];
+  if (!columns.includes("first_name")) statements.push("ALTER TABLE member ADD COLUMN first_name TEXT NOT NULL DEFAULT ''");
+  if (!columns.includes("last_name")) statements.push("ALTER TABLE member ADD COLUMN last_name TEXT NOT NULL DEFAULT ''");
+  if (!columns.includes("email")) statements.push("ALTER TABLE member ADD COLUMN email TEXT");
+  if (statements.length) await client.batch(statements, "write");
+  const rows = (await client.execute("SELECT id, name FROM member WHERE first_name = '' AND last_name = ''")).rows;
+  if (rows.length === 0) return;
+  await client.batch(
+    rows.map((row) => {
+      const [first = "", ...rest] = String(row.name).trim().split(/\s+/);
+      const last = rest.join(" ");
+      return { sql: "UPDATE member SET first_name = ?, last_name = ?, name = ? WHERE id = ?", args: [first, last, last ? `${first} ${last}` : first, String(row.id)] };
+    }),
+    "write",
+  );
+}
+
+/** R55 : une base qui a déjà des mouvements d'assurance a le module actif, depuis son plus ancien mois. */
+async function activateLegacyInsurance(client: Client) {
+  if ((await client.execute("SELECT 1 FROM association_settings WHERE id = 1")).rows.length > 0) return;
+  const first = (await client.execute("SELECT MIN(month) AS m FROM insurance_movement")).rows[0]?.m;
+  if (first === null || first === undefined) return;
+  await client.execute({
+    sql: "INSERT INTO association_settings (id, name, insurance_active, insurance_start_month, insurance_activated_at) VALUES (1, '', 1, ?, ?)",
+    args: [String(first), new Date().toISOString()],
+  });
+}
+
 export async function migrate(client: Client): Promise<void> {
+  // Colonnes ajoutées au membre avant le schéma (il pourrait un jour s'en servir dans un index).
+  if ((await tableSql(client, "member")) !== "") await splitLegacyNames(client);
   await client.batch(SCHEMA, "write");
   // Demandes créées avant le délai par demande : on reprend le délai de leur événement.
   const aidColumns = await columnsOf(client, "aid_request");
@@ -282,6 +336,7 @@ export async function migrate(client: Client): Promise<void> {
   if (!(await tableSql(client, "fund_movement")).includes("'OPENING'"))
     await rebuild(client, "fund_movement", fundMovementTable, FUND_MOVEMENT_INDEX, "id, member_id, month, at, type, amount, note");
   await convertLegacyRoles(client);
+  await activateLegacyInsurance(client);
 }
 
 /** Adapter SPI libsql : SQL explicite, écritures en transaction. */

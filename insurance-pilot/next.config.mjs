@@ -3,5 +3,20 @@ const nextConfig = {
   serverExternalPackages: ["@libsql/client"],
   // Permet une compilation de vérification à part, sans toucher au .next du serveur de dev.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // R42 : les anciennes adresses (avant les modules) restent valables.
+  async redirects() {
+    const moved = {
+      "/aids": "/insurance/aids",
+      "/withdrawals": "/insurance/withdrawals",
+      "/changes": "/insurance/changes",
+      "/entries": "/insurance/entries",
+      "/history": "/insurance/history",
+      "/reports": "/insurance/reports",
+      "/positions": "/members/positions",
+      "/fund": "/members/fund",
+      "/events": "/settings/events",
+    };
+    return Object.entries(moved).map(([source, destination]) => ({ source, destination, permanent: false }));
+  },
 };
 export default nextConfig;

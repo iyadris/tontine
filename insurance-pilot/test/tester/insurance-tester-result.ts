@@ -7,6 +7,8 @@ import type {
   DashboardView,
   EventView,
   GridView,
+  InsuranceModuleView,
+  ReadinessKey,
   JournalKind,
   JournalView,
   MemberSummary,
@@ -30,6 +32,7 @@ interface Snapshot {
   withdrawals: WithdrawalView[];
   changes: ChangeRequestView[];
   corrections: CorrectionView[];
+  module: InsuranceModuleView;
 }
 
 /** Assertions métier chaînables, sur une photo lue par les ports entrants (jamais par les repositories). */
@@ -40,6 +43,42 @@ export class InsuranceTesterResult {
     const m = this.s.members.find((x) => x.name === name);
     expect(m, `membre ${name}`).toBeDefined();
     return m!;
+  }
+
+  // ----- Module Assurance (R47, R48) -----
+  insuranceActive(expected = true, startMonth?: Month) {
+    expect(this.s.module.settings.insuranceActive, "module Assurance actif").toBe(expected);
+    if (startMonth) expect(this.s.module.settings.insuranceStartMonth).toBe(startMonth);
+    return this;
+  }
+
+  /** Les points de la liste de contrôle, réglés ou non. */
+  checklist(expected: Partial<Record<ReadinessKey, boolean>>) {
+    const actual = Object.fromEntries(this.s.module.checks.filter((c) => c.key in expected).map((c) => [c.key, c.ok]));
+    expect(actual).toEqual(expected);
+    return this;
+  }
+
+  readyToActivate(expected = true) {
+    expect(this.s.module.ready).toBe(expected);
+    return this;
+  }
+
+  associationName(name: string) {
+    expect(this.s.module.settings.name).toBe(name);
+    return this;
+  }
+
+  // ----- Identité et exception d'ouverture (R50 à R52) -----
+  identityOf(name: string, expected: Partial<Pick<MemberView, "firstName" | "lastName" | "phone" | "email">>) {
+    expect(this.member(name)).toMatchObject(expected);
+    return this;
+  }
+
+  waiverOf(name: string, expected: { by: string; reason: string; required: number; opened: number } | null) {
+    const w = this.member(name).waiver;
+    expect(w ? { by: w.authorizedByName, reason: w.reason, required: w.required, opened: w.opened } : null).toEqual(expected);
+    return this;
   }
 
   assurableValueIs(amount: number) {

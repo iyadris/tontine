@@ -21,7 +21,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title={d.reports.title} subtitle={d.reports.association} actions={<MonthPicker d={d} month={month} max={current} base="/reports" />} />
+      <PageHeader title={d.reports.title} subtitle={d.reports.association} actions={<MonthPicker d={d} month={month} max={current} base="/insurance/reports" />} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat tone="hero" icon={<ShieldCheck className="h-4 w-4" />} label={d.dashboard.assurableValue} value={money(d, r.assurableValue)} detail={`${d.dashboard.ofCeiling} ${money(d, r.ceiling)}`} />

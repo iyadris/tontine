@@ -18,9 +18,10 @@ describe("MigrationIT", () => {
     await c.batch(LEGACY_SCHEMA_V1, "write");
     await c.batch(
       [
-        "INSERT INTO member VALUES ('m1','Amina','',  'ACTIVE','TREASURER','2025-11','2025-11-01T10:00:00Z')",
-        "INSERT INTO member VALUES ('m2','Paul',NULL,'ACTIVE','MEMBER','2025-12','2025-12-01T10:00:00Z')",
-        "INSERT INTO member VALUES ('m3','Joseph',NULL,'ACTIVE','AUDITOR','2025-12','2025-12-01T10:00:00Z')",
+        "INSERT INTO member VALUES ('m1','Amina  Ndiaye','',  'ACTIVE','TREASURER','2025-11','2025-11-01T10:00:00Z')",
+        "INSERT INTO member VALUES ('m2','Paul Tchoua',NULL,'ACTIVE','MEMBER','2025-12','2025-12-01T10:00:00Z')",
+        "INSERT INTO member VALUES ('m3','Joseph Kamga',NULL,'ACTIVE','AUDITOR','2025-12','2025-12-01T10:00:00Z')",
+        "INSERT INTO member VALUES ('m4','Yves',NULL,'INACTIVE','MEMBER','2025-12','2025-12-01T10:00:00Z')",
         "INSERT INTO insurable_event VALUES ('e1','Décès',20000,3,NULL,'ACTIVE',NULL,'2025-11-01T10:00:00Z')",
         "INSERT INTO aid_request (id,event_id,member_id,event_date,delay_months,status,balance_at_submission,created_at) VALUES ('a1','e1','m2','2025-12-10',3,'PENDING',0,'2025-12-10T10:00:00Z')",
         "INSERT INTO insurance_movement VALUES ('i1','m1','2025-11','2025-11-01T10:00:00Z','OPENING',30000,NULL,NULL,NULL)",
@@ -42,15 +43,18 @@ describe("MigrationIT", () => {
 
     const positions = await apis.positions.list();
     expect(positions.map((p) => [p.label, p.canValidate, p.history.map((h) => `${h.memberName}@${h.startDate}`)])).toEqual([
-      ["Commissaire aux comptes", true, ["Joseph@2025-12-01"]],
-      ["Trésorier", true, ["Amina@2025-11-01"]],
+      ["Commissaire aux comptes", true, ["Joseph Kamga@2025-12-01"]],
+      ["Trésorier", true, ["Amina Ndiaye@2025-11-01"]],
     ]);
     const members = await apis.members.list();
-    expect(members.map((m) => [m.name, m.balance, m.fundBalance, m.canValidate])).toEqual([
-      ["Amina", 30_000, 2_000, true],
-      ["Joseph", 0, 0, true],
-      ["Paul", 5_000, 0, false],
+    expect(members.map((m) => [m.firstName, m.lastName, m.balance, m.fundBalance, m.canValidate])).toEqual([
+      ["Amina", "Ndiaye", 30_000, 2_000, true],
+      ["Joseph", "Kamga", 0, 0, true],
+      ["Paul", "Tchoua", 5_000, 0, false],
+      ["Yves", "", 0, 0, false],
     ]);
+    // R55 : la base avait des mouvements d'assurance, le module est actif depuis le plus ancien mois.
+    expect(await apis.association.get()).toMatchObject({ insuranceActive: true, insuranceStartMonth: "2025-11" });
     const aids = await apis.aids.list();
     expect(aids.map((a) => [a.id, a.origin, a.status, a.delayMonths])).toEqual([["a1", "REQUEST", "PENDING", 3]]);
 
@@ -59,9 +63,19 @@ describe("MigrationIT", () => {
     const w = await apis.withdrawals.create({ memberId: "m1", amount: 5_000, note: null });
     await apis.withdrawals.validate(w.id, "m3");
     await apis.withdrawals.pay(w.id);
-    await apis.members.add({ name: "Clarisse", phone: null, joinedMonth: "2025-12", openingInsurance: 0, openingFund: 1_000 });
-    expect((await apis.members.list()).find((m) => m.name === "Amina")!.balance).toBe(25_000);
-    expect((await apis.members.list()).find((m) => m.name === "Clarisse")!.fundBalance).toBe(1_000);
+    // R50 : module actif, une ouverture sous la valeur assurable demande l'accord d'un valideur.
+    await apis.members.register({
+      firstName: "Clarisse",
+      lastName: "Mbarga",
+      phone: "699 000 103",
+      email: null,
+      joinedMonth: "2025-12",
+      openingInsurance: 0,
+      openingFund: 1_000,
+      waiver: { authorizedById: "m3", reason: "reprise" },
+    });
+    expect((await apis.members.list()).find((m) => m.id === "m1")!.balance).toBe(25_000);
+    expect((await apis.members.list()).find((m) => m.name === "Clarisse Mbarga")!.fundBalance).toBe(1_000);
     client.close();
   });
 });

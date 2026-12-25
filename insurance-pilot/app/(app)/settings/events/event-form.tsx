@@ -56,9 +56,9 @@ export function TermsFields({ d, prefix, activeMembers, defaults }: { d: Dict; p
 }
 
 /** Création d'un événement : libellé, conditions d'origine, date d'activation. */
-export function CreateEventForm({ d, action, activeMembers }: { d: Dict; action: FormAction; activeMembers: number }) {
+export function CreateEventForm({ d, action, activeMembers, successHref }: { d: Dict; action: FormAction; activeMembers: number; successHref?: string }) {
   return (
-    <ActionForm action={action} className="flex flex-col gap-4">
+    <ActionForm action={action} successHref={successHref} className="flex flex-col gap-4">
       <Field label={d.events.label}>
         <Input id="new-label" name="label" placeholder={d.events.labelPlaceholder} required />
       </Field>
@@ -107,6 +107,7 @@ export function ChangeRequestForm({
   activeMembers,
   month,
   initialEventId,
+  successHref,
 }: {
   d: Dict;
   action: FormAction;
@@ -114,11 +115,12 @@ export function ChangeRequestForm({
   activeMembers: number;
   month: string;
   initialEventId?: string;
+  successHref?: string;
 }) {
   const [eventId, setEventId] = useState(initialEventId && events.some((e) => e.id === initialEventId) ? initialEventId : "");
   const event = events.find((e) => e.id === eventId);
   return (
-    <ActionForm action={action} className="flex flex-col gap-4">
+    <ActionForm action={action} successHref={successHref} className="flex flex-col gap-4">
       <Field label={d.changes.event}>
         <Select id="change-event" name="eventId" required value={eventId} onChange={(e) => setEventId(e.target.value)}>
           <option value="" disabled>

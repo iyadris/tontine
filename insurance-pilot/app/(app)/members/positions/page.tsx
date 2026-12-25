@@ -5,12 +5,13 @@ import { getDict } from "@/i18n";
 import { dateLabel, fmt } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
-import { Avatar, Badge, Card, CardTitle, EmptyState, Field, Input, PageHeader, Select } from "@/ui";
-import { assignPosition, createPosition, endAssignment, updatePosition } from "../../actions";
+import { Avatar, Badge, ButtonLink, Card, EmptyState, Field, Input, PageHeader, Select, SlideOver } from "@/ui";
+import { assignPosition, createPosition, endAssignment, updatePosition } from "@app/actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function PositionsPage() {
+export default async function PositionsPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  const sp = await searchParams;
   const d = await getDict();
   const api = await insurance();
   const [positions, members] = await Promise.all([api.positions.list(), api.members.list()]);
@@ -19,9 +20,17 @@ export default async function PositionsPage() {
 
   return (
     <>
-      <PageHeader title={d.positions.title} subtitle={d.positions.subtitle} />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex flex-col gap-4">
+      <PageHeader
+        title={d.positions.title}
+        subtitle={d.positions.subtitle}
+        actions={
+          <ButtonLink href="/members/positions?new=1" scroll={false}>
+            <Plus className="h-4 w-4" />
+            {d.lists.newPost}
+          </ButtonLink>
+        }
+      />
+      <div className="grid gap-4 2xl:grid-cols-2">
           {positions.length === 0 ? (
             <EmptyState icon={<Briefcase className="h-6 w-6" />} title={d.positions.empty} hint={d.positions.emptyHint} />
           ) : (
@@ -133,10 +142,10 @@ export default async function PositionsPage() {
               );
             })
           )}
-        </div>
-        <Card className="h-fit">
-          <CardTitle>{d.positions.create}</CardTitle>
-          <ActionForm action={createPosition} className="flex flex-col gap-4">
+      </div>
+      {sp.new === "1" && (
+        <SlideOver title={d.positions.create} closeHref="/members/positions" closeLabel={d.lists.close}>
+          <ActionForm action={createPosition} successHref="/members/positions" className="flex flex-col gap-4">
             <Field label={d.positions.label}>
               <Input id="position-label" name="label" placeholder={d.positions.labelPlaceholder} required />
             </Field>
@@ -152,8 +161,8 @@ export default async function PositionsPage() {
               {d.common.add}
             </SubmitButton>
           </ActionForm>
-        </Card>
-      </div>
+        </SlideOver>
+      )}
     </>
   );
 }

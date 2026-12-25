@@ -19,6 +19,10 @@
   --warn: #c2410c;
   --bad: #e5484d;
   --on-p: #ffffff;
+  --bar: #0c2440;
+  --bar-ink: #eaf3fd;
+  --bar-mute: #9db7d3;
+  --bar-line: rgba(255, 255, 255, 0.14);
 }
 
 /* Sombre : choix explicite, ou préférence système quand aucun choix */
@@ -41,6 +45,10 @@
     --warn: #fb923c;
     --bad: #ff6b6f;
     --on-p: #04121f;
+    --bar: #071321;
+    --bar-ink: #e4eef9;
+    --bar-mute: #8aa3be;
+    --bar-line: rgba(255, 255, 255, 0.1);
   }
 }
 :root[data-theme="dark"] {
@@ -61,6 +69,10 @@
   --warn: #fb923c;
   --bad: #ff6b6f;
   --on-p: #04121f;
+  --bar: #071321;
+  --bar-ink: #e4eef9;
+  --bar-mute: #8aa3be;
+  --bar-line: rgba(255, 255, 255, 0.1);
 }
 
 @theme inline {
@@ -80,6 +92,10 @@
   --color-warn: var(--warn);
   --color-bad: var(--bad);
   --color-on-primary: var(--on-p);
+  --color-bar: var(--bar);
+  --color-bar-ink: var(--bar-ink);
+  --color-bar-mute: var(--bar-mute);
+  --color-bar-line: var(--bar-line);
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 }
 

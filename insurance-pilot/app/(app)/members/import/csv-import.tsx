@@ -7,7 +7,7 @@ import type { Dict } from "@/i18n";
 import { fmt, money } from "@/i18n/format";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Field, Input, Textarea, td, th } from "@/ui";
-import { importHistory, importMembers } from "../../../actions";
+import { importHistory, importMembers } from "@app/actions";
 
 const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const amountOf = (v: string) => Number((v || "0").replace(/[\s\u00a0\u202f]/g, ""));
@@ -57,14 +57,14 @@ function Problems({ items }: { items: string[] }) {
   );
 }
 
-/** R39 : nom ; téléphone ; solde assurance ; solde fonds ; poste ; date de prise de poste. */
+/** R39, R51 : prénom ; nom ; téléphone ; email ; solde assurance ; solde fonds ; poste ; date de prise de poste. */
 export function MembersImport({ d, month, posts }: { d: Dict; month: string; posts: { id: string; label: string }[] }) {
   const [text, setText] = useState("");
   const { rows, problems } = useMemo(() => {
     const rows: (ImportRow & { postLabel: string | null })[] = [];
     const problems: string[] = [];
-    for (const { n, cells } of rowsOf(text, (c) => Number.isNaN(amountOf(c[2] ?? "")))) {
-      const [name = "", phone = "", ins = "", fund = "", postText = "", since = ""] = cells;
+    for (const { n, cells } of rowsOf(text, (c) => Number.isNaN(amountOf(c[4] ?? "")))) {
+      const [firstName = "", lastName = "", phone = "", email = "", ins = "", fund = "", postText = "", since = ""] = cells;
       const openingInsurance = amountOf(ins);
       const openingFund = amountOf(fund);
       if (![openingInsurance, openingFund].every((v) => Number.isInteger(v) && v >= 0)) {
@@ -85,7 +85,7 @@ export function MembersImport({ d, month, posts }: { d: Dict; month: string; pos
         }
         position = { positionId: post.id, startDate };
       }
-      rows.push({ name, phone: phone || null, openingInsurance, openingFund, position, postLabel: position ? postText : null });
+      rows.push({ firstName, lastName, phone: phone || null, email: email || null, openingInsurance, openingFund, position, postLabel: position ? postText : null });
     }
     return { rows, problems };
   }, [d, text, posts, month]);
@@ -102,7 +102,7 @@ export function MembersImport({ d, month, posts }: { d: Dict; month: string; pos
           text={text}
           setText={setText}
           hint={d.import.membersHint}
-          placeholder={`Amina Ndiaye;699000001;25000;4000;${example};2025-06-01\nPaul Tchoua;;10000;2000`}
+          placeholder={`Amina;Ndiaye;699000001;amina@mail.com;25000;4000;${example};2025-06-01\nPaul;Tchoua;;;10000;2000`}
         />
         <input type="hidden" name="rows" value={JSON.stringify(rows.map(({ postLabel: _, ...r }) => r))} />
         <SubmitButton>
@@ -137,7 +137,10 @@ export function MembersImport({ d, month, posts }: { d: Dict; month: string; pos
               ) : (
                 rows.map((r, i) => (
                   <tr key={i}>
-                    <td className={`${td} font-semibold`}>{r.name}</td>
+                    <td className={`${td} font-semibold`}>
+                      {r.firstName} {r.lastName}
+                      {r.email && <div className="text-xs font-normal text-mute">{r.email}</div>}
+                    </td>
                     <td className={`${td} text-mute`}>{r.phone ?? "—"}</td>
                     <td className={`${td} tabular text-right`}>{money(d, r.openingInsurance)}</td>
                     <td className={`${td} tabular text-right`}>{money(d, r.openingFund ?? 0)}</td>

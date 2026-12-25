@@ -1,11 +1,12 @@
 import { fail } from "../../domain/errors";
-import type { Correction, FundMovement, InsuranceMovement, Member, PositionAssignment } from "../../domain/model";
+import type { Correction, FundMovement, Id, InsuranceMovement, Member, OpeningWaiver, PositionAssignment } from "../../domain/model";
+import { assertUnique, identityConflicts, identityOf, type Identity } from "../../domain/identity";
 import type { Month } from "../../domain/month";
-import { fundBalance, fundNeverNegative, periodsOverlap } from "../../domain/rules";
+import { assurableValueAt, fundBalance, fundNeverNegative, periodsOverlap } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
-import type { ContributionApi, CorrectableLine, HistoryRow, ImportRow, MemberApi, MonthEntry } from "../api";
+import type { ContributionApi, CorrectableLine, HistoryRow, MemberApi, MonthEntry, WaiverInput } from "../api";
 import type { Repositories } from "../spi";
-import { activeMember, currentMonth, mustGet, nowIso, today, type WorkflowContext } from "./context";
+import { activeMember, assertValidator, currentMonth, loadSettings, mustGet, nowIso, today, type WorkflowContext } from "./context";
 import { loadMemberViews } from "./views";
 
 function checkMonth(ctx: WorkflowContext, month: Month): void {
@@ -13,29 +14,49 @@ function checkMonth(ctx: WorkflowContext, month: Month): void {
   InsuranceValidator.notFuture(month, currentMonth(ctx));
 }
 
+interface NewMember {
+  identity: Identity;
+  joinedMonth: Month;
+  openingInsurance: number;
+  openingFund?: number;
+  waiver?: WaiverInput | null;
+}
+
 /**
- * R16, R39 : un membre (jamais de poste à l'ajout) et ses soldes d'ouverture,
- * en mouvements OPENING datés de son mois d'entrée.
+ * R50 : sous la valeur assurable exigée, l'ouverture n'est acceptée qu'avec l'accord d'un valideur.
+ * Retourne l'exception à enregistrer, ou null si le montant suffit.
  */
-async function createMember(
+export async function openingWaiver(
   ctx: WorkflowContext,
   r: Repositories,
-  input: { name: string; phone: string | null; joinedMonth: Month; openingInsurance: number; openingFund?: number },
-  field = "openingInsurance",
-): Promise<Member> {
+  input: { memberId: Id; memberName: string; required: number; opened: number; waiver?: WaiverInput | null },
+): Promise<OpeningWaiver | null> {
+  if (input.opened >= input.required) return null;
+  if (!input.waiver) return fail("OPENING_BELOW_VALUE", { name: input.memberName, required: input.required });
+  const reason = InsuranceValidator.required(input.waiver.reason, "waiverReason");
+  await assertValidator(ctx, r, input.waiver.authorizedById, input.memberId);
+  return { id: ctx.ids.next(), memberId: input.memberId, authorizedById: input.waiver.authorizedById, reason, required: input.required, opened: input.opened, at: nowIso(ctx) };
+}
+
+/**
+ * R16, R39, R49 à R52 : un membre (jamais de poste à l'ajout) et ses soldes d'ouverture,
+ * en mouvements OPENING datés de son mois d'entrée. `checkOpening` : assurance active et nouvel arrivant.
+ */
+async function createMember(ctx: WorkflowContext, r: Repositories, input: NewMember, { field = "openingInsurance", checkOpening = false } = {}): Promise<Member> {
   InsuranceValidator.amount(input.openingInsurance, field, { allowZero: true });
   InsuranceValidator.amount(input.openingFund ?? 0, "openingFund", { allowZero: true });
+  assertUnique(input.identity, await r.members.list());
   if ((input.openingFund ?? 0) > 0 && !(await r.fund.get())) fail("FUND_NOT_CREATED");
   const at = nowIso(ctx);
-  const member: Member = {
-    id: ctx.ids.next(),
-    name: InsuranceValidator.required(input.name, "name"),
-    phone: input.phone?.trim() || null,
-    status: "ACTIVE",
-    joinedMonth: input.joinedMonth,
-    createdAt: at,
-  };
+  const member: Member = { id: ctx.ids.next(), ...input.identity, status: "ACTIVE", joinedMonth: input.joinedMonth, createdAt: at };
+  let waiver: OpeningWaiver | null = null;
+  if (checkOpening) {
+    const [ceilings, aids] = await Promise.all([r.ceilings.list(), r.aids.list()]);
+    const required = assurableValueAt(ceilings, aids, input.joinedMonth);
+    waiver = await openingWaiver(ctx, r, { memberId: member.id, memberName: member.name, required, opened: input.openingInsurance, waiver: input.waiver });
+  }
   await r.members.save(member);
+  if (waiver) await r.waivers.add(waiver);
   if (input.openingInsurance > 0)
     await r.insuranceMovements.add([
       { id: ctx.ids.next(), memberId: member.id, month: member.joinedMonth, at, type: "OPENING", amount: input.openingInsurance, aidId: null, fundMovementId: null, note: null },
@@ -61,10 +82,19 @@ export function memberWorkflow(ctx: WorkflowContext): MemberApi {
   return {
     list: () => ctx.uow.read((r) => loadMemberViews(r, currentMonth(ctx), today(ctx))),
 
-    add: (input) =>
+    checkIdentity: ({ exceptId, ...fields }) =>
+      ctx.uow.read(async (r) => identityConflicts(identityOf(fields), await r.members.list(), exceptId)),
+
+    register: (input) =>
       ctx.uow.write(async (r) => {
         checkMonth(ctx, input.joinedMonth);
-        return createMember(ctx, r, input);
+        const settings = await loadSettings(r);
+        return createMember(
+          ctx,
+          r,
+          { identity: identityOf(input), joinedMonth: input.joinedMonth, openingInsurance: input.openingInsurance, openingFund: input.openingFund, waiver: input.waiver },
+          { checkOpening: settings.insuranceActive },
+        );
       }),
 
     // R39 : reprise d'une association existante, tout ou rien.
@@ -74,7 +104,13 @@ export function memberWorkflow(ctx: WorkflowContext): MemberApi {
         if (rows.length === 0) fail("NOTHING_TO_RECORD");
         const created: Member[] = [];
         for (const [i, row] of rows.entries()) {
-          const member = await createMember(ctx, r, { ...row, joinedMonth: month } as ImportRow & { joinedMonth: Month }, `row ${i + 1}`);
+          const identity = identityOf({ firstName: row.firstName, lastName: row.lastName, phone: row.phone, email: row.email ?? null }, { phoneRequired: false });
+          const member = await createMember(
+            ctx,
+            r,
+            { identity, joinedMonth: month, openingInsurance: row.openingInsurance, openingFund: row.openingFund },
+            { field: `row ${i + 1}` },
+          );
           if (row.position) await assignPosition(ctx, r, { ...row.position, memberId: member.id });
           created.push(member);
         }
@@ -84,7 +120,9 @@ export function memberWorkflow(ctx: WorkflowContext): MemberApi {
     update: (id, input) =>
       ctx.uow.write(async (r) => {
         const m = await mustGet(r.members.get(id), "member", id);
-        const updated = { ...m, name: InsuranceValidator.required(input.name, "name"), phone: input.phone?.trim() || null };
+        const identity = identityOf(input);
+        assertUnique(identity, await r.members.list(), id);
+        const updated = { ...m, ...identity };
         await r.members.save(updated);
         return updated;
       }),

@@ -250,3 +250,47 @@ Confirmées le 2026-12-20 :
 - **R39.** L'import des membres se fait pour un **mois de démarrage** et prend, par ligne : nom, téléphone, **solde assurance**, **solde fonds**, **poste** et **date de prise de poste** (facultatifs). Le solde fonds devient un mouvement `OPENING` du fonds.
 - **R40.** L'**historique des cotisations** des mois passés s'importe (membre, mois, assurance, fonds), à partir du mois d'entrée de chaque membre.
 - **R41.** Les **aides en cours** se reprennent : événement, bénéficiaire, date, mois d'encaissement, délai, part par membre et montant versé. Elles comptent dans la valeur assurable (R1) mais **ne créent aucune déduction** : les soldes d'ouverture en tiennent déjà compte.
+
+## 12. Modules et enregistrement des membres (décidés le 2026-12-25)
+
+L'application prépare le terrain d'une plateforme d'association : les membres ne dépendent plus de l'assurance, qui devient un module à activer.
+
+### Modules
+
+- **R42.** Après la connexion, un **lanceur** présente trois cartes : **Membres**, **Assurance**, **Configuration**. Un sélecteur de module dans l'en-tête permet de passer de l'un à l'autre. Chaque module a son propre menu latéral, court.
+- **R43.** L'en-tête suit le modèle d'une application standard : logo, sélecteur de module, nom de l'association, langue, thème, menu du compte (déconnexion). Identité Iyadris, palette Bleu Azur.
+- **R44.** Le module **Membres** regroupe : la liste des membres, la fiche membre, les postes du bureau, le fonds de caisse, la reprise des données.
+- **R45.** Le module **Assurance** regroupe : tableau de bord, saisie du mois, demandes d'aide, retraits d'excédent, modifications d'événements, historique, rapports. Tant qu'il n'est pas actif, ses écrans renvoient vers son activation.
+- **R46.** Le module **Configuration** regroupe : le nom de l'association, le fonds de caisse, l'activation de l'assurance et son plafond, les événements assurables.
+
+### Activation du module Assurance
+
+- **R47.** L'activation se fait dans Configuration, avec une liste de contrôle. Chaque point manquant renvoie vers l'écran qui le règle. Tous les points sont obligatoires :
+  1. au moins **2 membres actifs** ;
+  2. au moins **1 événement assurable actif** ;
+  3. le **fonds de caisse** est créé ;
+  4. un **plafond** est en vigueur au mois de démarrage ;
+  5. au moins **2 valideurs** : des membres actifs qui tiennent aujourd'hui un poste « peut valider » (R26 interdit de valider sa propre demande) ;
+  6. un **mois de démarrage** choisi (jamais dans le futur) ;
+  7. un **montant d'ouverture** pour chaque membre actif (R49), ou une exception autorisée (R50).
+- **R48.** Les membres créés avant l'activation n'ont pas d'étape Assurance. Leur montant d'ouverture se saisit à l'activation, en une fois, daté du mois de démarrage (ou de leur mois d'entrée s'il est plus tard). L'activation est tout ou rien et ne se fait qu'une fois.
+
+### Enregistrement d'un membre
+
+- **R49.** Une fois l'assurance active, un nouveau membre ouvre son compte avec **au moins la valeur assurable** du mois d'entrée : il est assurable dès son arrivée.
+- **R50.** **Exception** : un solde d'ouverture plus bas est accepté seulement si un valideur (R26) l'autorise. On choisit le valideur, on donne un motif, on confirme avec son nom. L'exception est tracée sur la fiche du membre.
+- **R51.** Un membre a un **prénom** et un **nom** (obligatoires), un **téléphone** (obligatoire) et un **email** (facultatif).
+- **R52.** **Unicité**, contrôlée à la saisie et à l'enregistrement :
+  - prénom + nom, sans tenir compte des majuscules, des accents ni des espaces en trop ;
+  - téléphone, sans tenir compte des espaces, points et tirets (`00` en tête équivaut à `+`) ;
+  - email, sans tenir compte des majuscules.
+  Les membres inactifs comptent aussi. La reprise des données applique les mêmes règles, à l'intérieur du fichier comme avec les membres existants ; le téléphone y reste facultatif.
+- **R53.** L'ajout d'un membre se fait dans un **assistant en étapes** : Identité → Assurance (si le module est actif) → Fonds de caisse (si le fonds existe) → Récapitulatif. Les erreurs d'unicité s'affichent dès l'étape Identité.
+
+### Formulaires
+
+- **R54.** Les écrans de liste ont leurs actions au-dessus de la liste (« Nouveau membre », « Nouvel événement », « Nouveau poste », « Nouvelle demande »…). La création s'ouvre dans un panneau latéral, ou dans un assistant quand elle a plusieurs étapes. Elle n'est plus posée à côté de la liste.
+
+### Reprise d'une base existante
+
+- **R55.** Une base qui contient déjà des mouvements d'assurance est considérée comme **active**, avec pour mois de démarrage le plus ancien mois de ses mouvements. Le nom existant d'un membre est découpé : le premier mot devient le prénom, le reste le nom (vide s'il n'y a qu'un mot ; à compléter depuis la fiche).

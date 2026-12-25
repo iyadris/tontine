@@ -29,6 +29,7 @@ async function main() {
   const months = Array.from({ length: 6 }, (_, i) => addMonths(start, i));
 
   clock.at(start, 1);
+  await apis.association.rename("Mutuelle des Amis");
   await apis.config.setCeiling({ effectiveMonth: start, amount: 60_000 });
   await apis.config.setupFund({ suggestedMonthly: 2_000 });
   // R24 : postes du bureau ; Trésorier et Commissaire aux comptes valident.
@@ -53,8 +54,10 @@ async function main() {
   const members = await apis.members.importMembers({
     month: start,
     rows: people.map(([name, phone, opening, openingFund, positionId]) => ({
-      name,
+      firstName: name.split(" ")[0]!,
+      lastName: name.split(" ").slice(1).join(" "),
       phone,
+      email: `${name.split(" ")[0]!.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()}@exemple.cm`,
       openingInsurance: opening,
       openingFund,
       position: positionId ? { positionId, startDate: `${start}-01` } : null,
@@ -65,6 +68,18 @@ async function main() {
   const death = await apis.events.create({ label: "Décès d'un parent", amount: 120_000, delayMonths: 4, activeFrom: null, fixedShare: null });
   const birth = await apis.events.create({ label: "Naissance", amount: 0, delayMonths: 1, activeFrom: null, fixedShare: 2_500 });
   await apis.events.create({ label: "Mariage", amount: 60_000, delayMonths: 2, activeFrom: null, fixedShare: null });
+
+  // R47, R48 : liste de contrôle complète ; ceux qui sont sous le plafond ouvrent avec l'accord d'un valideur (R50).
+  await apis.association.activateInsurance({
+    startMonth: start,
+    openings: people
+      .filter(([, , opening]) => opening < 60_000)
+      .map(([name]) => ({
+        memberId: id(name),
+        amount: 0,
+        waiver: { authorizedById: id(name.startsWith("Paul") ? "Clarisse" : "Paul"), reason: "Reprise : solde existant, complété par les cotisations" },
+      })),
+  });
 
   for (const [i, month] of months.entries()) {
     clock.at(month, 10);

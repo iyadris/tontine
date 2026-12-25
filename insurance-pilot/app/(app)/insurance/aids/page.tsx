@@ -1,4 +1,4 @@
-import { Banknote, HandCoins, History, Inbox } from "lucide-react";
+import { Banknote, HandCoins, History, Inbox, Plus } from "lucide-react";
 import { addMonths, isoDateOf } from "@/insurance/domain/month";
 import type { AidView } from "@/insurance/application/api";
 import type { Payout } from "@/insurance/domain/model";
@@ -6,18 +6,19 @@ import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
-import { Badge, ButtonLink, Card, CardTitle, EmptyState, PageHeader, pickTab, StatusTabs } from "@/ui";
+import { Badge, ButtonLink, Card, CardTitle, EmptyState, PageHeader, pickTab, SlideOver, StatusTabs } from "@/ui";
 import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom, type Validator } from "@/ui/validators";
-import { payAid, rejectAid, validateAid } from "../../actions";
+import { payAid, rejectAid, validateAid } from "@app/actions";
 import { CreateAidForm } from "./create-aid-form";
 
 export const dynamic = "force-dynamic";
 
 const columns = ["PENDING", "VALIDATED", "PAID", "REJECTED"] as const;
 
-export default async function AidsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const tab = pickTab((await searchParams).tab, columns);
+export default async function AidsPage({ searchParams }: { searchParams: Promise<{ tab?: string; new?: string }> }) {
+  const sp = await searchParams;
+  const tab = pickTab(sp.tab, columns);
   const d = await getDict();
   const api = await insurance();
   const [aids, events, members] = await Promise.all([api.aids.list(), api.events.list(), api.members.list()]);
@@ -33,26 +34,17 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader title={d.aids.title} subtitle={d.aids.subtitle} />
-      <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <Card className="h-fit">
-          <CardTitle>{d.aids.create}</CardTitle>
-          {usable.length === 0 ? (
-            <div className="flex flex-col items-start gap-3">
-              <p className="text-sm text-mute">{d.aids.noEvents}</p>
-              <ButtonLink href="/events" variant="soft">
-                {d.events.create}
-              </ButtonLink>
-            </div>
-          ) : (
-            <CreateAidForm
-              d={d}
-              today={isoDateOf(new Date())}
-              events={usable.map((e) => ({ id: e.id, label: e.label, amountLabel: money(d, e.fixedPayoutPreview ?? e.amount), delayMonths: e.delayMonths }))}
-              members={active.map((m) => ({ id: m.id, label: m.assurable ? m.name : `${m.name} · ${d.members.notAssurable}` }))}
-            />
-          )}
-        </Card>
+      <PageHeader
+        title={d.aids.title}
+        subtitle={d.aids.subtitle}
+        actions={
+          <ButtonLink href={`/insurance/aids?tab=${tab}&new=1`} scroll={false}>
+            <Plus className="h-4 w-4" />
+            {d.lists.newAid}
+          </ButtonLink>
+        }
+      />
+      <div>
 
         {aids.length === 0 ? (
           <EmptyState icon={<HandCoins className="h-6 w-6" />} title={d.aids.empty} />
@@ -61,7 +53,7 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
             <StatusTabs
               label={d.aids.title}
               current={tab}
-              href={(k) => `/aids?tab=${k}`}
+              href={(k) => `/insurance/aids?tab=${k}`}
               items={columns.map((status) => ({ key: status, label: d.aids.columns[status], count: aids.filter((a) => a.status === status).length }))}
             />
             {(() => {
@@ -79,6 +71,26 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
           </div>
         )}
       </div>
+      {sp.new === "1" && (
+        <SlideOver title={d.aids.create} closeHref={`/insurance/aids?tab=${tab}`} closeLabel={d.lists.close}>
+          {usable.length === 0 ? (
+            <div className="flex flex-col items-start gap-3">
+              <p className="text-sm text-mute">{d.aids.noEvents}</p>
+              <ButtonLink href="/settings/events" variant="soft">
+                {d.events.create}
+              </ButtonLink>
+            </div>
+          ) : (
+            <CreateAidForm
+              successHref="/insurance/aids?tab=PENDING"
+              d={d}
+              today={isoDateOf(new Date())}
+              events={usable.map((e) => ({ id: e.id, label: e.label, amountLabel: money(d, e.fixedPayoutPreview ?? e.amount), delayMonths: e.delayMonths }))}
+              members={active.map((m) => ({ id: m.id, label: m.assurable ? m.name : `${m.name} · ${d.members.notAssurable}` }))}
+            />
+          )}
+        </SlideOver>
+      )}
     </>
   );
 }

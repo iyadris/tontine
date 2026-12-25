@@ -26,9 +26,19 @@ export const INSURANCE_MOVEMENT_INDEX = `CREATE INDEX IF NOT EXISTS insurance_mo
 export const FUND_MOVEMENT_INDEX = `CREATE INDEX IF NOT EXISTS fund_movement_member ON fund_movement (member_id, month)`;
 
 export const SCHEMA: string[] = [
+  `CREATE TABLE IF NOT EXISTS association_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    name TEXT NOT NULL DEFAULT '',
+    insurance_active INTEGER NOT NULL DEFAULT 0,
+    insurance_start_month TEXT,
+    insurance_activated_at TEXT
+  )`,
   `CREATE TABLE IF NOT EXISTS member (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
+    first_name TEXT NOT NULL DEFAULT '',
+    last_name TEXT NOT NULL DEFAULT '',
+    email TEXT,
     phone TEXT,
     status TEXT NOT NULL CHECK (status IN ('ACTIVE','INACTIVE')),
     joined_month TEXT NOT NULL,
@@ -153,4 +163,13 @@ export const SCHEMA: string[] = [
     at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS correction_month ON correction (month)`,
+  `CREATE TABLE IF NOT EXISTS opening_waiver (
+    id TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL REFERENCES member(id),
+    authorized_by_id TEXT NOT NULL REFERENCES member(id),
+    reason TEXT NOT NULL,
+    required INTEGER NOT NULL,
+    opened INTEGER NOT NULL,
+    at TEXT NOT NULL
+  )`,
 ];

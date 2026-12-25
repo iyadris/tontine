@@ -6,7 +6,7 @@ import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Avatar, Badge, Card, CardTitle, EmptyState, Field, Input, PageHeader, td, th } from "@/ui";
 import { MonthPicker, pickMonth } from "@/ui/month-picker";
-import { correctLine, recordMonth } from "../../actions";
+import { correctLine, recordMonth } from "@app/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,7 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title={d.entries.title} subtitle={d.entries.subtitle} actions={<MonthPicker d={d} month={month} max={current} base="/entries" />} />
+      <PageHeader title={d.entries.title} subtitle={d.entries.subtitle} actions={<MonthPicker d={d} month={month} max={current} base="/insurance/entries" />} />
       {!fund && <p className="mb-4 rounded-xl bg-primary-soft px-4 py-3 text-sm font-medium text-primary-strong">{d.entries.noFund}</p>}
       {active.length === 0 ? (
         <EmptyState icon={<Users className="h-6 w-6" />} title={d.entries.empty} />

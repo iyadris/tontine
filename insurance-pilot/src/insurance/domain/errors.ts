@@ -38,7 +38,16 @@ export type DomainErrorCode =
   | "NO_ACTIVE_MEMBERS"
   | "FUND_NOT_CREATED"
   | "FUND_INSUFFICIENT"
-  | "NOTHING_TO_RECORD";
+  | "NOTHING_TO_RECORD"
+  | "INVALID_PHONE"
+  | "INVALID_EMAIL"
+  | "MEMBER_NAME_TAKEN"
+  | "PHONE_TAKEN"
+  | "EMAIL_TAKEN"
+  | "OPENING_BELOW_VALUE"
+  | "INSURANCE_NOT_READY"
+  | "INSURANCE_ALREADY_ACTIVE"
+  | "INSURANCE_NOT_ACTIVE";
 
 export class DomainError extends Error {
   constructor(

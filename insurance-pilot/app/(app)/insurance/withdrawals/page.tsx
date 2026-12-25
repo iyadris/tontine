@@ -1,19 +1,19 @@
-import { Banknote, Inbox, Send, Wallet } from "lucide-react";
+import { Banknote, Inbox, Plus, Send, Wallet } from "lucide-react";
 import type { WithdrawalView } from "@/insurance/application/api";
 import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
-import { Card, CardTitle, EmptyState, Field, Input, PageHeader, pickTab, Select, StatusTabs } from "@/ui";
+import { ButtonLink, EmptyState, Field, Input, PageHeader, pickTab, Select, SlideOver, StatusTabs } from "@/ui";
 import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom, type Validator } from "@/ui/validators";
-import { createWithdrawal, payWithdrawal, rejectWithdrawal, validateWithdrawal } from "../../actions";
+import { createWithdrawal, payWithdrawal, rejectWithdrawal, validateWithdrawal } from "@app/actions";
 
 export const dynamic = "force-dynamic";
 
 const columns = ["PENDING", "VALIDATED", "PAID", "REJECTED"] as const;
 
-export default async function WithdrawalsPage({ searchParams }: { searchParams: Promise<{ tab?: string; member?: string }> }) {
+export default async function WithdrawalsPage({ searchParams }: { searchParams: Promise<{ tab?: string; member?: string; new?: string }> }) {
   const sp = await searchParams;
   const tab = pickTab(sp.tab, columns);
   const d = await getDict();
@@ -26,14 +26,42 @@ export default async function WithdrawalsPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <PageHeader title={d.withdrawals.title} subtitle={d.withdrawals.subtitle} />
-      <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <Card className="h-fit">
-          <CardTitle>{d.withdrawals.create}</CardTitle>
+      <PageHeader
+        title={d.withdrawals.title}
+        subtitle={d.withdrawals.subtitle}
+        actions={
+          <ButtonLink href={`/insurance/withdrawals?tab=${tab}&new=1`} scroll={false}>
+            <Plus className="h-4 w-4" />
+            {d.lists.newWithdrawal}
+          </ButtonLink>
+        }
+      />
+      <div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <StatusTabs
+            label={d.withdrawals.title}
+            current={tab}
+            href={(k) => `/insurance/withdrawals?tab=${k}`}
+            items={columns.map((s) => ({ key: s, label: d.withdrawals.columns[s], count: withdrawals.filter((w) => w.status === s).length }))}
+          />
+          {list.length === 0 ? (
+            <EmptyState icon={withdrawals.length === 0 ? <Wallet className="h-6 w-6" /> : <Inbox className="h-6 w-6" />} title={d.withdrawals.emptyTab} />
+          ) : (
+            <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+              {list.map((w) => (
+                <WithdrawalCard key={w.id} d={d} w={w} validators={validators} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      {(sp.new === "1" || sp.member) && (
+        <SlideOver title={d.withdrawals.create} closeHref={`/insurance/withdrawals?tab=${tab}`} closeLabel={d.lists.close}>
           {withExcess.length === 0 ? (
             <p className="text-sm text-mute">{fmt(d.withdrawals.noExcess, { c: money(d, config.currentCeiling) })}</p>
           ) : (
-            <ActionForm action={createWithdrawal} className="flex flex-col gap-4">
+            <ActionForm action={createWithdrawal} successHref="/insurance/withdrawals?tab=PENDING" className="flex flex-col gap-4">
               <Field label={d.withdrawals.member}>
                 <Select id="withdrawal-member" name="memberId" required defaultValue={withExcess.some((m) => m.id === sp.member) ? sp.member : ""}>
                   <option value="" disabled>
@@ -58,26 +86,8 @@ export default async function WithdrawalsPage({ searchParams }: { searchParams: 
               </SubmitButton>
             </ActionForm>
           )}
-        </Card>
-
-        <div className="flex min-w-0 flex-col gap-4">
-          <StatusTabs
-            label={d.withdrawals.title}
-            current={tab}
-            href={(k) => `/withdrawals?tab=${k}`}
-            items={columns.map((s) => ({ key: s, label: d.withdrawals.columns[s], count: withdrawals.filter((w) => w.status === s).length }))}
-          />
-          {list.length === 0 ? (
-            <EmptyState icon={withdrawals.length === 0 ? <Wallet className="h-6 w-6" /> : <Inbox className="h-6 w-6" />} title={d.withdrawals.emptyTab} />
-          ) : (
-            <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-              {list.map((w) => (
-                <WithdrawalCard key={w.id} d={d} w={w} validators={validators} />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+        </SlideOver>
+      )}
     </>
   );
 }

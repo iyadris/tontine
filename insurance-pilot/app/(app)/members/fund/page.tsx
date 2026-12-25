@@ -1,12 +1,10 @@
 import Link from "next/link";
-import { PiggyBank, Save } from "lucide-react";
+import { PiggyBank, Settings } from "lucide-react";
 import { monthOf } from "@/insurance/domain/month";
 import { getDict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { ActionForm, SubmitButton } from "@/ui/client";
-import { Avatar, Card, CardTitle, EmptyState, Field, Input, PageHeader, Stat, Table, td, th } from "@/ui";
-import { setupFund } from "../../actions";
+import { Avatar, ButtonLink, EmptyState, PageHeader, Stat, Table, td, th } from "@/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -21,41 +19,43 @@ export default async function FundPage() {
   const monthTotal = [...paid.values()].reduce((s, v) => s + v, 0);
   const active = members.filter((m) => m.status === "ACTIVE");
 
-  const form = (
-    <ActionForm action={setupFund} className="flex flex-col gap-4" resetOnSuccess={false}>
-      <Field label={d.fund.suggested} hint={d.fund.suggestedHint}>
-        <Input id="suggestedMonthly" name="suggestedMonthly" inputMode="numeric" defaultValue={fund?.suggestedMonthly ?? ""} required />
-      </Field>
-      <SubmitButton>
-        <Save className="h-4 w-4" />
-        {fund ? d.common.save : d.fund.create}
-      </SubmitButton>
-    </ActionForm>
-  );
 
   if (!fund)
     return (
       <>
         <PageHeader title={d.fund.title} subtitle={d.fund.subtitle} />
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <EmptyState icon={<PiggyBank className="h-6 w-6" />} title={d.fund.notCreated} hint={d.fund.suggestedHint} />
-          <Card className="h-fit">
-            <CardTitle>{d.fund.create}</CardTitle>
-            {form}
-          </Card>
-        </div>
+        <EmptyState
+          icon={<PiggyBank className="h-6 w-6" />}
+          title={d.fund.notCreated}
+          hint={d.fund.suggestedHint}
+          action={
+            <ButtonLink href="/settings/fund" className="mt-2">
+              <Settings className="h-4 w-4" />
+              {d.fund.create}
+            </ButtonLink>
+          }
+        />
       </>
     );
 
   return (
     <>
-      <PageHeader title={d.fund.title} subtitle={d.fund.subtitle} />
+      <PageHeader
+        title={d.fund.title}
+        subtitle={d.fund.subtitle}
+        actions={
+          <ButtonLink href="/settings/fund" variant="ghost" className="border border-line">
+            <Settings className="h-4 w-4" />
+            {d.fund.suggested}
+          </ButtonLink>
+        }
+      />
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat tone="hero" icon={<PiggyBank className="h-4 w-4" />} label={d.fund.total} value={money(d, total)} detail={fmt(d.fund.created, { d: dateLabel(d, fund.createdAt) })} />
         <Stat label={`${d.fund.thisMonth} · ${monthLabel(d, month)}`} value={money(d, monthTotal)} detail={`/ ${money(d, fund.suggestedMonthly * active.length)}`} />
         <Stat label={d.fund.suggested} value={money(d, fund.suggestedMonthly)} detail={d.fund.suggestedHint} />
       </div>
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-6">
         <div>
           <Table>
             <thead>
@@ -93,10 +93,6 @@ export default async function FundPage() {
           </Table>
           <p className="mt-3 text-sm text-mute">{d.fund.transferHint}</p>
         </div>
-        <Card className="h-fit">
-          <CardTitle>{d.fund.suggested}</CardTitle>
-          {form}
-        </Card>
       </div>
     </>
   );

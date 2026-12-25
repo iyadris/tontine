@@ -1,6 +1,8 @@
 import type { Row } from "@libsql/client";
 import type {
   AidRequest,
+  AssociationSettings,
+  OpeningWaiver,
   CashFund,
   CeilingVersion,
   Correction,
@@ -23,10 +25,30 @@ const n = (v: unknown): number => Number(v);
 const nn = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 export const RowConverter = {
+  settings: (r: Row): AssociationSettings => ({
+    name: s(r.name),
+    insuranceActive: n(r.insurance_active) === 1,
+    insuranceStartMonth: ns(r.insurance_start_month),
+    insuranceActivatedAt: ns(r.insurance_activated_at),
+  }),
+
+  waiver: (r: Row): OpeningWaiver => ({
+    id: s(r.id),
+    memberId: s(r.member_id),
+    authorizedById: s(r.authorized_by_id),
+    reason: s(r.reason),
+    required: n(r.required),
+    opened: n(r.opened),
+    at: s(r.at),
+  }),
+
   member: (r: Row): Member => ({
     id: s(r.id),
+    firstName: s(r.first_name),
+    lastName: s(r.last_name),
     name: s(r.name),
     phone: ns(r.phone),
+    email: ns(r.email),
     status: s(r.status) as Member["status"],
     joinedMonth: s(r.joined_month),
     createdAt: s(r.created_at),

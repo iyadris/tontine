@@ -1,140 +1,137 @@
-import { HandCoins, PiggyBank, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
-import { addMonths } from "@/insurance/domain/month";
+import { ArrowRight, FilePenLine, HandCoins, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { getDict } from "@/i18n";
 import { fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { Badge, ButtonLink, Card, CardTitle, PageHeader, Stat } from "@/ui";
+import { Badge, cn } from "@/ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
+/** R42 : le lanceur — une carte par module. */
+export default async function HomePage() {
   const d = await getDict();
-  const v = await (await insurance()).reports.dashboard();
-  const max = Math.max(1, ...v.timeline.map((p) => p.ceiling), ...v.timeline.map((p) => p.value));
+  const api = await insurance();
+  const [members, module] = await Promise.all([api.members.list(), api.association.insuranceModule()]);
+  const { settings } = module;
+  const dashboard = settings.insuranceActive ? await api.reports.dashboard() : null;
+  const active = members.filter((m) => m.status === "ACTIVE");
+  const validators = active.filter((m) => m.canValidate).length;
+  const done = module.checks.filter((c) => c.ok).length;
+  const todo = dashboard
+    ? [
+        { href: "/insurance/aids", label: d.nav.aids, n: dashboard.pendingCount + dashboard.validatedCount, icon: <HandCoins className="h-4 w-4" /> },
+        { href: "/insurance/withdrawals", label: d.nav.withdrawals, n: dashboard.openWithdrawals, icon: <Wallet className="h-4 w-4" /> },
+        { href: "/insurance/changes", label: d.nav.changes, n: dashboard.pendingChanges, icon: <FilePenLine className="h-4 w-4" /> },
+      ]
+    : [];
 
   return (
-    <>
-      <PageHeader
-        title={d.dashboard.title}
-        subtitle={monthLabel(d, v.month)}
-        actions={
-          <>
-            <ButtonLink href="/entries" variant="soft">
-              <WalletCards className="h-4 w-4" />
-              {d.nav.entries}
-            </ButtonLink>
-            <ButtonLink href="/aids">
-              <Plus className="h-4 w-4" />
-              {d.aids.create}
-            </ButtonLink>
-          </>
-        }
-      />
+    <main className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 lg:py-12">
+      <header className="pb-8">
+        <p className="text-sm font-semibold text-primary">{settings.name || d.header.unnamed}</p>
+        <h1 className="mt-1 text-[30px] font-extrabold leading-tight tracking-tight sm:text-[38px]">{d.home.hello}</h1>
+        <p className="mt-1 text-mute">{d.home.subtitle}</p>
+      </header>
 
-      {v.ceiling === 0 && (
-        <Card className="mb-6 flex flex-wrap items-center justify-between gap-3 border-primary/40 bg-primary-soft">
-          <p className="font-medium">{d.dashboard.noCeiling}</p>
-          <ButtonLink href="/settings">{d.nav.settings}</ButtonLink>
-        </Card>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat
-          tone="hero"
-          icon={<ShieldCheck className="h-4 w-4" />}
-          label={d.dashboard.assurableValue}
-          value={money(d, v.assurableValue)}
-          detail={`${d.dashboard.ofCeiling} ${money(d, v.ceiling)}`}
+      <div className="grid gap-5 md:grid-cols-3">
+        <ModuleCard
+          href="/members"
+          icon={<Users className="h-6 w-6" />}
+          title={d.modules.members.title}
+          desc={d.modules.members.desc}
+          cta={d.home.open}
+          lines={[fmt(d.home.activeMembers, { n: active.length }), fmt(d.home.validators, { n: validators })]}
         />
-        <Stat
-          icon={<Users className="h-4 w-4" />}
-          label={d.dashboard.assurableMembers}
-          value={`${v.assurableMembers} / ${v.activeMembers}`}
-          detail={`${d.dashboard.insuranceTotal} : ${money(d, v.insuranceTotal)}`}
-        />
-        <Stat
-          icon={<HandCoins className="h-4 w-4" />}
-          label={d.dashboard.pending}
-          value={v.pendingCount + v.validatedCount + v.openWithdrawals + v.pendingChanges}
-          detail={
-            <>
-              {fmt(d.dashboard.pendingDetail, { p: v.pendingCount, v: v.validatedCount })}
-              {v.openWithdrawals + v.pendingChanges > 0 && <span className="block">{fmt(d.dashboard.otherRequests, { w: v.openWithdrawals, c: v.pendingChanges })}</span>}
-            </>
+        <ModuleCard
+          href={settings.insuranceActive ? "/insurance" : "/settings/insurance"}
+          icon={<ShieldCheck className="h-6 w-6" />}
+          title={d.modules.insurance.title}
+          desc={d.modules.insurance.desc}
+          badge={
+            settings.insuranceActive ? (
+              <Badge tone="ok">{fmt(d.home.insuranceActive, { m: monthLabel(d, settings.insuranceStartMonth!) })}</Badge>
+            ) : (
+              <Badge tone="warn">{d.home.insuranceInactive}</Badge>
+            )
           }
+          cta={settings.insuranceActive ? d.home.open : d.home.activate}
+          lines={
+            dashboard
+              ? [fmt(d.home.value, { a: money(d, dashboard.assurableValue) }), fmt(d.home.pending, { n: dashboard.pendingCount + dashboard.validatedCount + dashboard.openWithdrawals + dashboard.pendingChanges })]
+              : [fmt(d.home.readiness, { n: done, t: module.checks.length })]
+          }
+          progress={settings.insuranceActive ? undefined : done / module.checks.length}
         />
-        <Stat
-          icon={<PiggyBank className="h-4 w-4" />}
-          label={d.dashboard.fund}
-          value={money(d, v.fundTotal)}
-          detail={`${d.dashboard.thisMonth} : +${money(d, v.monthFund)}`}
-        />
+        <ModuleCard href="/settings" icon={<Settings className="h-6 w-6" />} title={d.modules.settings.title} desc={d.modules.settings.desc} cta={d.home.open} lines={[d.home.settingsHint]} />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card>
-          <CardTitle hint={d.dashboard.timelineHint}>{d.dashboard.timeline}</CardTitle>
-          <div className="flex h-64 items-end gap-1.5 sm:gap-2" role="img" aria-label={d.dashboard.timeline}>
-            {v.timeline.map((p, i) => {
-              const h = (p.value / max) * 100;
-              const c = (p.ceiling / max) * 100;
-              const changed = i > 0 && p.value !== v.timeline[i - 1]!.value;
-              return (
-                <div key={p.month} className="group relative flex h-full flex-1 flex-col items-center justify-end">
-                  <div className="relative flex w-full flex-1 items-end">
-                    <div className="absolute inset-x-0 rounded-t-lg border border-dashed border-primary/35" style={{ height: `${c}%` }} />
-                    <div
-                      className={`relative w-full rounded-t-lg ${i === 0 ? "bg-primary" : "bg-accent"}`}
-                      style={{ height: `${Math.max(h, 1.5)}%` }}
-                      title={`${monthLabel(d, p.month)} : ${money(d, p.value)}`}
-                    />
-                    {(i === 0 || changed) && (
-                      <span className="tabular absolute left-1/2 hidden -translate-x-1/2 whitespace-nowrap text-[11px] font-bold text-primary-strong sm:block" style={{ bottom: `calc(${Math.max(h, 1.5)}% + 4px)` }}>
-                        {Math.round(p.value / 1000)}k
-                      </span>
-                    )}
-                  </div>
-                  <span className="mt-2 text-[11px] text-mute">{monthLabel(d, p.month, "short").split(" ")[0]}</span>
-                </div>
-              );
-            })}
+      {dashboard && (
+        <section className="mt-10">
+          <h2 className="mb-3 text-[17px] font-bold">{d.home.todo}</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {todo.map((t) => (
+              <Link key={t.href} href={t.href} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3.5 transition-colors hover:border-primary/40">
+                <span className="flex items-center gap-2.5 font-semibold">
+                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary-soft text-primary">{t.icon}</span>
+                  {t.label}
+                </span>
+                <span className={cn("tabular rounded-full px-2.5 py-0.5 text-sm font-bold", t.n > 0 ? "bg-primary text-on-primary" : "bg-primary-soft text-mute")}>{t.n}</span>
+              </Link>
+            ))}
           </div>
-        </Card>
-
-        <Card>
-          <CardTitle>{d.dashboard.inProgress}</CardTitle>
-          {v.inProgress.length === 0 ? (
-            <p className="text-sm text-mute">{d.dashboard.inProgressEmpty}</p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {v.inProgress.map((a) => (
-                <li key={a.aidId} className="flex items-center justify-between gap-3 rounded-xl bg-primary-soft/60 px-3 py-2.5">
-                  <div>
-                    <div className="font-semibold">{a.eventLabel}</div>
-                    <div className="text-sm text-mute">
-                      {a.memberName} · {fmt(d.dashboard.endsIn, { m: monthLabel(d, addMonths(a.endMonth, -1)) })}
-                    </div>
-                  </div>
-                  <Badge tone="primary">
-                    −{money(d, a.sharePerMember)}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-6 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm">
-            <div>
-              <div className="text-mute">{d.dashboard.contributions}</div>
-              <div className="tabular text-lg font-bold">{money(d, v.monthContributions)}</div>
-            </div>
-            <div>
-              <div className="text-mute">{d.dashboard.fundIn}</div>
-              <div className="tabular text-lg font-bold">{money(d, v.monthFund)}</div>
-            </div>
-          </div>
-        </Card>
-      </div>
-    </>
+        </section>
+      )}
+    </main>
   );
 }
 
+function ModuleCard({
+  href,
+  icon,
+  title,
+  desc,
+  badge,
+  lines,
+  cta,
+  progress,
+}: {
+  href: string;
+  icon: ReactNode;
+  title: string;
+  desc: string;
+  badge?: ReactNode;
+  lines: string[];
+  cta: string;
+  progress?: number;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group flex flex-col rounded-3xl border border-line bg-card p-6 shadow-[0_1px_2px_rgba(14,34,56,.04)] transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_14px_34px_rgba(11,123,234,.12)]"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary text-on-primary">{icon}</span>
+        {badge}
+      </div>
+      <h2 className="mt-5 text-xl font-extrabold tracking-tight">{title}</h2>
+      <p className="mt-1 text-sm leading-relaxed text-mute">{desc}</p>
+      <ul className="mt-5 flex flex-col gap-1.5 border-t border-line pt-4 text-sm">
+        {lines.map((l) => (
+          <li key={l} className="font-medium">
+            {l}
+          </li>
+        ))}
+      </ul>
+      {progress !== undefined && (
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-primary-soft">
+          <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round(progress * 100)}%` }} />
+        </div>
+      )}
+      <span className="mt-auto inline-flex items-center gap-1.5 pt-6 text-sm font-bold text-primary">
+        {cta}
+        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+      </span>
+    </Link>
+  );
+}

@@ -1,4 +1,4 @@
-import type { AidRequest, FundMovement, InsuranceMovement, Member, Position, PositionAssignment, Withdrawal } from "../../domain/model";
+import type { AidRequest, FundMovement, InsuranceMovement, Member, OpeningWaiver, Position, PositionAssignment, Withdrawal } from "../../domain/model";
 import type { Month } from "../../domain/month";
 import {
   assurableValueAt,
@@ -32,13 +32,17 @@ export interface MemberContext {
   positions: Position[];
   /** `YYYY-MM-DD` : date des postes affichés. */
   today: string;
+  waivers?: OpeningWaiver[];
+  names?: Map<string, string>;
 }
 
 export function toMemberView(member: Member, insurance: InsuranceMovement[], fund: FundMovement[], c: MemberContext): MemberView {
   const balance = insuranceBalance(insurance);
   const positions = positionsOn(member.id, c.assignments, c.positions, c.today).map((p) => ({ id: p.id, label: p.label, canValidate: p.canValidate }));
+  const waiver = c.waivers?.find((w) => w.memberId === member.id) ?? null;
   return {
     ...member,
+    waiver: waiver ? { ...waiver, authorizedByName: c.names?.get(waiver.authorizedById) ?? "?" } : null,
     balance,
     fundBalance: fundBalance(fund),
     assurable: isAssurable(balance, c.assurableValue),
@@ -50,7 +54,7 @@ export function toMemberView(member: Member, insurance: InsuranceMovement[], fun
 }
 
 export async function loadMemberViews(r: Repositories, month: Month, today: string): Promise<MemberView[]> {
-  const [members, ins, fund, ceilings, aids, assignments, positions] = await Promise.all([
+  const [members, ins, fund, ceilings, aids, assignments, positions, waivers] = await Promise.all([
     r.members.list(),
     r.insuranceMovements.list(),
     r.fundMovements.list(),
@@ -58,8 +62,11 @@ export async function loadMemberViews(r: Repositories, month: Month, today: stri
     r.aids.list(),
     r.assignments.list(),
     r.positions.list(),
+    r.waivers.list(),
   ]);
   const c: MemberContext = {
+    waivers,
+    names: new Map(members.map((m) => [m.id, m.name])),
     assurableValue: assurableValueAt(ceilings, aids, month),
     ceiling: ceilingAt(ceilings, month),
     assignments,

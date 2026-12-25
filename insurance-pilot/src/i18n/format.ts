@@ -21,3 +21,13 @@ export function dateLabel(d: Dict, iso: string): string {
   const date = iso.length === 10 ? new Date(`${iso}T12:00:00`) : new Date(iso);
   return new Intl.DateTimeFormat(d.locale, { day: "numeric", month: "short", year: "numeric" }).format(date);
 }
+
+/** Téléphone lisible : chiffres par groupes de trois (après l'indicatif s'il y en a un). */
+export function phoneLabel(phone: string | null): string {
+  if (!phone) return "";
+  const intl = phone.startsWith("+");
+  const digits = phone.replace(/\D/g, "");
+  const local = digits.length > 9 && intl ? digits.slice(-9) : digits;
+  const prefix = digits.length > 9 && intl ? `+${digits.slice(0, digits.length - 9)} ` : intl ? "+" : "";
+  return prefix + (local.match(/.{1,3}/g) ?? []).join(" ");
+}

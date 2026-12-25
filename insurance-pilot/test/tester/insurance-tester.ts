@@ -80,34 +80,89 @@ export abstract class InsuranceTester {
     await this.apis.config.setupFund({ suggestedMonthly });
   }
 
+  // ----- Association et module Assurance (R42 à R48) -----
+  async renameAssociation(name: string) {
+    await this.apis.association.rename(name);
+  }
+
+  async insuranceModule() {
+    return this.apis.association.insuranceModule();
+  }
+
+  /** R48 : montants d'ouverture par membre ; `{ amount, waivedBy, reason }` pour une exception (R50). */
+  async activateInsurance(startMonth: Month, openings: Record<string, number | { amount?: number; waivedBy: string; reason?: string }> = {}) {
+    await this.apis.association.activateInsurance({
+      startMonth,
+      openings: Object.entries(openings).map(([name, o]) =>
+        typeof o === "number"
+          ? { memberId: this.id(name), amount: o }
+          : { memberId: this.id(name), amount: o.amount ?? 0, waiver: { authorizedById: this.id(o.waivedBy), reason: o.reason ?? "accord du bureau" } },
+      ),
+    });
+  }
+
   // ----- Membres -----
-  async member(name: string, opts: { opening?: number; openingFund?: number; joinedMonth?: Month } = {}) {
-    const m = await this.apis.members.add({
-      name,
-      phone: null,
+  private phones = 0;
+
+  /** « Prénom Nom » : le premier mot est le prénom, le reste le nom (R51). Téléphone unique généré. */
+  static split(name: string) {
+    const [firstName = "", ...rest] = name.trim().split(/\s+/);
+    return { firstName, lastName: rest.join(" ") };
+  }
+
+  nextPhone() {
+    this.phones += 1;
+    return `69${String(this.phones).padStart(7, "0")}`;
+  }
+
+  async member(
+    name: string,
+    opts: { opening?: number; openingFund?: number; joinedMonth?: Month; phone?: string | null; email?: string | null; waivedBy?: string; reason?: string } = {},
+  ) {
+    const m = await this.apis.members.register({
+      ...InsuranceTester.split(name),
+      phone: opts.phone === undefined ? this.nextPhone() : opts.phone,
+      email: opts.email ?? null,
       joinedMonth: opts.joinedMonth ?? "2026-01",
       openingInsurance: opts.opening ?? 0,
       openingFund: opts.openingFund,
+      waiver: opts.waivedBy ? { authorizedById: this.id(opts.waivedBy), reason: opts.reason ?? "accord du bureau" } : null,
     });
-    this.names.set(name, m.id);
+    this.names.set(m.name, m.id);
+    if (m.name !== name) this.names.set(name, m.id);
     return m.id;
+  }
+
+  async checkIdentity(name: string, fields: { phone?: string | null; email?: string | null; except?: string } = {}) {
+    return this.apis.members.checkIdentity({
+      ...InsuranceTester.split(name),
+      phone: fields.phone ?? this.nextPhone(),
+      email: fields.email ?? null,
+      exceptId: fields.except ? this.id(fields.except) : undefined,
+    });
   }
 
   async members(names: string[], opening = 0) {
     for (const n of names) await this.member(n, { opening });
   }
 
-  async updateMember(name: string, patch: { name?: string; phone?: string | null }) {
-    await this.apis.members.update(this.id(name), { name: patch.name ?? name, phone: patch.phone ?? null });
+  async updateMember(name: string, patch: { name?: string; phone?: string | null; email?: string | null }) {
+    const current = (await this.apis.members.list()).find((m) => m.id === this.id(name))!;
+    await this.apis.members.update(this.id(name), {
+      ...InsuranceTester.split(patch.name ?? current.name),
+      phone: patch.phone === undefined ? current.phone : patch.phone,
+      email: patch.email === undefined ? current.email : patch.email,
+    });
     if (patch.name) this.names.set(patch.name, this.id(name));
   }
 
-  async importMembers(month: Month, rows: { name: string; opening: number; openingFund?: number; post?: string; since?: string }[]) {
+  async importMembers(month: Month, rows: { name: string; opening: number; openingFund?: number; post?: string; since?: string; phone?: string | null; email?: string | null }[]) {
     const created = await this.apis.members.importMembers({
       month,
       rows: rows.map((r) => ({
-        name: r.name,
-        phone: null,
+        ...InsuranceTester.split(r.name),
+        phone: r.phone ?? null,
+        email: r.email ?? null,
         openingInsurance: r.opening,
         openingFund: r.openingFund,
         position: r.post ? { positionId: this.postId(r.post), startDate: r.since ?? `${month}-01` } : null,
@@ -326,7 +381,7 @@ export abstract class InsuranceTester {
   async result(month?: Month): Promise<InsuranceTesterResult> {
     const dashboard = await this.apis.reports.dashboard();
     const reportMonth = month ?? dashboard.month;
-    const [members, events, aids, association, journal, positions, withdrawals, changes, corrections] = await Promise.all([
+    const [members, events, aids, association, journal, positions, withdrawals, changes, corrections, module] = await Promise.all([
       this.apis.members.list(),
       this.apis.events.list(),
       this.apis.aids.list(),
@@ -336,12 +391,13 @@ export abstract class InsuranceTester {
       this.apis.withdrawals.list(),
       this.apis.changes.list(),
       this.apis.contributions.corrections(),
+      this.apis.association.insuranceModule(),
     ]);
     const memberSummaries = new Map(
       await Promise.all(members.map(async (m) => [m.name, await this.apis.reports.member(m.id, reportMonth)] as const)),
     );
     const grid = await this.apis.reports.grid({ from: "2026-01", to: reportMonth });
-    return new InsuranceTesterResult({ dashboard, members, events, aids, association, journal, memberSummaries, grid, positions, withdrawals, changes, corrections });
+    return new InsuranceTesterResult({ dashboard, members, events, aids, association, journal, memberSummaries, grid, positions, withdrawals, changes, corrections, module });
   }
 
   async aidStatus(aidId: Id): Promise<AidStatus> {

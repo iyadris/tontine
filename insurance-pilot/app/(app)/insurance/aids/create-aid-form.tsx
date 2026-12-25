@@ -6,7 +6,7 @@ import type { Dict } from "@/i18n";
 import { fmt } from "@/i18n/format";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Field, Input, Select } from "@/ui";
-import { createAid } from "../../actions";
+import { createAid } from "@app/actions";
 
 interface EventOption {
   id: string;
@@ -24,11 +24,13 @@ export function CreateAidForm({
   events,
   members,
   today,
+  successHref,
 }: {
   d: Dict;
   events: EventOption[];
   members: { id: string; label: string }[];
   today: string;
+  successHref?: string;
 }) {
   const [eventId, setEventId] = useState(events[0]?.id ?? "");
   const event = events.find((e) => e.id === eventId);
@@ -39,7 +41,7 @@ export function CreateAidForm({
   const changed = delay !== "" && Number.isInteger(chosen) && chosen !== planned;
 
   return (
-    <ActionForm action={createAid} className="flex flex-col gap-4">
+    <ActionForm action={createAid} successHref={successHref} className="flex flex-col gap-4">
       <Field label={d.aids.event}>
         <Select
           id="eventId"

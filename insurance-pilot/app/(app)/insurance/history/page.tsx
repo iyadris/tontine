@@ -26,11 +26,11 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <div className="flex flex-wrap items-center gap-3">
             <Segmented
               items={[
-                { href: `/history?view=grid&month=${month}`, label: d.history.grid, active: view === "grid" },
-                { href: `/history?view=journal&month=${month}`, label: d.history.journal, active: view === "journal" },
+                { href: `/insurance/history?view=grid&month=${month}`, label: d.history.grid, active: view === "grid" },
+                { href: `/insurance/history?view=journal&month=${month}`, label: d.history.journal, active: view === "journal" },
               ]}
             />
-            <MonthPicker d={d} month={month} max={current} base="/history" extra={{ view }} />
+            <MonthPicker d={d} month={month} max={current} base="/insurance/history" extra={{ view }} />
           </div>
         }
       />

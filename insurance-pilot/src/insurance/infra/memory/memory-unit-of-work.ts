@@ -1,5 +1,7 @@
 import type {
   AidRequest,
+  AssociationSettings,
+  OpeningWaiver,
   CashFund,
   CeilingVersion,
   Correction,
@@ -16,6 +18,8 @@ import type {
 import type { MovementFilter, Repositories, UnitOfWork } from "../../application/spi";
 
 interface State {
+  settings: AssociationSettings | null;
+  waivers: OpeningWaiver[];
   members: Member[];
   positions: Position[];
   assignments: PositionAssignment[];
@@ -32,6 +36,8 @@ interface State {
 }
 
 const empty = (): State => ({
+  settings: null,
+  waivers: [],
   members: [],
   positions: [],
   assignments: [],
@@ -86,6 +92,14 @@ function movements<T extends { id: string; memberId: string; month: string; at: 
 
 function repositories(s: State): Repositories {
   return {
+    settings: {
+      get: async () => copy(s.settings),
+      save: async (v) => void (s.settings = copy(v)),
+    },
+    waivers: {
+      list: async () => copy(s.waivers),
+      add: async (w) => void s.waivers.push(copy(w)),
+    },
     members: entity(() => s.members),
     positions: {
       ...entity(() => s.positions),

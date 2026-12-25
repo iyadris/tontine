@@ -2,7 +2,7 @@
 
 import { CheckCircle2, Loader2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonVariants, cn } from "./index";
@@ -16,17 +16,22 @@ export function ActionForm({
   children,
   className,
   resetOnSuccess = true,
+  successHref,
 }: {
   action: FormAction;
   children: ReactNode;
   className?: string;
   resetOnSuccess?: boolean;
+  /** Après succès, on quitte le formulaire (ex. fermer le panneau latéral). */
+  successHref?: string;
 }) {
   const [state, run] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
+  const router = useRouter();
   useEffect(() => {
     if (state?.ok && resetOnSuccess) ref.current?.reset();
-  }, [state, resetOnSuccess]);
+    if (state?.ok && successHref) router.replace(successHref, { scroll: false });
+  }, [state, resetOnSuccess, successHref, router]);
   return (
     <form ref={ref} action={run} className={className}>
       {children}

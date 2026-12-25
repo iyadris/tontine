@@ -1,5 +1,7 @@
 import type {
   AidRequest,
+  AssociationSettings,
+  OpeningWaiver,
   Amount,
   CashFund,
   CeilingVersion,
@@ -18,6 +20,9 @@ import type {
   Withdrawal,
 } from "../../domain/model";
 import type { Month } from "../../domain/month";
+import type { IdentityConflict } from "../../domain/identity";
+
+export type { IdentityConflict };
 
 /** Ports entrants : ce que l'interface (BFF) a le droit de demander. */
 
@@ -50,6 +55,8 @@ export interface MemberPosition {
 }
 
 export interface MemberView extends Member {
+  /** R50 : exception d'ouverture, avec le nom de qui l'a autorisée. */
+  waiver: (OpeningWaiver & { authorizedByName: string }) | null;
   balance: Amount;
   fundBalance: Amount;
   assurable: boolean;
@@ -244,7 +251,64 @@ export interface JournalView {
   corrections: CorrectionView[];
 }
 
+/** R47 : un point de la liste de contrôle. */
+export type ReadinessKey = "MEMBERS" | "EVENT" | "FUND" | "CEILING" | "VALIDATORS";
+
+export interface ReadinessCheck {
+  key: ReadinessKey;
+  ok: boolean;
+  current: number;
+  required: number;
+}
+
+export interface OpeningCandidate {
+  memberId: Id;
+  name: string;
+  joinedMonth: Month;
+  /** Solde assurance déjà là (reprise). */
+  balance: Amount;
+}
+
+export interface InsuranceModuleView {
+  settings: AssociationSettings;
+  checks: ReadinessCheck[];
+  /** Points 1 à 5 réunis : on peut passer à l'étape des montants d'ouverture. */
+  ready: boolean;
+  /** Membres actifs, pour l'étape des montants d'ouverture (R48). */
+  candidates: OpeningCandidate[];
+  currentMonth: Month;
+}
+
 // ---------- Commandes ----------
+
+/** R51 */
+export interface IdentityFields {
+  firstName: string;
+  lastName: string;
+  phone: string | null;
+  email: string | null;
+}
+
+/** R50 */
+export interface WaiverInput {
+  authorizedById: Id;
+  reason: string;
+}
+
+export interface RegisterMemberInput extends IdentityFields {
+  joinedMonth: Month;
+  openingInsurance: Amount;
+  openingFund?: Amount;
+  waiver?: WaiverInput | null;
+}
+
+/** R48 : montant d'ouverture d'un membre à l'activation. */
+export interface ActivationOpening {
+  memberId: Id;
+  /** Ajouté au solde déjà présent. */
+  amount: Amount;
+  waiver?: WaiverInput | null;
+}
 
 export interface EventInput {
   label: string;
@@ -256,8 +320,10 @@ export interface EventInput {
 
 /** R39 : une ligne de reprise. */
 export interface ImportRow {
-  name: string;
+  firstName: string;
+  lastName: string;
   phone: string | null;
+  email?: string | null;
   openingInsurance: Amount;
   openingFund?: Amount;
   position?: { positionId: Id; startDate: string } | null;
@@ -315,9 +381,12 @@ export interface EventChangeApi {
 
 export interface MemberApi {
   list(): Promise<MemberView[]>;
-  add(input: { name: string; phone: string | null; joinedMonth: Month; openingInsurance: Amount; openingFund?: Amount }): Promise<Member>;
+  /** R52 : conflits d'unicité, pour l'étape Identité de l'assistant (ne lève pas d'erreur d'unicité). */
+  checkIdentity(input: IdentityFields & { exceptId?: Id }): Promise<IdentityConflict[]>;
+  /** R49 à R53 */
+  register(input: RegisterMemberInput): Promise<Member>;
   importMembers(input: { month: Month; rows: ImportRow[] }): Promise<Member[]>;
-  update(id: Id, input: { name: string; phone: string | null }): Promise<Member>;
+  update(id: Id, input: IdentityFields): Promise<Member>;
   setStatus(id: Id, status: MemberStatus): Promise<Member>;
 }
 
@@ -373,7 +442,16 @@ export interface InsuranceReportApi {
   journal(month: Month): Promise<JournalView>;
 }
 
+/** R42 à R48 */
+export interface AssociationApi {
+  get(): Promise<AssociationSettings>;
+  rename(name: string): Promise<AssociationSettings>;
+  insuranceModule(): Promise<InsuranceModuleView>;
+  activateInsurance(input: { startMonth: Month; openings: ActivationOpening[] }): Promise<AssociationSettings>;
+}
+
 export interface InsuranceApis {
+  association: AssociationApi;
   config: InsuranceConfigApi;
   events: InsurableEventApi;
   changes: EventChangeApi;

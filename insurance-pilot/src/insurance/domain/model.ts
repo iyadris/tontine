@@ -8,11 +8,35 @@ export type MemberStatus = "ACTIVE" | "INACTIVE";
 
 export interface Member {
   id: Id;
+  firstName: string;
+  lastName: string;
+  /** Nom affiché : prénom puis nom. */
   name: string;
   phone: string | null;
+  email: string | null;
   status: MemberStatus;
   joinedMonth: Month;
   createdAt: string;
+}
+
+/** R50 : ouverture sous la valeur assurable, autorisée par un valideur. */
+export interface OpeningWaiver {
+  id: Id;
+  memberId: Id;
+  authorizedById: Id;
+  reason: string;
+  /** Valeur assurable exigée et montant réellement ouvert. */
+  required: Amount;
+  opened: Amount;
+  at: string;
+}
+
+/** R42 à R48 : réglages de l'association et état du module Assurance. */
+export interface AssociationSettings {
+  name: string;
+  insuranceActive: boolean;
+  insuranceStartMonth: Month | null;
+  insuranceActivatedAt: string | null;
 }
 
 /** Poste du bureau, créé librement (R24). */

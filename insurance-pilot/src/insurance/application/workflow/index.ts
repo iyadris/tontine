@@ -1,5 +1,6 @@
 import type { InsuranceApis } from "../api";
 import { aidRequestWorkflow } from "./aids";
+import { associationWorkflow } from "./association";
 import { insuranceConfigWorkflow } from "./config";
 import type { WorkflowContext } from "./context";
 import { eventChangeWorkflow, insurableEventWorkflow } from "./events";
@@ -13,6 +14,7 @@ export type { WorkflowContext } from "./context";
 /** Assemble les ports entrants sur un contexte (UnitOfWork + Clock + Ids). */
 export function insuranceApis(ctx: WorkflowContext): InsuranceApis {
   return {
+    association: associationWorkflow(ctx),
     config: insuranceConfigWorkflow(ctx),
     events: insurableEventWorkflow(ctx),
     changes: eventChangeWorkflow(ctx),
