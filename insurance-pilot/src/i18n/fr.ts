@@ -1,6 +1,7 @@
 export const fr = {
   locale: "fr-FR",
   app: { name: "Iyadris", pilot: "Pilote", tagline: "Gestion d'association : membres, assurance et fonds de caisse" },
+  pickers: { today: "Aujourd'hui", clear: "Effacer", search: "Rechercher…", noResults: "Aucun résultat", chooseDate: "Choisir une date", chooseMonth: "Choisir un mois" },
   nav: {
     dashboard: "Tableau de bord",
     members: "Membres",
@@ -244,6 +245,13 @@ export const fr = {
     corrections: "Corrections",
   },
   events: {
+    tabEvents: "Événements",
+    tabRequests: "Demandes traitées",
+    noRequests: "Aucune demande traitée pour l'instant.",
+    change: "Changement",
+    changeTerms: "Modifier les conditions",
+    handle: "Traiter",
+    deactivate: "Désactiver l'événement",
     title: "Événements assurables",
     subtitle: "Les aides que l'association peut verser, avec leurs règles.",
     create: "Nouvel événement",
@@ -377,6 +385,12 @@ export const fr = {
     edit: "Modifier le poste",
   },
   withdrawals: {
+    balance: "Solde",
+    ceiling: "Plafond",
+    free: "Excédent libre",
+    all: "Tout",
+    after: "Reste d'excédent après retrait : {a} · solde : {b}",
+    over: "Le montant dépasse l'excédent libre ({a}).",
     title: "Retraits d'excédent",
     subtitle: "Un membre peut retirer ce qui dépasse le plafond, après validation par un membre autorisé.",
     create: "Nouvelle demande de retrait",
@@ -475,7 +489,7 @@ export const fr = {
     checklist: "Liste de contrôle",
     checks: {
       MEMBERS: { label: "Au moins 2 membres actifs", fix: "Ajouter un membre", href: "/members/new" },
-      EVENT: { label: "Au moins 1 événement assurable actif", fix: "Créer un événement", href: "/settings/events?new=1" },
+      EVENT: { label: "Au moins 1 événement assurable actif", fix: "Créer un événement", href: "/settings/insurance?event=1" },
       FUND: { label: "Le fonds de caisse est créé", fix: "Créer le fonds", href: "/settings/fund" },
       CEILING: { label: "Un plafond est défini", fix: "Définir le plafond", href: "/settings/insurance?ceiling=1" },
       VALIDATORS: { label: "Au moins 2 valideurs (poste « peut valider »)", fix: "Affecter les postes", href: "/members/positions" },

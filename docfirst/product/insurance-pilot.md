@@ -144,12 +144,11 @@ Statuts d'une demande d'aide : `PENDING` → `VALIDATED` → `PAID` (encaissée)
 | Périodes | Mois ouvert ; ouvrir la première période ou le mois suivant ; clôturer (récapitulatif puis valideur) ; rouvrir (valideur et motif) ; historique de chaque mois (R56 à R60) |
 | Historique : grille | Membres × mois (versé, solde, assurable en couleur), et la valeur assurable de chaque mois |
 | Historique : journal | Un mois donné : tout ce qui s'est passé (retraits et ouvertures du fonds compris), avec les totaux et les corrections |
-| Événements assurables | Conditions en vigueur, conditions à venir, historique des conditions ; libellé et activation modifiables ; lien « Demander une modification » (R35) |
+| Événements assurables (module Assurance) | Un seul tableau : chaque événement avec ses conditions, son statut et, sur sa ligne, la modification en attente (avant → après, « Traiter » : appliquer ou rejeter) ; « Nouvel événement » et « Demander une modification » au-dessus ; onglet « Demandes traitées » (R35 à R37, R65) |
 | Demandes d'aide | Onglets `PENDING` / `VALIDATED` / `PAID` / `REJECTED` ; valider (valideur autorisé, confirmation avec son nom), rejeter, encaisser (avec un aperçu de la photo avant de confirmer) ; badge « Reprise » pour les aides importées |
 | Fonds de caisse | Montant suggéré, versements du mois, solde par membre |
 | Rapports | Association, et membre |
-| Retraits d'excédent | Demande (membres avec excédent), onglets par statut, valider, décaisser, rejeter (R31 à R34) |
-| Modifications | Demandes de modification des événements : avant → après, éligibilité, appliquer ou rejeter (R35 à R37) |
+| Retraits d'excédent | Demande : seuls les membres avec un excédent libre, en cartes ; au choix, solde, plafond et excédent libre, montant prérempli, dépassement bloqué (R64) ; onglets par statut, valider, décaisser, rejeter (R31 à R34) |
 | Postes du bureau | Postes (« peut valider »), titulaires datés, affecter, terminer, historique (R24 à R26) |
 | Reprise des données | Onglets : membres et soldes (CSV avec poste et date), historique des cotisations (CSV), aides en cours (R39 à R41) |
 | Configuration | Historique du plafond et ajout d'une nouvelle version, montant suggéré du fonds |
@@ -314,3 +313,9 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
 ### Reprise d'une base existante
 
 - **R63.** Une base qui a déjà des cotisations prend pour **mois ouvert le dernier mois** qui en contient. Les mois d'avant ne sont plus saisissables ; la reprise des données (R40) reste possible.
+
+## 14. Retraits, événements et contrôles de saisie (décidés le 2026-12-25)
+
+- **R64.** Nouvelle demande de retrait : seuls les membres qui ont un **excédent libre** sont proposés, en cartes. L'excédent libre est l'excédent du mois (R31) moins les retraits déjà en cours du membre (R32). Au choix d'un membre, on voit son solde, le plafond et son excédent libre. Le montant est prérempli avec tout l'excédent libre, il reste modifiable, avec un bouton « Tout ». Un montant au-dessus est refusé avant l'envoi, et toujours par le serveur.
+- **R65.** Les événements assurables et leurs demandes de modification sont **un seul écran du module Assurance**. « Modifications » disparaît du menu, et Configuration › Événements aussi. La création d'un événement reste directe, sans valideur : seule la modification des conditions passe par une demande validée (R35, R36). Avant l'activation, l'événement se crée depuis la liste de contrôle de l'activation (R47). Les anciennes adresses renvoient vers le nouvel écran.
+- **R66.** Les listes déroulantes et les champs date et mois sont des **contrôles maison**, au style de l'application et identiques sur tous les navigateurs. Les listes de plus de 7 choix ont une recherche. Les dates s'ouvrent sur un calendrier, les mois sur une grille de 12 mois. Les bornes (mois minimum ou maximum) y sont grisées.

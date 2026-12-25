@@ -3,6 +3,7 @@ import type { Dict } from "./fr";
 export const en: Dict = {
   locale: "en-GB",
   app: { name: "Iyadris", pilot: "Pilot", tagline: "Association management: members, insurance and cash fund" },
+  pickers: { today: "Today", clear: "Clear", search: "Search…", noResults: "No results", chooseDate: "Pick a date", chooseMonth: "Pick a month" },
   nav: {
     dashboard: "Dashboard",
     members: "Members",
@@ -246,6 +247,13 @@ export const en: Dict = {
     corrections: "Corrections",
   },
   events: {
+    tabEvents: "Events",
+    tabRequests: "Handled requests",
+    noRequests: "No handled request yet.",
+    change: "Change",
+    changeTerms: "Change terms",
+    handle: "Handle",
+    deactivate: "Deactivate the event",
     title: "Insurable events",
     subtitle: "The aid the association can pay, with its rules.",
     create: "New event",
@@ -379,6 +387,12 @@ export const en: Dict = {
     edit: "Edit the post",
   },
   withdrawals: {
+    balance: "Balance",
+    ceiling: "Ceiling",
+    free: "Free excess",
+    all: "All",
+    after: "Excess left after withdrawal: {a} · balance: {b}",
+    over: "The amount is above the free excess ({a}).",
     title: "Excess withdrawals",
     subtitle: "A member can withdraw what exceeds the ceiling, once validated by an authorised member.",
     create: "New withdrawal request",
@@ -477,7 +491,7 @@ export const en: Dict = {
     checklist: "Checklist",
     checks: {
       MEMBERS: { label: "At least 2 active members", fix: "Add a member", href: "/members/new" },
-      EVENT: { label: "At least 1 active insurable event", fix: "Create an event", href: "/settings/events?new=1" },
+      EVENT: { label: "At least 1 active insurable event", fix: "Create an event", href: "/settings/insurance?event=1" },
       FUND: { label: "The cash fund exists", fix: "Create the fund", href: "/settings/fund" },
       CEILING: { label: "A ceiling is set", fix: "Set the ceiling", href: "/settings/insurance?ceiling=1" },
       VALIDATORS: { label: "At least 2 validators (\"can validate\" post)", fix: "Assign posts", href: "/members/positions" },

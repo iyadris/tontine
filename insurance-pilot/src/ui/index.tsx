@@ -1,9 +1,9 @@
-import clsx, { type ClassValue } from "clsx";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
-import { twMerge } from "tailwind-merge";
+import { cn, inputClass } from "./cn";
+import { DateField, MonthField, SelectField } from "./pickers";
 
-export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
+export { cn, inputClass };
 
 // ---------- Mise en page ----------
 
@@ -117,15 +117,16 @@ export function ButtonLink({ variant = "primary", className, ...rest }: Componen
   return <Link className={cn(buttonVariants[variant], className)} {...rest} />;
 }
 
-export const inputClass =
-  "min-h-11 w-full rounded-xl border border-line bg-card px-3 text-[16px] text-ink placeholder:text-mute/70 focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/20";
-
-export function Input({ className, ...rest }: ComponentProps<"input">) {
-  return <input className={cn(inputClass, className)} {...rest} />;
+/** Les champs date et mois ouvrent un calendrier maison, identique sur tous les navigateurs. */
+export function Input({ className, type, ...rest }: ComponentProps<"input">) {
+  if (type === "date") return <DateField className={className} {...rest} />;
+  if (type === "month") return <MonthField className={className} {...rest} />;
+  return <input type={type} className={cn(inputClass, className)} {...rest} />;
 }
 
-export function Select({ className, ...rest }: ComponentProps<"select">) {
-  return <select className={cn(inputClass, "pr-8", className)} {...rest} />;
+/** Liste déroulante maison : mêmes `<option>` qu'un select natif, recherche si la liste est longue. */
+export function Select(props: ComponentProps<"select">) {
+  return <SelectField {...props} />;
 }
 
 export function Textarea({ className, ...rest }: ComponentProps<"textarea">) {

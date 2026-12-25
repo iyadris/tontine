@@ -99,11 +99,11 @@ export function ValidatorForm({
 }
 
 /** Rejet avec motif, par un membre autorisé à valider (R26). */
-export function RejectForm({ d, action, id, validators }: { d: Dict; action: FormAction; id: string; validators: Validator[] }) {
+export function RejectForm({ d, action, id, validators, successHref }: { d: Dict; action: FormAction; id: string; validators: Validator[]; successHref?: string }) {
   return (
     <details>
       <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-semibold text-bad">{d.aids.reject}</summary>
-      <ActionForm action={action} className="mt-2 flex flex-col gap-2">
+      <ActionForm action={action} successHref={successHref} className="mt-2 flex flex-col gap-2">
         <input type="hidden" name="id" value={id} />
         <Select id={`rejector-${id}`} name="rejectedById" aria-label={d.aids.rejecterHint} required defaultValue="">
           <option value="" disabled>

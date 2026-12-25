@@ -75,9 +75,9 @@ export function CreateEventForm({ d, action, activeMembers, successHref }: { d: 
 }
 
 /** R35 : libellé et date d'activation seulement. */
-export function EditEventForm({ d, action, id, label, activeFrom }: { d: Dict; action: FormAction; id: string; label: string; activeFrom: string | null }) {
+export function EditEventForm({ d, action, id, label, activeFrom, successHref }: { d: Dict; action: FormAction; id: string; label: string; activeFrom: string | null; successHref?: string }) {
   return (
-    <ActionForm action={action} className="grid gap-4 sm:grid-cols-[1fr_200px_auto] sm:items-end" resetOnSuccess={false}>
+    <ActionForm action={action} successHref={successHref} className="flex flex-col gap-4" resetOnSuccess={false}>
       <input type="hidden" name="id" value={id} />
       <Field label={d.events.label}>
         <Input id={`${id}-label`} name="label" defaultValue={label} required />
@@ -85,7 +85,7 @@ export function EditEventForm({ d, action, id, label, activeFrom }: { d: Dict; a
       <Field label={`${d.events.activeFrom} (${d.common.optional})`}>
         <Input id={`${id}-activeFrom`} name="activeFrom" type="date" defaultValue={activeFrom ?? ""} />
       </Field>
-      <SubmitButton variant="ghost" className="border border-line">
+      <SubmitButton>
         <Save className="h-4 w-4" />
         {d.common.save}
       </SubmitButton>

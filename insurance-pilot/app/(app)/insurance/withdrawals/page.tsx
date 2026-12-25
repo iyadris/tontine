@@ -1,10 +1,11 @@
-import { Banknote, Inbox, Plus, Send, Wallet } from "lucide-react";
+import { Banknote, Inbox, Plus, Wallet } from "lucide-react";
 import type { WithdrawalView } from "@/insurance/application/api";
 import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
-import { ButtonLink, EmptyState, Field, Input, PageHeader, pickTab, Select, SlideOver, StatusTabs } from "@/ui";
+import { ActionForm, SubmitButton } from "@/ui/client";
+import { WithdrawalForm } from "./withdrawal-form";
+import { ButtonLink, EmptyState, PageHeader, pickTab, SlideOver, StatusTabs } from "@/ui";
 import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom, type Validator } from "@/ui/validators";
 import { createWithdrawal, payWithdrawal, rejectWithdrawal, validateWithdrawal } from "@app/actions";
@@ -20,7 +21,12 @@ export default async function WithdrawalsPage({ searchParams }: { searchParams: 
   const api = await insurance();
   const [withdrawals, members, config] = await Promise.all([api.withdrawals.list(), api.members.list(), api.config.get()]);
   const active = members.filter((m) => m.status === "ACTIVE");
-  const withExcess = active.filter((m) => m.excess > 0);
+  // R32 : l'excédent libre retire les retraits déjà en cours du membre.
+  const reserved = (id: string) => withdrawals.filter((w) => w.memberId === id && (w.status === "PENDING" || w.status === "VALIDATED")).reduce((s, w) => s + w.amount, 0);
+  const withExcess = active
+    .map((m) => ({ id: m.id, name: m.name, balance: m.balance, available: Math.max(0, m.excess - reserved(m.id)) }))
+    .filter((m) => m.available > 0)
+    .sort((a, b) => b.available - a.available);
   const validators = validatorsFrom(active);
   const list = withdrawals.filter((w) => w.status === tab);
 
@@ -61,30 +67,7 @@ export default async function WithdrawalsPage({ searchParams }: { searchParams: 
           {withExcess.length === 0 ? (
             <p className="text-sm text-mute">{fmt(d.withdrawals.noExcess, { c: money(d, config.currentCeiling) })}</p>
           ) : (
-            <ActionForm action={createWithdrawal} successHref="/insurance/withdrawals?tab=PENDING" className="flex flex-col gap-4">
-              <Field label={d.withdrawals.member}>
-                <Select id="withdrawal-member" name="memberId" required defaultValue={withExcess.some((m) => m.id === sp.member) ? sp.member : ""}>
-                  <option value="" disabled>
-                    {d.withdrawals.chooseMember}
-                  </option>
-                  {withExcess.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} · {fmt(d.withdrawals.available, { a: money(d, m.excess) })}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={d.common.amount}>
-                <AmountInput id="withdrawal-amount" name="amount" required />
-              </Field>
-              <Field label={`${d.withdrawals.note} (${d.common.optional})`}>
-                <Input id="withdrawal-note" name="note" />
-              </Field>
-              <SubmitButton>
-                <Send className="h-4 w-4" />
-                {d.aids.submit}
-              </SubmitButton>
-            </ActionForm>
+            <WithdrawalForm d={d} action={createWithdrawal} members={withExcess} ceiling={config.currentCeiling} initialId={sp.member} successHref="/insurance/withdrawals?tab=PENDING" />
           )}
         </SlideOver>
       )}

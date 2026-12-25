@@ -76,7 +76,7 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
           {usable.length === 0 ? (
             <div className="flex flex-col items-start gap-3">
               <p className="text-sm text-mute">{d.aids.noEvents}</p>
-              <ButtonLink href="/settings/events" variant="soft">
+              <ButtonLink href="/insurance/events?new=1" variant="soft">
                 {d.events.create}
               </ButtonLink>
             </div>

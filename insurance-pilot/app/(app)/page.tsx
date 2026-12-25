@@ -22,7 +22,7 @@ export default async function HomePage() {
     ? [
         { href: "/insurance/aids", label: d.nav.aids, n: dashboard.pendingCount + dashboard.validatedCount, icon: <HandCoins className="h-4 w-4" /> },
         { href: "/insurance/withdrawals", label: d.nav.withdrawals, n: dashboard.openWithdrawals, icon: <Wallet className="h-4 w-4" /> },
-        { href: "/insurance/changes", label: d.nav.changes, n: dashboard.pendingChanges, icon: <FilePenLine className="h-4 w-4" /> },
+        { href: "/insurance/events", label: d.nav.changes, n: dashboard.pendingChanges, icon: <FilePenLine className="h-4 w-4" /> },
       ]
     : [];
 

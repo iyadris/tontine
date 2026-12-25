@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, CalendarRange, FilePenLine, HandCoins, LayoutDashboard, ShieldCheck, ShieldOff, Wallet, WalletCards } from "lucide-react";
+import { ArrowRight, BarChart3, CalendarRange, HandCoins, LayoutDashboard, ShieldCheck, ShieldOff, Sparkles, Wallet, WalletCards } from "lucide-react";
 import type { ReactNode } from "react";
 import { getDict } from "@/i18n";
 import { insurance } from "@/server/container";
@@ -19,7 +19,7 @@ export default async function InsuranceLayout({ children }: { children: ReactNod
         { href: "/insurance/entries", label: d.nav.entries, icon: <WalletCards className={i} /> },
         { href: "/insurance/aids", label: d.nav.aids, icon: <HandCoins className={i} /> },
         { href: "/insurance/withdrawals", label: d.nav.withdrawals, icon: <Wallet className={i} /> },
-        { href: "/insurance/changes", label: d.nav.changes, icon: <FilePenLine className={i} /> },
+        { href: "/insurance/events", label: d.nav.events, icon: <Sparkles className={i} /> },
         { href: "/insurance/history", label: d.nav.history, icon: <CalendarRange className={i} /> },
         { href: "/insurance/reports", label: d.nav.reports, icon: <BarChart3 className={i} /> },
       ]}

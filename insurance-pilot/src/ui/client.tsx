@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { buttonVariants, cn, inputClass } from "./index";
+import { cn, inputClass } from "./cn";
+import { buttonVariants } from "./index";
 
 export type ActionResult = { ok: boolean; message: string; at: number } | null;
 export type FormAction = (prev: ActionResult, data: FormData) => Promise<ActionResult>;
@@ -57,16 +58,18 @@ export function SubmitButton({
   className,
   name,
   value,
+  disabled,
 }: {
   children: ReactNode;
   variant?: keyof typeof buttonVariants;
   className?: string;
   name?: string;
   value?: string;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" name={name} value={value} disabled={pending} className={cn(buttonVariants[variant], className)}>
+    <button type="submit" name={name} value={value} disabled={pending || disabled} className={cn(buttonVariants[variant], className)}>
       {pending && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
     </button>

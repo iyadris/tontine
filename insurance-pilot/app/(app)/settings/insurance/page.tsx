@@ -7,13 +7,14 @@ import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { Badge, ButtonLink, Card, CardTitle, Field, Input, PageHeader, SlideOver, cn } from "@/ui";
 import { validatorsFrom } from "@/ui/validators";
-import { setCeiling } from "@app/actions";
+import { createEvent, setCeiling } from "@app/actions";
+import { CreateEventForm } from "@app/(app)/insurance/events/event-form";
 import { ActivationForm } from "./activation-form";
 
 export const dynamic = "force-dynamic";
 
 /** R47, R48 : liste de contrôle, montants d'ouverture, activation ; plafond (R5). */
-export default async function InsuranceSettingsPage({ searchParams }: { searchParams: Promise<{ ceiling?: string; activated?: string }> }) {
+export default async function InsuranceSettingsPage({ searchParams }: { searchParams: Promise<{ ceiling?: string; activated?: string; event?: string }> }) {
   const sp = await searchParams;
   const d = await getDict();
   const api = await insurance();
@@ -95,7 +96,7 @@ export default async function InsuranceSettingsPage({ searchParams }: { searchPa
                         </span>
                         <span className="tabular text-sm text-mute">{fmt(d.activation.count, { c: c.current, r: c.required })}</span>
                         {!c.ok && (
-                          <Link href={text.href} className="text-sm font-bold text-primary hover:underline">
+                          <Link href={text.href} scroll={false} className="text-sm font-bold text-primary hover:underline">
                             {text.fix} →
                           </Link>
                         )}
@@ -176,6 +177,13 @@ export default async function InsuranceSettingsPage({ searchParams }: { searchPa
               {d.common.save}
             </SubmitButton>
           </ActionForm>
+        </SlideOver>
+      )}
+
+      {/* R47 point 2 : avant l'activation, on crée l'événement sans quitter la liste de contrôle. */}
+      {sp.event === "1" && (
+        <SlideOver title={d.events.create} subtitle={d.events.termsHint} closeHref="/settings/insurance" closeLabel={d.lists.close}>
+          <CreateEventForm d={d} action={createEvent} activeMembers={members.filter((m) => m.status === "ACTIVE").length} successHref="/settings/insurance" />
         </SlideOver>
       )}
     </>
