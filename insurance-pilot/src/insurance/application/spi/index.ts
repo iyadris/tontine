@@ -25,6 +25,8 @@ export interface MemberRepository {
   list(): Promise<Member[]>;
   get(id: Id): Promise<Member | null>;
   save(member: Member): Promise<void>;
+  /** R71 : supprime le membre et tout ce qui lui appartient (mouvements, aides, retraits, postes, exceptions). */
+  purge(id: Id): Promise<void>;
 }
 
 export interface PositionRepository {

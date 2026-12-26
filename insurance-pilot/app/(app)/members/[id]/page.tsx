@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRightLeft, CheckCircle2, Mail, Phone, PiggyBank, Save, ShieldAlert, ShieldCheck, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, CheckCircle2, Mail, Phone, PiggyBank, Save, ShieldAlert, ShieldCheck, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { notFound } from "next/navigation";
 import { DomainError } from "@/insurance/domain/errors";
 import { monthOf } from "@/insurance/domain/month";
@@ -7,7 +7,9 @@ import { dateLabel, fmt, money, monthLabel, phoneLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { Avatar, Badge, Button, ButtonLink, Card, CardTitle, Field, Input, Stat, Table, Tabs, pickTab, td, th } from "@/ui";
-import { setMemberStatus, transferFund, updateMember } from "@app/actions";
+import { deleteMember, setMemberStatus, transferFund, updateMember } from "@app/actions";
+import { ValidatorForm } from "@/ui/validator-form";
+import { validatorsFrom } from "@/ui/validators";
 
 export const dynamic = "force-dynamic";
 
@@ -311,6 +313,43 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
           </ActionForm>
         </Card>
       )}
+
+      {tab === "identity" && <DangerZone id={m.id} />}
     </>
   );
+
+  /** R71 : suppression définitive, après avoir vu ce qu'elle emporte ; nom tapé et valideur. */
+  async function DangerZone({ id }: { id: string }) {
+    const [preview, members] = await Promise.all([api.members.deletionPreview(id), api.members.list()]);
+    const c = preview.counts;
+    return (
+      <Card className="mt-6 max-w-2xl border-[color-mix(in_srgb,var(--bad)_35%,transparent)]">
+        <CardTitle hint={d.deletion.hint}>
+          <span className="flex items-center gap-2 text-bad">
+            <Trash2 className="h-4 w-4" />
+            {d.deletion.title}
+          </span>
+        </CardTitle>
+        <p className="mb-3 text-sm">{fmt(d.deletion.counts, { i: c.insurance, f: c.fund, a: c.aids, w: c.withdrawals, p: c.positions })}</p>
+        {preview.blockedBy ? (
+          <p className="rounded-xl bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] px-3 py-2 text-sm font-medium text-bad">{d.deletion.blocked[preview.blockedBy]}</p>
+        ) : (
+          <ValidatorForm
+            d={d}
+            action={deleteMember}
+            id={id}
+            validators={validatorsFrom(members.filter((x) => x.status === "ACTIVE")).filter((v) => v.id !== id)}
+            confirmPrefix={d.deletion.confirm}
+            submitLabel={d.deletion.submit}
+            icon={<Trash2 className="h-4 w-4" />}
+            successHref="/members"
+          >
+            <Field label={fmt(d.deletion.typeName, { name: preview.name })}>
+              <Input id="delete-name" name="confirmName" autoComplete="off" required placeholder={preview.name} />
+            </Field>
+          </ValidatorForm>
+        )}
+      </Card>
+    );
+  }
 }

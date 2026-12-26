@@ -177,6 +177,17 @@ export async function updateMember(_: ActionResult, fd: FormData) {
   });
 }
 
+export async function deleteMember(_: ActionResult, fd: FormData) {
+  if (!fd.get("confirm")) return { ok: false, message: (await getDict()).aids.confirmRequired, at: Date.now() };
+  const result = await run(async () => {
+    await (await insurance()).members.remove(str(fd, "id"), { validatorId: str(fd, "validatorId"), confirmName: str(fd, "confirmName") });
+    return (await getDict()).deletion.done;
+  });
+  // La fiche n'existe plus : on quitte la page côté serveur avant qu'elle ne se re-rende en 404.
+  if (result?.ok) redirect("/members");
+  return result;
+}
+
 export async function setMemberStatus(fd: FormData) {
   await (await insurance()).members.setStatus(str(fd, "id"), str(fd, "status") as MemberStatus);
   revalidatePath("/", "layout");

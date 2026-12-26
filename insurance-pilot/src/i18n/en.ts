@@ -29,6 +29,19 @@ export const en: Dict = {
     after: "After",
     previewHint: "Insurable value = ceiling − shares of aids in progress.",
   },
+  deletion: {
+    title: "Delete permanently",
+    hint: "Irreversible: the member and their whole history disappear. To keep the history, deactivate them instead.",
+    counts: "Will be deleted: {i} insurance line(s), {f} fund line(s), {a} aid request(s), {w} withdrawal(s), {p} position(s).",
+    typeName: "Type “{name}” to confirm",
+    confirm: "I confirm the permanent deletion, validated by ",
+    submit: "Delete permanently",
+    done: "Member deleted.",
+    blocked: {
+      VALIDATED_FOR_OTHERS: "Not possible: this member validated or rejected operations for other members. Deactivate them to keep the trail.",
+      PAID_AID_BENEFICIARY: "Not possible: this member received a paid aid, deducted from the other members. Deactivate them to keep the trail.",
+    },
+  },
   nav: {
     ceiling: "Insurance ceiling",
     dashboard: "Dashboard",
@@ -678,6 +691,8 @@ export const en: Dict = {
     CEILING_BACKDATED: "A ceiling cannot be backdated ({month}).",
     EVENT_LABEL_TAKEN: "An event called “{label}” already exists.",
     EVENT_NOT_USABLE: "“{label}” is not active on that date.",
+    MEMBER_DELETE_BLOCKED: "{name} cannot be permanently deleted: deactivate them instead.",
+    DELETE_NAME_MISMATCH: "The typed name does not match “{name}”.",
     MEMBER_INACTIVE: "{name} is inactive.",
     MEMBER_NOT_ASSURABLE: "Beneficiary not assurable: balance {balance}, assurable value {value}.",
     VALIDATOR_IS_BENEFICIARY: "The validator cannot be the beneficiary.",

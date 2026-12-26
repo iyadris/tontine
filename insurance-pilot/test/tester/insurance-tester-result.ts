@@ -212,6 +212,10 @@ export class InsuranceTesterResult {
     return this;
   }
 
+  aidsCount() {
+    return this.s.aids.length;
+  }
+
   memberCount(n: number) {
     expect(this.s.members).toHaveLength(n);
     return this;

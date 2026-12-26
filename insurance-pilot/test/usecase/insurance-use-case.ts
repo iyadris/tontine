@@ -1004,5 +1004,36 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.activateInsurance("2026-02", { "Amina Ndiaye": 50_000, "Paul Tchoua": 50_000 });
       (await tester.result()).insuranceActive(true, "2026-02").periods({ open: "2026-02", closed: [] });
     });
+
+    // ---------- Suppression définitive (R71) ----------
+
+    it("INS-58 un membre se supprime définitivement avec tout son historique, nom tapé et valideur ; jamais s'il a validé pour un autre ou reçu une aide encaissée (R71)", async () => {
+      // GIVEN Joseph a cotisé et a une demande d'aide en attente ; Amina a reçu une aide encaissée, validée par Paul
+      await tester.ceiling("2026-01", 10_000);
+      await tester.members(["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga", "Joseph Kamga"], 10_000);
+      await tester.roles({ "Paul Tchoua": "TREASURER", "Clarisse Mbarga": "AUDITOR" });
+      await tester.event("Décès", { amount: 40_000, delay: 1 });
+      await tester.openPeriod("2026-01");
+      await tester.contribute("2026-01", "Joseph Kamga", { insurance: 2_000 });
+      await tester.requestAid("Décès", "Joseph Kamga");
+      await tester.paidAid("Décès", "Amina Ndiaye", "Paul Tchoua");
+      expect(await tester.deletionPreview("Joseph Kamga")).toMatchObject({ blockedBy: null, counts: { insurance: 3, aids: 1 } });
+
+      // WHEN / THEN : mauvais nom, le membre lui-même, un non-valideur
+      await tester.expectError("DELETE_NAME_MISMATCH", () => tester.deleteMember("Joseph Kamga", "Clarisse Mbarga", "Joseph"));
+      await tester.expectError("VALIDATOR_IS_BENEFICIARY", () => tester.deleteMember("Joseph Kamga", "Joseph Kamga"));
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.deleteMember("Joseph Kamga", "Amina Ndiaye"));
+
+      // WHEN Clarisse confirme (accents et espaces ignorés)
+      await tester.deleteMember("Joseph Kamga", "Clarisse Mbarga", "  joseph   KAMGA ");
+      const after = await tester.result();
+      after.memberCount(3);
+      expect(after.aidsCount()).toBe(1);
+
+      // THEN Amina (aide encaissée) et Paul (a validé pour Amina) ne se suppriment pas
+      expect((await tester.deletionPreview("Amina Ndiaye")).blockedBy).toBe("PAID_AID_BENEFICIARY");
+      expect((await tester.deletionPreview("Paul Tchoua")).blockedBy).toBe("VALIDATED_FOR_OTHERS");
+      await tester.expectError("MEMBER_DELETE_BLOCKED", () => tester.deleteMember("Amina Ndiaye", "Clarisse Mbarga"));
+    });
   });
 }

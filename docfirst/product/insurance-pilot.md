@@ -330,3 +330,10 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
 - **R69.** Dans la Saisie du mois, chaque membre affiche son **solde assurance** : **vert** s'il atteint la valeur assurable en cours, **rouge** sinon, avec le manque. Le montant saisi dans le mois reste affiché à côté, sans couleur.
 - **R70.** La grille de l'Historique montre une **fenêtre de 6 mois**. Par défaut, elle se termine au mois ouvert. Les flèches la décalent d'un mois.
 
+
+## 16. Suppression définitive d'un membre (décidée le 2026-12-25)
+
+- **R71.** Un membre peut être **supprimé définitivement**, avec tout son historique : mouvements assurance et fonds, correctifs, retraits, demandes d'aide, positions et dérogations.
+  - La suppression est **refusée** si le membre a validé ou rejeté une opération pour un autre membre, s'il a autorisé la dérogation d'un autre membre, ou s'il a reçu une aide payée. Dans ces cas, on le désactive.
+  - Pour confirmer, il faut **taper le nom du membre** et choisir un **valideur** (président, trésorier ou commissaire aux comptes, autre que le membre). La case de confirmation reste obligatoire.
+  - La zone se trouve dans l'onglet Identité de la fiche membre. Elle indique ce qui sera effacé.

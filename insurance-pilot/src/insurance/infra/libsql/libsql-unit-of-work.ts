@@ -54,6 +54,12 @@ function repositories(db: Executor): Repositories {
           args: [m.id, m.name, m.firstName, m.lastName, m.email, m.phone, m.status, m.joinedMonth, m.createdAt],
         });
       },
+      purge: async (id) => {
+        // Les tables qui renvoient au membre d'abord, le membre en dernier (clés étrangères).
+        for (const table of ["insurance_movement", "fund_movement", "correction", "withdrawal", "aid_request", "position_assignment", "opening_waiver"])
+          await db.execute({ sql: `DELETE FROM ${table} WHERE member_id = ?`, args: [id] });
+        await db.execute({ sql: "DELETE FROM member WHERE id = ?", args: [id] });
+      },
     },
     positions: {
       list: () => all("SELECT * FROM position", RowConverter.position),

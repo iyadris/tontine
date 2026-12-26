@@ -208,6 +208,15 @@ export abstract class InsuranceTester {
     }
   }
 
+  /** R71 : suppression définitive, nom tapé (par défaut le bon) et valideur. */
+  async deleteMember(name: string, validator: string, confirmName = name) {
+    await this.apis.members.remove(this.id(name), { validatorId: this.id(validator), confirmName });
+  }
+
+  async deletionPreview(name: string) {
+    return this.apis.members.deletionPreview(this.id(name));
+  }
+
   async deactivate(name: string) {
     await this.apis.members.setStatus(this.id(name), "INACTIVE");
   }

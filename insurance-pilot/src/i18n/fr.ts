@@ -27,6 +27,19 @@ export const fr = {
     after: "Après",
     previewHint: "Valeur assurable = plafond − parts des aides en cours.",
   },
+  deletion: {
+    title: "Supprimer définitivement",
+    hint: "Irréversible : le membre et tout son historique disparaissent. Pour garder l'historique, désactivez-le plutôt.",
+    counts: "Seront supprimés : {i} ligne(s) d'assurance, {f} ligne(s) de fonds, {a} demande(s) d'aide, {w} retrait(s), {p} poste(s).",
+    typeName: "Tapez « {name} » pour confirmer",
+    confirm: "Je confirme la suppression définitive, validée par ",
+    submit: "Supprimer définitivement",
+    done: "Membre supprimé.",
+    blocked: {
+      VALIDATED_FOR_OTHERS: "Impossible : ce membre a validé ou rejeté des opérations pour d'autres membres. Désactivez-le pour garder la trace.",
+      PAID_AID_BENEFICIARY: "Impossible : ce membre a reçu une aide encaissée, déduite aux autres membres. Désactivez-le pour garder la trace.",
+    },
+  },
   nav: {
     ceiling: "Plafond d'assurance",
     dashboard: "Tableau de bord",
@@ -676,6 +689,8 @@ export const fr = {
     CEILING_BACKDATED: "On ne peut pas antidater un plafond ({month}).",
     EVENT_LABEL_TAKEN: "Un événement « {label} » existe déjà.",
     EVENT_NOT_USABLE: "« {label} » n'est pas actif à cette date.",
+    MEMBER_DELETE_BLOCKED: "{name} ne peut pas être supprimé définitivement : désactivez-le.",
+    DELETE_NAME_MISMATCH: "Le nom tapé ne correspond pas à « {name} ».",
     MEMBER_INACTIVE: "{name} est inactif.",
     MEMBER_NOT_ASSURABLE: "Bénéficiaire non assurable : solde {balance}, valeur assurable {value}.",
     VALIDATOR_IS_BENEFICIARY: "Le valideur ne peut pas être le bénéficiaire.",

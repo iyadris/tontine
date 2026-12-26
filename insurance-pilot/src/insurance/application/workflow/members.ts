@@ -4,7 +4,7 @@ import { assertUnique, identityConflicts, identityOf, type Identity } from "../.
 import type { Month } from "../../domain/month";
 import { assertOpen, assurableValueAt, fundBalance, fundNeverNegative, periodsOverlap, remainingOf } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
-import type { ContributionApi, EntryLine, HistoryRow, MemberApi, MonthEntry, WaiverInput } from "../api";
+import type { ContributionApi, DeletionPreview, EntryLine, HistoryRow, MemberApi, MonthEntry, WaiverInput } from "../api";
 import type { Repositories } from "../spi";
 import { activeMember, assertValidator, currentMonth, loadSettings, mustGet, nowIso, today, type WorkflowContext } from "./context";
 import { loadPeriods } from "./periods";
@@ -128,7 +128,20 @@ export function memberWorkflow(ctx: WorkflowContext): MemberApi {
         return updated;
       }),
 
-    // Pas de suppression : désactivation / réactivation.
+    deletionPreview: (id) => ctx.uow.read((r) => deletionPreview(r, id)),
+
+    // R71 : suppression définitive, nom tapé, confirmée par un valideur (jamais le membre lui-même).
+    remove: (id, { validatorId, confirmName }) =>
+      ctx.uow.write(async (r) => {
+        const preview = await deletionPreview(r, id);
+        if (preview.blockedBy) fail("MEMBER_DELETE_BLOCKED", { name: preview.name, reason: preview.blockedBy });
+        const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+        if (norm(confirmName) !== norm(preview.name)) fail("DELETE_NAME_MISMATCH", { name: preview.name });
+        await assertValidator(ctx, r, validatorId, id);
+        await r.members.purge(id);
+      }),
+
+    // Désactivation / réactivation : le membre reste dans l'historique.
     setStatus: (id, status) =>
       ctx.uow.write(async (r) => {
         const m = await mustGet(r.members.get(id), "member", id);
@@ -136,6 +149,44 @@ export function memberWorkflow(ctx: WorkflowContext): MemberApi {
         await r.members.save(updated);
         return updated;
       }),
+  };
+}
+
+/**
+ * R71 : on refuse si le membre a validé ou rejeté pour un autre (aides, retraits, modifications,
+ * périodes, exceptions), ou s'il a reçu une aide encaissée (les autres ont été déduits pour lui).
+ */
+async function deletionPreview(r: Repositories, id: string): Promise<DeletionPreview> {
+  const m = await mustGet(r.members.get(id), "member", id);
+  const [ins, fund, aids, withdrawals, assignments, changes, periods, waivers] = await Promise.all([
+    r.insuranceMovements.list({ memberId: id }),
+    r.fundMovements.list({ memberId: id }),
+    r.aids.list(),
+    r.withdrawals.list(),
+    r.assignments.list(),
+    r.changeRequests.list(),
+    r.periods.list(),
+    r.waivers.list(),
+  ]);
+  const actedFor = (x: { memberId: string; validatorId: string | null; rejectedById: string | null }) => x.memberId !== id && (x.validatorId === id || x.rejectedById === id);
+  const validated =
+    aids.some(actedFor) ||
+    withdrawals.some(actedFor) ||
+    changes.some((q) => q.validatorId === id || q.rejectedById === id) ||
+    periods.some((p) => p.byId === id) ||
+    waivers.some((w) => w.authorizedById === id && w.memberId !== id);
+  const paidAid = aids.some((a) => a.memberId === id && a.status === "PAID");
+  return {
+    memberId: id,
+    name: m.name,
+    counts: {
+      insurance: ins.length,
+      fund: fund.length,
+      aids: aids.filter((a) => a.memberId === id).length,
+      withdrawals: withdrawals.filter((w) => w.memberId === id).length,
+      positions: assignments.filter((a) => a.memberId === id).length,
+    },
+    blockedBy: validated ? "VALIDATED_FOR_OTHERS" : paidAid ? "PAID_AID_BENEFICIARY" : null,
   };
 }
 

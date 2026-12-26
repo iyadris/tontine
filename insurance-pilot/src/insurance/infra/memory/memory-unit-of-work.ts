@@ -96,7 +96,19 @@ function repositories(s: State): Repositories {
       list: async () => copy(s.waivers),
       add: async (w) => void s.waivers.push(copy(w)),
     },
-    members: entity(() => s.members),
+    members: {
+      ...entity(() => s.members),
+      purge: async (id) => {
+        s.insuranceMovements = s.insuranceMovements.filter((m) => m.memberId !== id);
+        s.fundMovements = s.fundMovements.filter((m) => m.memberId !== id);
+        s.corrections = s.corrections.filter((c) => c.memberId !== id);
+        s.withdrawals = s.withdrawals.filter((w) => w.memberId !== id);
+        s.aids = s.aids.filter((a) => a.memberId !== id);
+        s.assignments = s.assignments.filter((a) => a.memberId !== id);
+        s.waivers = s.waivers.filter((w) => w.memberId !== id);
+        s.members = s.members.filter((m) => m.id !== id);
+      },
+    },
     positions: {
       ...entity(() => s.positions),
       findByLabel: async (label) => copy(s.positions.find((p) => p.label.toLowerCase() === label.toLowerCase()) ?? null),

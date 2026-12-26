@@ -424,6 +424,19 @@ export interface MemberApi {
   importMembers(input: { month: Month; rows: ImportRow[] }): Promise<Member[]>;
   update(id: Id, input: IdentityFields): Promise<Member>;
   setStatus(id: Id, status: MemberStatus): Promise<Member>;
+  /** R71 : ce que la suppression définitive emporterait, et ce qui l'empêche. */
+  deletionPreview(id: Id): Promise<DeletionPreview>;
+  /** R71 : suppression définitive, nom tapé et confirmée par un valideur. */
+  remove(id: Id, input: { validatorId: Id; confirmName: string }): Promise<void>;
+}
+
+export type DeletionBlock = "VALIDATED_FOR_OTHERS" | "PAID_AID_BENEFICIARY";
+
+export interface DeletionPreview {
+  memberId: Id;
+  name: string;
+  counts: { insurance: number; fund: number; aids: number; withdrawals: number; positions: number };
+  blockedBy: DeletionBlock | null;
 }
 
 /** R24, R25 */
