@@ -3,7 +3,7 @@ import type {
   AssociationSettings,
   OpeningWaiver,
   CashFund,
-  CeilingVersion,
+  EventStatusChange,
   Correction,
   EventChangeRequest,
   EventTermsVersion,
@@ -40,10 +40,10 @@ export interface AssignmentRepository {
   save(assignment: PositionAssignment): Promise<void>;
 }
 
-export interface CeilingRepository {
-  list(): Promise<CeilingVersion[]>;
-  /** Remplace la version du même mois d'effet s'il en existe une. */
-  save(version: CeilingVersion): Promise<void>;
+/** R67 : activations et désactivations datées, jamais modifiées. */
+export interface EventStatusRepository {
+  list(): Promise<EventStatusChange[]>;
+  add(change: EventStatusChange): Promise<void>;
 }
 
 export interface InsurableEventRepository {
@@ -127,7 +127,7 @@ export interface Repositories {
   members: MemberRepository;
   positions: PositionRepository;
   assignments: AssignmentRepository;
-  ceilings: CeilingRepository;
+  eventStatuses: EventStatusRepository;
   events: InsurableEventRepository;
   eventTerms: EventTermsRepository;
   changeRequests: EventChangeRequestRepository;

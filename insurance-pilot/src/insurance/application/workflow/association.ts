@@ -4,17 +4,16 @@ import { assurableValueAt, canValidateOn, ceilingAt, insuranceBalance } from "..
 import { InsuranceValidator } from "../../domain/validator";
 import type { AssociationApi, ReadinessCheck } from "../api";
 import type { Repositories } from "../spi";
-import { currentMonth, loadSettings, nowIso, today, type WorkflowContext } from "./context";
+import { ceilingSource, currentMonth, loadSettings, nowIso, today, type WorkflowContext } from "./context";
 import { openingWaiver } from "./members";
 import { loadPeriods, openPeriod } from "./periods";
 
 /** R47, points 1 à 5 : ce qui doit exister avant de saisir les montants d'ouverture. */
 async function readiness(ctx: WorkflowContext, r: Repositories): Promise<ReadinessCheck[]> {
-  const [members, events, fund, ceilings, assignments, positions] = await Promise.all([
+  const [members, events, fund, assignments, positions] = await Promise.all([
     r.members.list(),
     r.events.list(),
     r.fund.get(),
-    r.ceilings.list(),
     r.assignments.list(),
     r.positions.list(),
   ]);
@@ -24,7 +23,6 @@ async function readiness(ctx: WorkflowContext, r: Repositories): Promise<Readine
     { key: "MEMBERS", ok: active.length >= 2, current: active.length, required: 2 },
     { key: "EVENT", ok: events.some((e) => e.status === "ACTIVE"), current: events.filter((e) => e.status === "ACTIVE").length, required: 1 },
     { key: "FUND", ok: fund !== null, current: fund ? 1 : 0, required: 1 },
-    { key: "CEILING", ok: ceilings.length > 0, current: ceilings.length, required: 1 },
     { key: "VALIDATORS", ok: validators.length >= 2, current: validators.length, required: 2 },
   ];
 }
@@ -64,7 +62,7 @@ export function associationWorkflow(ctx: WorkflowContext): AssociationApi {
         InsuranceValidator.notFuture(startMonth, currentMonth(ctx));
         const missing = (await readiness(ctx, r)).find((c) => !c.ok);
         if (missing) fail("INSURANCE_NOT_READY", { key: missing.key });
-        const [ceilings, aids, members, movements] = await Promise.all([r.ceilings.list(), r.aids.list(), r.members.list(), r.insuranceMovements.list()]);
+        const [ceilings, aids, members, movements] = await Promise.all([ceilingSource(r), r.aids.list(), r.members.list(), r.insuranceMovements.list()]);
         if (ceilingAt(ceilings, startMonth) === 0) fail("INSURANCE_NOT_READY", { key: "CEILING" });
         // R61 : le mois de démarrage est le mois ouvert ; sans mois ouvert, l'activation l'ouvre.
         const periods = await loadPeriods(r);

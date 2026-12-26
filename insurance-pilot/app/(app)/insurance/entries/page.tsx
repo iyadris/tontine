@@ -19,6 +19,9 @@ interface Group {
   lines: EntryLine[];
   insurance: number;
   fund: number;
+  /** Solde assurance aujourd'hui, et ce qui manque pour atteindre la valeur assurable en cours (R4). */
+  balance: number;
+  missing: number;
 }
 
 /** R56 à R58, R62 : la saisie du mois, regroupée par membre ; nouvelle saisie et correctifs en panneau. */
@@ -45,7 +48,7 @@ export default async function EntriesPage({
     .map((m) => {
       const own = lines.filter((l) => l.memberId === m.id);
       const sum = (ledger: EntryLine["ledger"]) => own.filter((l) => l.ledger === ledger).reduce((s, l) => s + l.amount, 0);
-      return { memberId: m.id, name: m.name, lines: own, insurance: sum("INSURANCE"), fund: sum("FUND") };
+      return { memberId: m.id, name: m.name, lines: own, insurance: sum("INSURANCE"), fund: sum("FUND"), balance: m.balance, missing: m.missing };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
   const paid = groups.filter((g) => g.lines.length > 0);
@@ -93,6 +96,17 @@ export default async function EntriesPage({
             <Total label={d.entries.fund} value={fund ? money(d, total("FUND")) : "—"} />
             <Total label={d.entries.totalMonth} value={fmt(d.entries.paidCount, { n: paid.length, t: groups.length })} />
           </div>
+          <p className="-mt-2 mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-mute">
+            <span>{fmt(d.entries.balanceLegend, { v: money(d, config.assurableValue) })}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-ok" />
+              {d.entries.covered}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-bad" />
+              {d.entries.notCovered}
+            </span>
+          </p>
           <Toolbar right={fmt(d.lists.count, { n: shown.length })}>
             <Segmented
               items={FILTERS.map((f) => ({
@@ -248,8 +262,13 @@ function LineBadges({ d, l }: { d: Dict; l: EntryLine }) {
 /** Une ligne par membre ; déroulée, ses saisies du mois, chaque correctif sous la ligne qu'il corrige. */
 function MemberGroup({ d, g, hasFund, canEdit, base }: { d: Dict; g: Group; hasFund: boolean; canEdit: boolean; base: string }) {
   const amounts = (
-    <div className="tabular ml-8 flex flex-1 items-center gap-5 text-sm sm:ml-0 sm:flex-none sm:gap-8">
-      <Amount label={d.entries.ledger.INSURANCE} value={g.lines.some((l) => l.ledger === "INSURANCE") ? money(d, g.insurance) : "—"} />
+    <div className="tabular ml-8 flex flex-1 flex-wrap items-center gap-x-5 gap-y-2 text-sm sm:ml-0 sm:flex-none sm:flex-nowrap sm:gap-8">
+      <div className="min-w-24 text-right" title={g.missing > 0 ? fmt(d.entries.missing, { a: money(d, g.missing) }) : d.entries.covered}>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">{d.entries.balance}</div>
+        <div className={`font-bold ${g.missing > 0 ? "text-bad" : "text-ok"}`}>{money(d, g.balance)}</div>
+        {g.missing > 0 && <div className="text-[11px] font-medium text-bad">{fmt(d.entries.missing, { a: money(d, g.missing) })}</div>}
+      </div>
+      <Amount label={d.entries.monthInsurance} value={g.lines.some((l) => l.ledger === "INSURANCE") ? money(d, g.insurance) : "—"} />
       {hasFund && <Amount label={d.entries.ledger.FUND} value={g.lines.some((l) => l.ledger === "FUND") ? money(d, g.fund) : "—"} />}
     </div>
   );

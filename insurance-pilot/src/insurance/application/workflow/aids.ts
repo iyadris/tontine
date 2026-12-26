@@ -5,7 +5,7 @@ import { assurableValueAt, computePayout, insuranceBalance, isAssurable, isEvent
 import { InsuranceValidator } from "../../domain/validator";
 import type { AidRequestApi } from "../api";
 import type { Repositories } from "../spi";
-import { activeMember, activeMembers, assertValidator, currentMonth, mustGet, nowIso, today, type WorkflowContext } from "./context";
+import { ceilingSource, activeMember, activeMembers, assertValidator, currentMonth, mustGet, nowIso, today, type WorkflowContext } from "./context";
 import { loadAidViews } from "./views";
 
 function assertOpen(aid: AidRequest) {
@@ -71,7 +71,7 @@ export function aidRequestWorkflow(ctx: WorkflowContext): AidRequestApi {
         assertOpen(aid);
         await assertValidator(ctx, r, validatorId, aid.memberId);
         const [ceilings, aids, movements] = await Promise.all([
-          r.ceilings.list(),
+          ceilingSource(r),
           r.aids.list(),
           r.insuranceMovements.list({ memberId: aid.memberId }),
         ]);

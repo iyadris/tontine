@@ -1,5 +1,5 @@
 import { fail } from "../../domain/errors";
-import { canValidateOn } from "../../domain/rules";
+import { canValidateOn, type CeilingSource } from "../../domain/rules";
 import type { AssociationSettings, Id } from "../../domain/model";
 import { monthOf, isoDateOf, type Month } from "../../domain/month";
 import type { Clock, IdGenerator, Repositories, UnitOfWork } from "../spi";
@@ -17,6 +17,12 @@ export const today = (ctx: WorkflowContext): string => isoDateOf(ctx.clock.now()
 export async function mustGet<T>(promise: Promise<T | null>, entity: string, id: Id): Promise<T> {
   const found = await promise;
   return found ?? fail("NOT_FOUND", { entity, id });
+}
+
+/** R67 : tout ce dont dépend le plafond (événements, conditions, statuts datés, membres). */
+export async function ceilingSource(r: Repositories): Promise<CeilingSource> {
+  const [events, terms, statuses, members] = await Promise.all([r.events.list(), r.eventTerms.list(), r.eventStatuses.list(), r.members.list()]);
+  return { events, terms, statuses, members };
 }
 
 export const activeMembers = async (repos: Repositories) =>

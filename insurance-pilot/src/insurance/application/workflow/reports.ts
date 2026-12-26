@@ -19,7 +19,7 @@ import type {
 } from "../api";
 import type { Repositories } from "../spi";
 import { holdsOn } from "../../domain/rules";
-import { currentMonth, mustGet, today, type WorkflowContext } from "./context";
+import { ceilingSource, currentMonth, mustGet, today, type WorkflowContext } from "./context";
 import { groupBy, loadAidViews, loadMemberViews, loadWithdrawalViews } from "./views";
 
 const sumOf = <T>(items: T[], pick: (t: T) => number) => items.reduce((s, t) => s + pick(t), 0);
@@ -31,7 +31,7 @@ const fundOfType = (list: FundMovement[], type: FundMovement["type"], month?: Mo
 async function loadAll(r: Repositories) {
   const [members, ceilings, aids, events, ins, fund, cashFund, withdrawals, changes] = await Promise.all([
     r.members.list(),
-    r.ceilings.list(),
+    ceilingSource(r),
     r.aids.list(),
     r.events.list(),
     r.insuranceMovements.list(),

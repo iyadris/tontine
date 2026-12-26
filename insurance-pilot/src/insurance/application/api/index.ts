@@ -4,7 +4,6 @@ import type {
   OpeningWaiver,
   Amount,
   CashFund,
-  CeilingVersion,
   Correction,
   EventChangeRequest,
   EventStatus,
@@ -30,11 +29,24 @@ export type { IdentityConflict };
 
 // ---------- Vues ----------
 
+/** R67 : la part d'un événement dans le plafond. */
+export interface CeilingPart {
+  eventId: Id;
+  label: string;
+  share: Amount;
+}
+
 export interface ConfigView {
   currentMonth: Month;
-  ceilings: CeilingVersion[];
+  /** R67 : somme des parts des événements actifs ce mois-ci. */
   currentCeiling: Amount;
   assurableValue: Amount;
+  parts: CeilingPart[];
+  /** Plafond et valeur assurable des 12 mois à partir du mois courant. */
+  timeline: { month: Month; ceiling: Amount; value: Amount }[];
+  activeMembers: number;
+  /** R68 : soldes assurance des membres actifs, pour annoncer qui deviendrait non assurable. */
+  balances: { memberId: Id; name: string; balance: Amount }[];
   fund: CashFund | null;
 }
 
@@ -395,7 +407,6 @@ export interface MonthEntry {
 
 export interface InsuranceConfigApi {
   get(): Promise<ConfigView>;
-  setCeiling(input: { effectiveMonth: Month; amount: Amount }): Promise<CeilingVersion>;
   setupFund(input: { suggestedMonthly: Amount }): Promise<CashFund>;
 }
 

@@ -2,7 +2,8 @@ import { fail } from "./errors";
 import type {
   AidRequest,
   Amount,
-  CeilingVersion,
+  EventStatus,
+  EventStatusChange,
   EventTerms,
   EventTermsVersion,
   FundMovement,
@@ -34,15 +35,52 @@ export function fundBalance(movements: FundMovement[], upTo?: Month): Amount {
   return movements.filter((m) => !upTo || m.month <= upTo).reduce((s, m) => s + signedFund(m), 0);
 }
 
-// ---------- Plafond et valeur assurable (R1 à R6) ----------
+// ---------- Plafond et valeur assurable (R1 à R4, R67) ----------
 
-/** Plafond en vigueur en `month` : dernière version dont le mois d'effet est ≤ `month`. */
-export function ceilingAt(versions: CeilingVersion[], month: Month): Amount {
-  let best: CeilingVersion | undefined;
-  for (const v of versions) {
-    if (v.effectiveMonth <= month && (!best || v.effectiveMonth > best.effectiveMonth)) best = v;
+/** Ce qu'il faut pour calculer le plafond d'un mois : il découle des événements (R67). */
+export interface CeilingSource {
+  events: InsurableEvent[];
+  terms: EventTermsVersion[];
+  statuses: EventStatusChange[];
+  members: Member[];
+}
+
+/** R67 : un événement compte à partir du mois où il devient actif (sa date d'activation, sinon sa création). */
+export const eventStartMonth = (e: InsurableEvent): Month => (e.activeFrom ?? e.createdAt).slice(0, 7);
+
+/** R67 : statut d'un événement en `month` : sa dernière activation ou désactivation datée ≤ `month`. */
+export function eventStatusIn(e: InsurableEvent, statuses: EventStatusChange[], month: Month): EventStatus {
+  const own = statuses.filter((s) => s.eventId === e.id);
+  if (own.length === 0) return e.status;
+  let best: EventStatusChange | undefined;
+  for (const s of own) {
+    if (s.month <= month && (!best || s.month > best.month || (s.month === best.month && s.at >= best.at))) best = s;
   }
-  return best?.amount ?? 0;
+  return best?.status ?? "ACTIVE";
+}
+
+/** Membres actifs comptés en `month` : entrés au plus tard ce mois-là. */
+export const activeMembersIn = (members: Member[], month: Month): number =>
+  members.filter((m) => m.status === "ACTIVE" && m.joinedMonth <= month).length;
+
+/** Part par membre d'un événement : sa part fixe, ou montant ÷ membres actifs arrondi au franc supérieur (R7, R8). */
+export const shareOf = (t: EventTerms, members: number): Amount => t.fixedShare ?? Math.ceil(t.amount / Math.max(1, members));
+
+export const countsIn = (src: CeilingSource, e: InsurableEvent, month: Month): boolean =>
+  eventStartMonth(e) <= month && eventStatusIn(e, src.statuses, month) === "ACTIVE";
+
+/** R67 : le détail du plafond de `month`, événement par événement. */
+export function ceilingParts(src: CeilingSource, month: Month): { eventId: Id; label: string; share: Amount }[] {
+  const n = activeMembersIn(src.members, month);
+  return src.events
+    .filter((e) => countsIn(src, e, month))
+    .map((e) => ({ eventId: e.id, label: e.label, share: shareOf(termsAt(e, src.terms, month), n) }))
+    .sort((a, b) => b.share - a.share || a.label.localeCompare(b.label));
+}
+
+/** R67 : plafond du mois = somme des parts par membre des événements actifs ce mois-là. */
+export function ceilingAt(src: CeilingSource, month: Month): Amount {
+  return ceilingParts(src, month).reduce((s, p) => s + p.share, 0);
 }
 
 /** Une aide encaissée au mois e avec un délai d compte pour les mois e … e+d−1. */
@@ -53,10 +91,10 @@ export function aidsInProgress(aids: AidRequest[], month: Month): AidRequest[] {
   return aids.filter((a) => a.status === "PAID" && a.payout && aidReducesIn(a.payout, month));
 }
 
-/** R1 : plafond du mois − parts des aides encore dans leur délai. */
-export function assurableValueAt(versions: CeilingVersion[], aids: AidRequest[], month: Month): Amount {
+/** R1 : plafond du mois − parts des aides encore dans leur délai, jamais sous zéro. */
+export function assurableValueAt(src: CeilingSource, aids: AidRequest[], month: Month): Amount {
   const reduction = aidsInProgress(aids, month).reduce((s, a) => s + a.payout!.sharePerMember, 0);
-  return ceilingAt(versions, month) - reduction;
+  return Math.max(0, ceilingAt(src, month) - reduction);
 }
 
 /** R4 */
@@ -148,14 +186,14 @@ export function computePayout(
 
 /** Les marches de la valeur assurable sur `count` mois à partir de `from`. */
 export function assurableTimeline(
-  versions: CeilingVersion[],
+  src: CeilingSource,
   aids: AidRequest[],
   from: Month,
   count: number,
 ): { month: Month; ceiling: Amount; value: Amount }[] {
   return Array.from({ length: count }, (_, i) => {
     const month = addMonths(from, i);
-    return { month, ceiling: ceilingAt(versions, month), value: assurableValueAt(versions, aids, month) };
+    return { month, ceiling: ceilingAt(src, month), value: assurableValueAt(src, aids, month) };
   });
 }
 

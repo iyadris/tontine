@@ -72,7 +72,7 @@ Statuts d'une demande d'aide : `PENDING` → `VALIDATED` → `PAID` (encaissée)
 
 ### Valeur assurable
 
-- **R1.** Valeur assurable du mois *m* = **plafond en vigueur en *m*** − **somme des parts par membre** des aides encaissées encore dans leur délai.
+- **R1.** Valeur assurable du mois *m* = **plafond en vigueur en *m*** (calculé selon R67) − **somme des parts par membre** des aides encaissées encore dans leur délai, jamais sous zéro.
   Une aide encaissée au mois *e*, avec un délai *d*, compte pour les mois *e* à *e + d − 1*.
 - **R2.** Exemple de référence (scénario de test), avec un plafond de 100k et trois aides encaissées au mois 0 :
 
@@ -88,7 +88,7 @@ Statuts d'une demande d'aide : `PENDING` → `VALIDATED` → `PAID` (encaissée)
 
 ### Plafond
 
-- **R5.** Le plafond se modifie **à partir d'un mois choisi**, jamais antérieur au mois courant, et l'historique est conservé.
+- *R5 est remplacée par R67 (2026-12-25) : le plafond ne se saisit plus.* ~~**R5.**~~ Le plafond se modifiait **à partir d'un mois choisi**, jamais antérieur au mois courant, et l'historique est conservé.
 - **R6.** Il ne change **jamais** les aides en cours : leurs parts sont figées depuis l'encaissement.
 
 ### Événements assurables
@@ -319,3 +319,18 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
 - **R64.** Nouvelle demande de retrait : seuls les membres qui ont un **excédent libre** sont proposés, en cartes. L'excédent libre est l'excédent du mois (R31) moins les retraits déjà en cours du membre (R32). Au choix d'un membre, on voit son solde, le plafond et son excédent libre. Le montant est prérempli avec tout l'excédent libre, il reste modifiable, avec un bouton « Tout ». Un montant au-dessus est refusé avant l'envoi, et toujours par le serveur.
 - **R65.** Les événements assurables et leurs demandes de modification sont **un seul écran du module Assurance**. « Modifications » disparaît du menu, et Configuration › Événements aussi. La création d'un événement reste directe, sans valideur : seule la modification des conditions passe par une demande validée (R35, R36). Avant l'activation, l'événement se crée depuis la liste de contrôle de l'activation (R47). Les anciennes adresses renvoient vers le nouvel écran.
 - **R66.** Les listes déroulantes et les champs date et mois sont des **contrôles maison**, au style de l'application et identiques sur tous les navigateurs. Les listes de plus de 7 choix ont une recherche. Les dates s'ouvrent sur un calendrier, les mois sur une grille de 12 mois. Les bornes (mois minimum ou maximum) y sont grisées.
+
+## 15. Plafond calculé des événements (décidé le 2026-12-25)
+
+- **R67.** Le **plafond** d'un mois n'est plus saisi : c'est la **somme des parts par membre des événements actifs** ce mois-là. Part d'un événement = sa part fixe, sinon son montant ÷ le nombre de membres actifs du mois (entrés au plus tard ce mois-là), arrondi au franc supérieur.
+  - Un événement compte **à partir du mois où il devient actif** : le mois de sa date « Actif à partir du », sinon le mois de sa création.
+  - Une modification de conditions appliquée compte à partir de son mois d'effet (R37).
+  - Désactiver ou réactiver un événement est **daté** : l'effet commence au mois en cours. Les mois passés gardent leur plafond.
+  - Les aides encaissées baissent toujours la valeur assurable selon R1, et leurs parts restent figées (R6).
+  - Limite connue : un membre désactivé sort du compte de tous les mois. Son statut n'a pas d'historique.
+- **R68.** On annonce la nouvelle valeur assurable chaque fois qu'un événement la change :
+  - **dans le formulaire**, pendant la saisie (création, demande de modification) : valeur avant → après, à partir de quel mois, et combien de membres ne seraient plus assurables, avec leur manque total ;
+  - **après l'enregistrement** (création, désactivation, réactivation, modification appliquée) : un message avec les mêmes informations ;
+  - **en tête de l'écran Événements** : le plafond en vigueur, la valeur assurable du mois et sa prochaine évolution, ainsi que le nombre de membres assurables avec le manque total. Chaque événement affiche sa part du plafond.
+- **R69.** Dans la Saisie du mois, chaque membre affiche son **solde assurance** : **vert** s'il atteint la valeur assurable en cours, **rouge** sinon, avec le manque. Le montant saisi dans le mois reste affiché à côté, sans couleur.
+- La liste de contrôle d'activation n'a plus de point « plafond ». L'activation refuse toujours un mois de démarrage dont le plafond vaut 0. La carte Plafond de Configuration › Module Assurance montre le détail par événement.

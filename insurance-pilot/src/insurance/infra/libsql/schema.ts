@@ -61,12 +61,6 @@ export const SCHEMA: string[] = [
     end_date TEXT,
     created_at TEXT NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS ceiling_version (
-    id TEXT PRIMARY KEY,
-    effective_month TEXT NOT NULL UNIQUE,
-    amount INTEGER NOT NULL,
-    created_at TEXT NOT NULL
-  )`,
   `CREATE TABLE IF NOT EXISTS insurable_event (
     id TEXT PRIMARY KEY,
     label TEXT NOT NULL,
@@ -165,6 +159,13 @@ export const SCHEMA: string[] = [
     at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS correction_month ON correction (month)`,
+  `CREATE TABLE IF NOT EXISTS event_status (
+    id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL REFERENCES insurable_event(id),
+    status TEXT NOT NULL CHECK (status IN ('ACTIVE','INACTIVE')),
+    month TEXT NOT NULL,
+    at TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS entry_period (
     id TEXT PRIMARY KEY,
     month TEXT NOT NULL,

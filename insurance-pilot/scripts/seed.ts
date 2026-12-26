@@ -30,7 +30,6 @@ async function main() {
 
   clock.at(start, 1);
   await apis.association.rename("Mutuelle des Amis");
-  await apis.config.setCeiling({ effectiveMonth: start, amount: 60_000 });
   await apis.config.setupFund({ suggestedMonthly: 2_000 });
   // R24 : postes du bureau ; Trésorier et Commissaire aux comptes valident.
   const post = async (label: string, canValidate = false) => (await apis.positions.create({ label, canValidate })).id;
@@ -65,9 +64,11 @@ async function main() {
   });
   const id = (name: string) => members.find((m) => m.name.startsWith(name))!.id;
 
-  const death = await apis.events.create({ label: "Décès d'un parent", amount: 120_000, delayMonths: 4, activeFrom: null, fixedShare: null });
+  // R67 : plafond 60 000 = 240 000 ÷ 8 + 2 500 + 60 000 ÷ 8 + 20 000.
+  const death = await apis.events.create({ label: "Décès d'un parent", amount: 240_000, delayMonths: 4, activeFrom: null, fixedShare: null });
   const birth = await apis.events.create({ label: "Naissance", amount: 0, delayMonths: 1, activeFrom: null, fixedShare: 2_500 });
   await apis.events.create({ label: "Mariage", amount: 60_000, delayMonths: 2, activeFrom: null, fixedShare: null });
+  await apis.events.create({ label: "Maladie grave", amount: 0, delayMonths: 3, activeFrom: null, fixedShare: 20_000 });
 
   // R47, R48 : liste de contrôle complète ; ceux qui sont sous le plafond ouvrent avec l'accord d'un valideur (R50).
   await apis.association.activateInsurance({
@@ -108,7 +109,8 @@ async function main() {
       const a = await apis.aids.create({ eventId: death.id, memberId: id("Ibrahim"), eventDate: `${month}-17` });
       await apis.aids.validate(a.id, id("Clarisse"));
       await apis.aids.pay(a.id);
-      await apis.config.setCeiling({ effectiveMonth: addMonths(month, 1), amount: 70_000 });
+      // Un nouvel événement actif le mois suivant : le plafond passe à 70 000.
+      await apis.events.create({ label: "Scolarité", amount: 0, delayMonths: 2, activeFrom: `${addMonths(month, 1)}-01`, fixedShare: 10_000 });
     }
   }
 

@@ -5,7 +5,9 @@ import { monthOf } from "@/insurance/domain/month";
 import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader, Segmented, SlideOver, th, td, Table } from "@/ui";
+import { Badge, ButtonLink, Card, EmptyState, PageHeader, Segmented, SlideOver, th, td, Table } from "@/ui";
+import { ActionForm, SubmitButton } from "@/ui/client";
+import { CeilingBanner, ImpactNotice, type ImpactParams } from "@/ui/impact";
 import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom } from "@/ui/validators";
 import { applyChange, createChange, createEvent, rejectChange, setEventStatus, updateEvent } from "@app/actions";
@@ -18,7 +20,7 @@ const termsText = (d: Dict, t: EventTerms) =>
     ? fmt(d.changes.fixedLine, { s: money(d, t.fixedShare), n: t.delayMonths })
     : fmt(d.changes.termsLine, { a: money(d, t.amount), n: t.delayMonths });
 
-type Sp = { view?: string; new?: string; change?: string; edit?: string; handle?: string };
+type Sp = ImpactParams & { view?: string; new?: string; change?: string; edit?: string; handle?: string };
 
 /** Événements assurables et leurs modifications, dans un seul tableau (R35, R36). */
 export default async function EventsPage({ searchParams }: { searchParams: Promise<Sp> }) {
@@ -28,7 +30,9 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const panel = (k: string, v: string) => `/insurance/events?${new URLSearchParams({ ...(view === "requests" ? { view } : {}), [k]: v }).toString()}`;
   const d = await getDict();
   const api = await insurance();
-  const [events, changes, members] = await Promise.all([api.events.list(), api.changes.list(), api.members.list()]);
+  const [events, changes, members, config] = await Promise.all([api.events.list(), api.changes.list(), api.members.list(), api.config.get()]);
+  const outlook = { currentMonth: config.currentMonth, timeline: config.timeline, balances: config.balances.map((b) => b.balance), activeMembers: config.activeMembers };
+  const shareOf = new Map(config.parts.map((p) => [p.eventId, p.share]));
   const active = members.filter((m) => m.status === "ACTIVE");
   const validators = validatorsFrom(active);
   const pendingOf = (e: EventView) => changes.find((q) => q.id === e.pendingChangeId);
@@ -56,6 +60,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           </>
         }
       />
+      <ImpactNotice d={d} sp={sp} closeHref={base} />
+      <CeilingBanner d={d} config={config} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           items={[
@@ -79,7 +85,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             </div>
             <ul>
               {events.map((e) => (
-                <EventRow key={e.id} d={d} e={e} pending={pendingOf(e)} activeMembers={active.length} changeHref={panel("change", e.id)} editHref={panel("edit", e.id)} handleHref={(id) => panel("handle", id)} />
+                <EventRow key={e.id} d={d} e={e} share={shareOf.get(e.id)} pending={pendingOf(e)} activeMembers={active.length} changeHref={panel("change", e.id)} editHref={panel("edit", e.id)} handleHref={(id) => panel("handle", id)} />
               ))}
             </ul>
           </Card>
@@ -134,7 +140,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
 
       {sp.new === "1" && (
         <SlideOver title={d.events.create} subtitle={d.events.termsHint} closeHref={base} closeLabel={d.lists.close}>
-          <CreateEventForm d={d} action={createEvent} activeMembers={active.length} successHref={base} />
+          <CreateEventForm d={d} action={createEvent} activeMembers={active.length} back={base} outlook={outlook} />
         </SlideOver>
       )}
 
@@ -147,7 +153,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             activeMembers={active.length}
             month={monthOf(new Date())}
             initialEventId={sp.change}
-            events={events.map((e) => ({ id: e.id, label: e.label, amount: e.amount, delayMonths: e.delayMonths, fixedShare: e.fixedShare, pending: e.pendingChangeId !== null }))}
+            outlook={outlook}
+            events={events.map((e) => ({ id: e.id, label: e.label, amount: e.amount, delayMonths: e.delayMonths, fixedShare: e.fixedShare, pending: e.pendingChangeId !== null, active: shareOf.has(e.id) }))}
           />
         </SlideOver>
       )}
@@ -164,14 +171,21 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
               </li>
             ))}
           </ol>
-          <form action={setEventStatus} className="mt-6 border-t border-line pt-4">
+          <ActionForm action={setEventStatus} className="mt-6 flex flex-col gap-2 border-t border-line pt-4">
             <input type="hidden" name="id" value={editing.id} />
+            <input type="hidden" name="back" value={base} />
             <input type="hidden" name="status" value={editing.status === "ACTIVE" ? "INACTIVE" : "ACTIVE"} />
-            <Button variant={editing.status === "ACTIVE" ? "danger" : "soft"} className="w-full">
+            {(() => {
+              // R68 : ce que la (dés)activation changerait dès ce mois.
+              const own = shareOf.get(editing.id) ?? (editing.fixedShare ?? Math.ceil(editing.amount / Math.max(1, config.activeMembers)));
+              const to = editing.status === "ACTIVE" ? Math.max(0, config.assurableValue - (shareOf.get(editing.id) ?? 0)) : config.assurableValue + own;
+              return <p className="text-sm text-mute">{fmt(d.impact.statusHint, { a: money(d, config.assurableValue), b: money(d, to) })}</p>;
+            })()}
+            <SubmitButton variant={editing.status === "ACTIVE" ? "danger" : "soft"} className="w-full">
               {editing.status === "ACTIVE" ? <ShieldOff className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
               {editing.status === "ACTIVE" ? d.events.deactivate : d.common.reactivate}
-            </Button>
-          </form>
+            </SubmitButton>
+          </ActionForm>
         </SlideOver>
       )}
 
@@ -182,7 +196,9 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             {handled.blockedBy ? (
               <p className="rounded-lg bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] px-3 py-2 text-sm font-medium text-bad">{d.changes.blocked[handled.blockedBy]}</p>
             ) : (
-              <ValidatorForm d={d} action={applyChange} id={handled.id} validators={validators} confirmPrefix={d.changes.confirmApply} submitLabel={d.changes.apply} successHref={base} />
+              <ValidatorForm d={d} action={applyChange} id={handled.id} validators={validators} confirmPrefix={d.changes.confirmApply} submitLabel={d.changes.apply}>
+                <input type="hidden" name="back" value={base} />
+              </ValidatorForm>
             )}
             <RejectForm d={d} action={rejectChange} id={handled.id} validators={validators} successHref={base} />
           </div>
@@ -228,6 +244,7 @@ function ChangeSummary({ d, q }: { d: Dict; q: ChangeRequestView }) {
 function EventRow({
   d,
   e,
+  share,
   pending,
   activeMembers,
   changeHref,
@@ -236,6 +253,7 @@ function EventRow({
 }: {
   d: Dict;
   e: EventView;
+  share?: number;
   pending?: ChangeRequestView;
   activeMembers: number;
   changeHref: string;
@@ -255,6 +273,9 @@ function EventRow({
         <div className="text-sm">
           <div className="tabular font-semibold">
             {e.fixedShare !== null ? `${d.events.fixedShare} ${money(d, e.fixedShare)}` : money(d, e.amount)} · {e.delayMonths} {d.common.months}
+          </div>
+          <div className={`text-xs font-semibold ${share !== undefined ? "text-primary-strong" : "text-mute"}`}>
+            {share !== undefined ? fmt(d.impact.share, { s: money(d, share) }) : d.impact.notCounted}
           </div>
           {e.fixedPayoutPreview !== null && (
             <div className="text-xs text-mute">

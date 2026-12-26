@@ -59,14 +59,16 @@ export interface PositionAssignment {
 }
 
 /** Une version du plafond d'assurance, en vigueur à partir de `effectiveMonth`. */
-export interface CeilingVersion {
-  id: Id;
-  effectiveMonth: Month;
-  amount: Amount;
-  createdAt: string;
-}
-
 export type EventStatus = "ACTIVE" | "INACTIVE";
+
+/** R67 : activation ou désactivation datée d'un événement, en vigueur à partir de `month`. */
+export interface EventStatusChange {
+  id: Id;
+  eventId: Id;
+  status: EventStatus;
+  month: Month;
+  at: string;
+}
 
 /** Conditions financières d'un événement (R7, R8). */
 export interface EventTerms {

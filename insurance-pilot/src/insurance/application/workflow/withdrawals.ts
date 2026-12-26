@@ -4,7 +4,7 @@ import { ceilingAt, excessOf, insuranceBalance } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
 import type { WithdrawalApi } from "../api";
 import type { Repositories } from "../spi";
-import { activeMember, assertValidator, currentMonth, mustGet, nowIso, today, type WorkflowContext } from "./context";
+import { ceilingSource, activeMember, assertValidator, currentMonth, mustGet, nowIso, today, type WorkflowContext } from "./context";
 import { loadWithdrawalViews } from "./views";
 
 export function withdrawalWorkflow(ctx: WorkflowContext): WithdrawalApi {
@@ -13,7 +13,7 @@ export function withdrawalWorkflow(ctx: WorkflowContext): WithdrawalApi {
    * en cours du même membre. Un retrait ne fait jamais passer le solde sous le plafond.
    */
   const assertWithinExcess = async (r: Repositories, memberId: string, amount: number, selfId?: string) => {
-    const [ins, ceilings, all] = await Promise.all([r.insuranceMovements.list({ memberId }), r.ceilings.list(), r.withdrawals.list()]);
+    const [ins, ceilings, all] = await Promise.all([r.insuranceMovements.list({ memberId }), ceilingSource(r), r.withdrawals.list()]);
     const reserved = all
       .filter((w) => w.memberId === memberId && w.id !== selfId && (w.status === "PENDING" || w.status === "VALIDATED"))
       .reduce((s, w) => s + w.amount, 0);

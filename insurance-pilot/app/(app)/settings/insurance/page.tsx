@@ -1,20 +1,20 @@
-import { CheckCircle2, Circle, Plus, Save, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Circle, Plus, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { addMonths } from "@/insurance/domain/month";
 import { getDict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
-import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
-import { Badge, ButtonLink, Card, CardTitle, Field, Input, PageHeader, SlideOver, cn } from "@/ui";
+import { Badge, ButtonLink, Card, CardTitle, PageHeader, SlideOver, cn } from "@/ui";
 import { validatorsFrom } from "@/ui/validators";
-import { createEvent, setCeiling } from "@app/actions";
+import { createEvent } from "@app/actions";
+import { ImpactNotice, type ImpactParams } from "@/ui/impact";
 import { CreateEventForm } from "@app/(app)/insurance/events/event-form";
 import { ActivationForm } from "./activation-form";
 
 export const dynamic = "force-dynamic";
 
-/** R47, R48 : liste de contrôle, montants d'ouverture, activation ; plafond (R5). */
-export default async function InsuranceSettingsPage({ searchParams }: { searchParams: Promise<{ ceiling?: string; activated?: string; event?: string }> }) {
+/** R47, R48 : liste de contrôle, montants d'ouverture, activation ; plafond calculé des événements (R67). */
+export default async function InsuranceSettingsPage({ searchParams }: { searchParams: Promise<ImpactParams & { activated?: string; event?: string }> }) {
   const sp = await searchParams;
   const d = await getDict();
   const api = await insurance();
@@ -22,16 +22,14 @@ export default async function InsuranceSettingsPage({ searchParams }: { searchPa
   const { settings } = module;
   const done = module.checks.filter((c) => c.ok).length;
 
-  // Mois de démarrage possibles : du premier plafond au mois courant (R47 point 4 et 6).
-  const firstCeiling = [...config.ceilings].sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth))[0]?.effectiveMonth;
-  const months: string[] = [];
+  // Mois de démarrage possibles (R47 point 4 et 6) : les 12 derniers mois dont le plafond est positif (R67).
   // R61 : avec un mois ouvert, c'est lui ; sans mois ouvert après des clôtures, le suivant.
   const only = periods.open ?? periods.next;
-  if (firstCeiling)
-    for (let m = firstCeiling; m <= module.currentMonth && months.length < 36; m = addMonths(m, 1)) if (!only || m === only) months.push(m);
-  const values = months.length ? (await api.reports.grid({ from: months[0]!, to: months.at(-1)! })).values : [];
-  const required = Object.fromEntries(values.map((v) => [v.month, v.value]));
-  const currentVersion = config.ceilings.find((v) => v.effectiveMonth <= config.currentMonth);
+  const candidates = only ? [only] : Array.from({ length: 12 }, (_, i) => addMonths(module.currentMonth, i - 11));
+  const grid = (await api.reports.grid({ from: candidates[0]!, to: candidates.at(-1)! })).values;
+  const months = candidates.filter((m) => (grid.find((v) => v.month === m)?.ceiling ?? 0) > 0);
+  const required = Object.fromEntries(grid.map((v) => [v.month, v.value]));
+  const outlook = { currentMonth: config.currentMonth, timeline: config.timeline, balances: config.balances.map((b) => b.balance), activeMembers: config.activeMembers };
 
   return (
     <>
@@ -51,6 +49,7 @@ export default async function InsuranceSettingsPage({ searchParams }: { searchPa
           )
         }
       />
+      <ImpactNotice d={d} sp={sp} closeHref="/settings/insurance" />
 
       {sp.activated && settings.insuranceActive && (
         <p role="status" className="mb-5 flex items-center gap-2 rounded-xl bg-[color-mix(in_srgb,var(--ok)_12%,transparent)] px-4 py-3 text-sm font-semibold text-ok">
@@ -129,61 +128,50 @@ export default async function InsuranceSettingsPage({ searchParams }: { searchPa
 
         <Card className="h-fit">
           <CardTitle
-            hint={d.settings.ceilingHint}
+            hint={d.impact.ceilingHint}
             right={
-              <ButtonLink href="/settings/insurance?ceiling=1" variant="soft" scroll={false} className="min-h-9 px-3 text-sm">
-                <Plus className="h-4 w-4" />
-                {d.lists.newCeiling}
-              </ButtonLink>
+              settings.insuranceActive ? (
+                <ButtonLink href="/insurance/events" variant="soft" className="min-h-9 px-3 text-sm">
+                  {d.impact.manage}
+                </ButtonLink>
+              ) : (
+                <ButtonLink href="/settings/insurance?event=1" variant="soft" scroll={false} className="min-h-9 px-3 text-sm">
+                  <Plus className="h-4 w-4" />
+                  {d.lists.newEvent}
+                </ButtonLink>
+              )
             }
           >
-            {d.activation.ceiling}
+            {d.impact.ceiling}
           </CardTitle>
           <div className="tabular text-[28px] font-extrabold">{money(d, config.currentCeiling)}</div>
-          <h3 className="mb-3 mt-6 text-sm font-bold text-mute">{d.settings.history}</h3>
-          {config.ceilings.length === 0 ? (
-            <p className="text-sm text-mute">{d.settings.noCeiling}</p>
+          <div className="text-sm text-mute">
+            {d.impact.valueTitle} : <strong className="tabular text-ink">{money(d, config.assurableValue)}</strong>
+          </div>
+          <h3 className="mb-2 mt-6 text-sm font-bold text-mute">{d.impact.parts}</h3>
+          {config.parts.length === 0 ? (
+            <p className="text-sm text-mute">{d.impact.noEvents}</p>
           ) : (
-            <ol className="relative flex flex-col gap-3 border-l-2 border-primary-soft pl-5">
-              {config.ceilings.map((v) => {
-                const state = v.effectiveMonth > config.currentMonth ? "upcoming" : v.id === currentVersion?.id ? "current" : "past";
-                return (
-                  <li key={v.id} className="relative">
-                    <span className={`absolute -left-[27px] top-1.5 h-3 w-3 rounded-full border-2 border-card ${state === "current" ? "bg-primary" : state === "upcoming" ? "bg-accent" : "bg-line"}`} />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="tabular font-bold">{money(d, v.amount)}</span>
-                      <span className="text-sm text-mute">{monthLabel(d, v.effectiveMonth)}</span>
-                      <Badge tone={state === "current" ? "primary" : state === "upcoming" ? "warn" : "neutral"}>{d.settings[state]}</Badge>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+            <ul className="flex flex-col divide-y divide-line rounded-xl border border-line text-sm">
+              {config.parts.map((p) => (
+                <li key={p.eventId} className="flex justify-between gap-3 px-3 py-2">
+                  <span>{p.label}</span>
+                  <span className="tabular font-semibold">{money(d, p.share)}</span>
+                </li>
+              ))}
+              <li className="flex justify-between gap-3 bg-primary-soft/40 px-3 py-2 font-bold">
+                <span>{d.common.total}</span>
+                <span className="tabular">{money(d, config.currentCeiling)}</span>
+              </li>
+            </ul>
           )}
         </Card>
       </div>
 
-      {sp.ceiling === "1" && (
-        <SlideOver title={d.lists.newCeiling} subtitle={d.settings.ceilingHint} closeHref="/settings/insurance" closeLabel={d.lists.close}>
-          <ActionForm action={setCeiling} successHref="/settings/insurance" className="flex flex-col gap-4">
-            <Field label={d.settings.effectiveMonth}>
-              <Input id="effectiveMonth" name="effectiveMonth" type="month" min={config.currentMonth} defaultValue={config.currentMonth} required />
-            </Field>
-            <Field label={d.common.amount}>
-              <AmountInput id="ceiling-amount" name="amount" defaultValue={config.currentCeiling || ""} required />
-            </Field>
-            <SubmitButton>
-              <Save className="h-4 w-4" />
-              {d.common.save}
-            </SubmitButton>
-          </ActionForm>
-        </SlideOver>
-      )}
-
       {/* R47 point 2 : avant l'activation, on crée l'événement sans quitter la liste de contrôle. */}
       {sp.event === "1" && (
         <SlideOver title={d.events.create} subtitle={d.events.termsHint} closeHref="/settings/insurance" closeLabel={d.lists.close}>
-          <CreateEventForm d={d} action={createEvent} activeMembers={members.filter((m) => m.status === "ACTIVE").length} successHref="/settings/insurance" />
+          <CreateEventForm d={d} action={createEvent} activeMembers={members.filter((m) => m.status === "ACTIVE").length} back="/settings/insurance" outlook={outlook} />
         </SlideOver>
       )}
     </>

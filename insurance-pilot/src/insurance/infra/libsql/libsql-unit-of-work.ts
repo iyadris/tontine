@@ -78,13 +78,12 @@ function repositories(db: Executor): Repositories {
         });
       },
     },
-    ceilings: {
-      list: () => all("SELECT * FROM ceiling_version", RowConverter.ceiling),
-      save: async (v) => {
+    eventStatuses: {
+      list: () => all("SELECT * FROM event_status ORDER BY at", RowConverter.eventStatus),
+      add: async (c) => {
         await db.execute({
-          sql: `INSERT INTO ceiling_version (id, effective_month, amount, created_at) VALUES (?, ?, ?, ?)
-                ON CONFLICT(effective_month) DO UPDATE SET amount = excluded.amount, created_at = excluded.created_at`,
-          args: [v.id, v.effectiveMonth, v.amount, v.createdAt],
+          sql: "INSERT INTO event_status (id, event_id, status, month, at) VALUES (?, ?, ?, ?, ?)",
+          args: [c.id, c.eventId, c.status, c.month, c.at],
         });
       },
     },
