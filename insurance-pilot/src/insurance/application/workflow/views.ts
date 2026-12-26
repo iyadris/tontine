@@ -13,7 +13,6 @@ import {
 } from "../../domain/rules";
 import type { AidView, MemberView, WithdrawalView } from "../api";
 import type { Repositories } from "../spi";
-import { ceilingSource } from "./context";
 
 export function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> {
   const map = new Map<string, T[]>();
@@ -59,7 +58,7 @@ export async function loadMemberViews(r: Repositories, month: Month, today: stri
     r.members.list(),
     r.insuranceMovements.list(),
     r.fundMovements.list(),
-    ceilingSource(r),
+    r.ceilings.list(),
     r.aids.list(),
     r.assignments.list(),
     r.positions.list(),

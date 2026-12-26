@@ -3,7 +3,7 @@ import type {
   AssociationSettings,
   OpeningWaiver,
   CashFund,
-  EventStatusChange,
+  CeilingVersion,
   Correction,
   EventChangeRequest,
   EventTermsVersion,
@@ -24,7 +24,7 @@ interface State {
   members: Member[];
   positions: Position[];
   assignments: PositionAssignment[];
-  eventStatuses: EventStatusChange[];
+  ceilings: CeilingVersion[];
   events: InsurableEvent[];
   eventTerms: EventTermsVersion[];
   changeRequests: EventChangeRequest[];
@@ -43,7 +43,7 @@ const empty = (): State => ({
   members: [],
   positions: [],
   assignments: [],
-  eventStatuses: [],
+  ceilings: [],
   events: [],
   eventTerms: [],
   changeRequests: [],
@@ -102,9 +102,12 @@ function repositories(s: State): Repositories {
       findByLabel: async (label) => copy(s.positions.find((p) => p.label.toLowerCase() === label.toLowerCase()) ?? null),
     },
     assignments: entity(() => s.assignments),
-    eventStatuses: {
-      list: async () => copy(s.eventStatuses),
-      add: async (c) => void s.eventStatuses.push(copy(c)),
+    ceilings: {
+      list: async () => copy(s.ceilings),
+      save: async (v) => {
+        s.ceilings = s.ceilings.filter((x) => x.effectiveMonth !== v.effectiveMonth);
+        s.ceilings.push(copy(v));
+      },
     },
     events: {
       ...entity(() => s.events),

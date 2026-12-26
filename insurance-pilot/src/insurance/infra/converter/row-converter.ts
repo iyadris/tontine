@@ -4,7 +4,7 @@ import type {
   AssociationSettings,
   OpeningWaiver,
   CashFund,
-  EventStatusChange,
+  CeilingVersion,
   Correction,
   EventChangeRequest,
   EventTermsVersion,
@@ -55,12 +55,11 @@ export const RowConverter = {
     createdAt: s(r.created_at),
   }),
 
-  eventStatus: (r: Row): EventStatusChange => ({
+  ceiling: (r: Row): CeilingVersion => ({
     id: s(r.id),
-    eventId: s(r.event_id),
-    status: s(r.status) as EventStatusChange["status"],
-    month: s(r.month),
-    at: s(r.at),
+    effectiveMonth: s(r.effective_month),
+    amount: n(r.amount),
+    createdAt: s(r.created_at),
   }),
 
   event: (r: Row): InsurableEvent => ({

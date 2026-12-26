@@ -1,30 +1,34 @@
-import { activeMembersIn, assurableTimeline, ceilingAt, ceilingParts, assurableValueAt, insuranceBalance } from "../../domain/rules";
+import { fail } from "../../domain/errors";
+import { assurableValueAt, ceilingAt } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
 import type { InsuranceConfigApi } from "../api";
-import { groupBy } from "./views";
-import { ceilingSource, currentMonth, nowIso, type WorkflowContext } from "./context";
+import { currentMonth, nowIso, type WorkflowContext } from "./context";
 
 export function insuranceConfigWorkflow(ctx: WorkflowContext): InsuranceConfigApi {
   return {
-    // R67 : le plafond ne se saisit plus, il découle des événements.
     get: () =>
       ctx.uow.read(async (r) => {
         const month = currentMonth(ctx);
-        const [src, aids, fund, movements] = await Promise.all([ceilingSource(r), r.aids.list(), r.fund.get(), r.insuranceMovements.list()]);
-        const byMember = groupBy(movements, (m) => m.memberId);
+        const [ceilings, aids, fund] = await Promise.all([r.ceilings.list(), r.aids.list(), r.fund.get()]);
         return {
           currentMonth: month,
-          currentCeiling: ceilingAt(src, month),
-          assurableValue: assurableValueAt(src, aids, month),
-          parts: ceilingParts(src, month),
-          timeline: assurableTimeline(src, aids, month, 12),
-          activeMembers: activeMembersIn(src.members, month),
-          balances: src.members
-            .filter((m) => m.status === "ACTIVE")
-            .map((m) => ({ memberId: m.id, name: m.name, balance: insuranceBalance(byMember.get(m.id) ?? []) }))
-            .sort((a, b) => a.name.localeCompare(b.name)),
+          ceilings: [...ceilings].sort((a, b) => b.effectiveMonth.localeCompare(a.effectiveMonth)),
+          currentCeiling: ceilingAt(ceilings, month),
+          assurableValue: assurableValueAt(ceilings, aids, month),
           fund,
         };
+      }),
+
+    // R5 : à partir d'un mois choisi, jamais antidaté. R6 : les parts des aides en cours sont figées.
+    setCeiling: ({ effectiveMonth, amount }) =>
+      ctx.uow.write(async (r) => {
+        InsuranceValidator.month(effectiveMonth, "effectiveMonth");
+        InsuranceValidator.amount(amount, "amount");
+        if (effectiveMonth < currentMonth(ctx)) fail("CEILING_BACKDATED", { month: effectiveMonth });
+        const existing = (await r.ceilings.list()).find((v) => v.effectiveMonth === effectiveMonth);
+        const version = { id: existing?.id ?? ctx.ids.next(), effectiveMonth, amount, createdAt: nowIso(ctx) };
+        await r.ceilings.save(version);
+        return version;
       }),
 
     // R18 : un seul fonds ; le montant mensuel n'est qu'une suggestion.

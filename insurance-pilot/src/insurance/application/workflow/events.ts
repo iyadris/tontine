@@ -64,8 +64,6 @@ export function insurableEventWorkflow(ctx: WorkflowContext): InsurableEventApi 
         const event = await mustGet(r.events.get(id), "event", id);
         const updated = { ...event, status };
         await r.events.save(updated);
-        // R67 : daté au mois en cours, les mois passés gardent leur plafond.
-        if (event.status !== status) await r.eventStatuses.add({ id: ctx.ids.next(), eventId: id, status, month: currentMonth(ctx), at: nowIso(ctx) });
         return updated;
       }),
   };

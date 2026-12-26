@@ -34,7 +34,7 @@ export default async function DashboardPage() {
       {v.ceiling === 0 && (
         <Card className="mb-6 flex flex-wrap items-center justify-between gap-3 border-primary/40 bg-primary-soft">
           <p className="font-medium">{d.dashboard.noCeiling}</p>
-          <ButtonLink href="/insurance/events">{d.nav.events}</ButtonLink>
+          <ButtonLink href="/settings">{d.nav.settings}</ButtonLink>
         </Card>
       )}
 

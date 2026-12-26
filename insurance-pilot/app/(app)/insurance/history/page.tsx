@@ -14,8 +14,11 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const view = sp.view === "journal" ? "journal" : "grid";
   const d = await getDict();
   const current = monthOf(new Date());
-  const month = pickMonth(sp.month, current, current);
   const api = await insurance();
+  // Fenêtre de 6 mois qui se termine par défaut au mois ouvert ; les flèches la décalent d'un mois.
+  const periods = await api.periods.state();
+  const month = pickMonth(sp.month, periods.open ?? current, current);
+  const windowLabel = `${monthLabel(d, addMonths(month, -5), "short")} → ${monthLabel(d, month, "short")}`;
   const k = (n: number) => (n === 0 ? "—" : n >= 1000 && n % 100 === 0 ? `${(n / 1000).toLocaleString(d.locale)}k` : n.toLocaleString(d.locale));
 
   return (
@@ -30,7 +33,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                 { href: `/insurance/history?view=journal&month=${month}`, label: d.history.journal, active: view === "journal" },
               ]}
             />
-            <MonthPicker d={d} month={month} max={current} base="/insurance/history" extra={{ view }} />
+            <MonthPicker d={d} month={month} max={current} base="/insurance/history" extra={{ view }} label={view === "grid" ? windowLabel : undefined} />
           </div>
         }
       />

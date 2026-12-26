@@ -95,14 +95,7 @@ export class InsuranceTesterResult {
     return this;
   }
 
-  /** Valeur assurable d'un mois passé, lue dans la grille (R67 : l'historique ne bouge pas). */
-  gridValue(month: Month, amount: number) {
-    const v = this.s.grid.values.find((x) => x.month === month);
-    expect(v?.value, `valeur assurable de ${month}`).toBe(amount);
-    return this;
-  }
-
-    ceilingIs(amount: number) {
+  ceilingIs(amount: number) {
     expect(this.s.dashboard.ceiling).toBe(amount);
     return this;
   }

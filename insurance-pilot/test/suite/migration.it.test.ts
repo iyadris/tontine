@@ -63,8 +63,7 @@ describe("MigrationIT", () => {
     expect(aids.map((a) => [a.id, a.origin, a.status, a.delayMonths])).toEqual([["a1", "REQUEST", "PENDING", 3]]);
 
     // Les nouveaux types de mouvement sont acceptés par la base reconstruite.
-    // R67 : le plafond vient des événements.
-    await apis.events.create({ label: "Socle", amount: 10_000, delayMonths: 1, activeFrom: null, fixedShare: 10_000 });
+    await apis.config.setCeiling({ effectiveMonth: new Date().toISOString().slice(0, 7), amount: 10_000 });
     const w = await apis.withdrawals.create({ memberId: "m1", amount: 5_000, note: null });
     await apis.withdrawals.validate(w.id, "m3");
     await apis.withdrawals.pay(w.id);

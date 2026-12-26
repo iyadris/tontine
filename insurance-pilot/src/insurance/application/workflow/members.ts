@@ -6,7 +6,7 @@ import { assertOpen, assurableValueAt, fundBalance, fundNeverNegative, periodsOv
 import { InsuranceValidator } from "../../domain/validator";
 import type { ContributionApi, EntryLine, HistoryRow, MemberApi, MonthEntry, WaiverInput } from "../api";
 import type { Repositories } from "../spi";
-import { ceilingSource, activeMember, assertValidator, currentMonth, loadSettings, mustGet, nowIso, today, type WorkflowContext } from "./context";
+import { activeMember, assertValidator, currentMonth, loadSettings, mustGet, nowIso, today, type WorkflowContext } from "./context";
 import { loadPeriods } from "./periods";
 import { loadMemberViews } from "./views";
 
@@ -52,7 +52,7 @@ async function createMember(ctx: WorkflowContext, r: Repositories, input: NewMem
   const member: Member = { id: ctx.ids.next(), ...input.identity, status: "ACTIVE", joinedMonth: input.joinedMonth, createdAt: at };
   let waiver: OpeningWaiver | null = null;
   if (checkOpening) {
-    const [ceilings, aids] = await Promise.all([ceilingSource(r), r.aids.list()]);
+    const [ceilings, aids] = await Promise.all([r.ceilings.list(), r.aids.list()]);
     const required = assurableValueAt(ceilings, aids, input.joinedMonth);
     waiver = await openingWaiver(ctx, r, { memberId: member.id, memberName: member.name, required, opened: input.openingInsurance, waiver: input.waiver });
   }

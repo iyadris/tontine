@@ -208,6 +208,13 @@ export async function transferFund(_: ActionResult, fd: FormData) {
 
 // ---------- Configuration ----------
 
+export async function setCeiling(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).config.setCeiling({ effectiveMonth: str(fd, "effectiveMonth"), amount: int(fd, "amount") });
+    return (await getDict()).common.saved;
+  });
+}
+
 export async function setupFund(_: ActionResult, fd: FormData) {
   return run(async () => {
     await (await insurance()).config.setupFund({ suggestedMonthly: int(fd, "suggestedMonthly") });
@@ -216,43 +223,6 @@ export async function setupFund(_: ActionResult, fd: FormData) {
 }
 
 // ---------- Événements assurables ----------
-
-type ImpactKind = "CREATED" | "ACTIVATED" | "DEACTIVATED" | "APPLIED";
-
-/**
- * R68 : après un changement qui touche le plafond, on revient sur l'écran avec l'ancienne
- * et la nouvelle valeur assurable du mois concerné, et les membres qui ne seraient plus assurables.
- */
-async function withImpact(fd: FormData, kind: ImpactKind, work: () => Promise<{ label: string; month: string }>): Promise<ActionResult> {
-  const d = await getDict();
-  const api = await insurance();
-  let params: URLSearchParams;
-  try {
-    const before = await api.config.get();
-    const { label, month } = await work();
-    const after = await api.config.get();
-    const m = month > after.currentMonth ? month : after.currentMonth;
-    const at = (c: typeof after) => (c.timeline.find((p) => p.month === m) ?? c.timeline.at(-1)!).value;
-    const to = at(after);
-    const short = after.balances.filter((b) => b.balance < to);
-    params = new URLSearchParams({
-      impact: kind,
-      label,
-      month: m,
-      from: String(at(before)),
-      to: String(to),
-      out: String(short.length),
-      gap: String(short.reduce((s, b) => s + (to - b.balance), 0)),
-    });
-    revalidatePath("/", "layout");
-  } catch (error) {
-    if (error instanceof DomainError) return { ok: false, message: errorMessage(d, error), at: Date.now() };
-    console.error(error);
-    return { ok: false, message: d.errors.UNKNOWN, at: Date.now() };
-  }
-  const back = str(fd, "back") || "/insurance/events";
-  redirect(`${back}${back.includes("?") ? "&" : "?"}${params.toString()}`);
-}
 
 const eventInput = (fd: FormData) => ({
   label: str(fd, "label"),
@@ -263,9 +233,9 @@ const eventInput = (fd: FormData) => ({
 });
 
 export async function createEvent(_: ActionResult, fd: FormData) {
-  return withImpact(fd, "CREATED", async () => {
-    const e = await (await insurance()).events.create(eventInput(fd));
-    return { label: e.label, month: (e.activeFrom ?? e.createdAt).slice(0, 7) };
+  return run(async () => {
+    await (await insurance()).events.create(eventInput(fd));
+    return (await getDict()).common.saved;
   });
 }
 
@@ -295,11 +265,9 @@ export async function createChange(_: ActionResult, fd: FormData) {
 
 export async function applyChange(_: ActionResult, fd: FormData) {
   if (!fd.get("confirm")) return { ok: false, message: (await getDict()).aids.confirmRequired, at: Date.now() };
-  return withImpact(fd, "APPLIED", async () => {
-    const api = await insurance();
-    const q = await api.changes.apply(str(fd, "id"), str(fd, "validatorId"));
-    const e = (await api.events.list()).find((x) => x.id === q.eventId);
-    return { label: e?.label ?? "", month: q.effectiveMonth };
+  return run(async () => {
+    await (await insurance()).changes.apply(str(fd, "id"), str(fd, "validatorId"));
+    return (await getDict()).common.saved;
   });
 }
 
@@ -435,13 +403,9 @@ export async function importAid(_: ActionResult, fd: FormData) {
   });
 }
 
-export async function setEventStatus(_: ActionResult, fd: FormData) {
-  const status = str(fd, "status") as EventStatus;
-  return withImpact(fd, status === "ACTIVE" ? "ACTIVATED" : "DEACTIVATED", async () => {
-    const api = await insurance();
-    const e = await api.events.setStatus(str(fd, "id"), status);
-    return { label: e.label, month: (await api.config.get()).currentMonth };
-  });
+export async function setEventStatus(fd: FormData) {
+  await (await insurance()).events.setStatus(str(fd, "id"), str(fd, "status") as EventStatus);
+  revalidatePath("/", "layout");
 }
 
 // ---------- Demandes d'aide ----------

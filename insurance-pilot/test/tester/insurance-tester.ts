@@ -72,12 +72,8 @@ export abstract class InsuranceTester {
   }
 
   // ----- Configuration -----
-  /**
-   * R67 : le plafond découle des événements. Un « socle » est un événement à part fixe,
-   * actif à partir du 1er du mois donné : il porte la part du plafond qui ne vient pas des autres événements.
-   */
-  async socle(fromMonth: Month, share: number, label = "Socle") {
-    return this.event(label, { amount: share, delay: 1, fixedShare: share, activeFrom: `${fromMonth}-01` });
+  async ceiling(effectiveMonth: Month, amount: number) {
+    await this.apis.config.setCeiling({ effectiveMonth, amount });
   }
 
   async fund(suggestedMonthly: number) {
