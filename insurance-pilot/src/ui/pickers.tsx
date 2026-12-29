@@ -36,6 +36,18 @@ export interface PickerTexts {
   next: string;
   chooseDate: string;
   chooseMonth: string;
+  errors: ErrorTexts;
+}
+
+export interface ErrorTexts {
+  required: string;
+  choose: string;
+  check: string;
+  email: string;
+  number: string;
+  min: string;
+  max: string;
+  invalid: string;
 }
 
 const fallback: PickerTexts = {
@@ -48,9 +60,21 @@ const fallback: PickerTexts = {
   next: "Suivant",
   chooseDate: "Choisir une date",
   chooseMonth: "Choisir un mois",
+  errors: {
+    required: "Ce champ est obligatoire.",
+    choose: "Faites un choix.",
+    check: "Cochez cette case pour continuer.",
+    email: "Adresse email invalide.",
+    number: "Un nombre entier est attendu.",
+    min: "Minimum : {n}.",
+    max: "Maximum : {n}.",
+    invalid: "Saisie invalide.",
+  },
 };
 
 const Texts = createContext<PickerTexts>(fallback);
+
+export const useFieldTexts = () => useContext(Texts);
 
 /** Fournit la langue et les libellés des contrôles (posé dans la mise en page racine). */
 export function PickerProvider({ texts, children }: { texts: PickerTexts; children: ReactNode }) {
@@ -77,6 +101,8 @@ function useFieldValue<E extends FieldEl>(value: unknown, defaultValue: unknown,
     if (el) {
       el.value = v;
       onChange?.({ target: el, currentTarget: el } as unknown as ChangeEvent<E>);
+      // Le champ caché n'émet rien de lui-même : on prévient l’affichage des erreurs (R82).
+      el.dispatchEvent(new Event("validity", { bubbles: true }));
     }
   };
   useEffect(() => {

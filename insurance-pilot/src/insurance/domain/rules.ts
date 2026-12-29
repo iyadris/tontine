@@ -15,7 +15,7 @@ import type {
   Position,
   PositionAssignment,
 } from "./model";
-import { addMonths, type Month } from "./month";
+import { addMonths, type Month, monthOfIsoDate } from "./month";
 
 // ---------- Soldes ----------
 
@@ -100,9 +100,9 @@ export const canValidateOn = (memberId: Id, assignments: PositionAssignment[], p
 
 // ---------- Événements (R7 à R10) ----------
 
-/** R9 */
+/** R9, R83 : utilisable dès le premier jour de son mois. */
 export const isEventUsableOn = (event: InsurableEvent, isoDate: string): boolean =>
-  event.status === "ACTIVE" && (event.activeFrom === null || isoDate >= event.activeFrom);
+  event.status === "ACTIVE" && (event.activeFrom === null || monthOfIsoDate(isoDate) >= event.activeFrom);
 
 /** R37, R38 : conditions en vigueur en `month` (dernière version dont le mois d'effet est ≤ `month`, sinon celles d'origine). */
 export function termsAt(event: InsurableEvent, versions: EventTermsVersion[], month: Month): EventTerms {

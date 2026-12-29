@@ -171,6 +171,14 @@ export abstract class InsuranceTester {
     return p.id;
   }
 
+  async installDefaultPositions() {
+    await this.apis.positions.installDefaults();
+  }
+
+  async positions() {
+    return this.apis.positions.list();
+  }
+
   async updatePost(label: string, patch: { label?: string; canValidate?: boolean }) {
     const current = (await this.apis.positions.list()).find((p) => p.id === this.postId(label))!;
     await this.apis.positions.update(current.id, { label: patch.label ?? current.label, canValidate: patch.canValidate ?? current.canValidate });

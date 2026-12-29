@@ -40,7 +40,7 @@ export function insurableEventWorkflow(ctx: WorkflowContext): InsurableEventApi 
       ctx.uow.write(async (r) => {
         const label = InsuranceValidator.required(raw.label, "label");
         const terms = InsuranceValidator.terms(raw);
-        if (raw.activeFrom) InsuranceValidator.isoDate(raw.activeFrom, "activeFrom");
+        if (raw.activeFrom) InsuranceValidator.month(raw.activeFrom, "activeFrom");
         await assertLabelFree(r, label);
         const event: InsurableEvent = { id: ctx.ids.next(), label, ...terms, activeFrom: raw.activeFrom || null, status: "ACTIVE", createdAt: nowIso(ctx) };
         await r.events.save(event);
@@ -52,7 +52,7 @@ export function insurableEventWorkflow(ctx: WorkflowContext): InsurableEventApi 
       ctx.uow.write(async (r) => {
         const event = await mustGet(r.events.get(id), "event", id);
         const clean = InsuranceValidator.required(label, "label");
-        if (activeFrom) InsuranceValidator.isoDate(activeFrom, "activeFrom");
+        if (activeFrom) InsuranceValidator.month(activeFrom, "activeFrom");
         await assertLabelFree(r, clean, id);
         const updated = { ...event, label: clean, activeFrom: activeFrom || null };
         await r.events.save(updated);

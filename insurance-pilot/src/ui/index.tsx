@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { cn, inputClass } from "./cn";
 import { DateField, MonthField, SelectField } from "./pickers";
+import { Validated } from "./validated";
 
 export { cn, inputClass };
 
@@ -137,8 +138,7 @@ export function Field({ label, hint, children, className }: { label: string; hin
   return (
     <label className={cn("flex flex-col gap-1.5", className)}>
       <span className="text-sm font-semibold">{label}</span>
-      {children}
-      {hint && <span className="text-xs text-mute">{hint}</span>}
+      <Validated hint={hint}>{children}</Validated>
     </label>
   );
 }

@@ -11,6 +11,7 @@ import { validatorsFrom, type Validator } from "@/ui/validators";
 import { createWithdrawal, payWithdrawal, rejectWithdrawal, validateWithdrawal } from "@app/actions";
 import { Guide } from "@/ui/guide";
 import { setupTips } from "@/ui/setup-tips";
+import { Validated } from "@/ui/validated";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export default async function WithdrawalsPage({ searchParams }: { searchParams: 
           </ButtonLink>
         }
       />
-      <Guide d={d} tips={setupTips(d, setup, ["validators"], "/insurance/withdrawals")} className="mb-5" />
+      <Guide d={d} tips={setupTips(d, setup, withdrawals.some((w) => w.status === "PENDING") ? [] : ["validators"], "/insurance/withdrawals")} className="mb-5" />
       <div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -120,10 +121,12 @@ function WithdrawalCard({ d, w, validators }: { d: Dict; w: WithdrawalView; vali
             <p className="rounded-lg bg-primary-soft px-3 py-2 text-xs leading-relaxed text-primary-strong">
               {fmt(d.withdrawals.payPreview, { a: money(d, w.amount), name: w.memberName, e: money(d, w.excessNow) })}
             </p>
-            <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-              <input id={`confirm-pay-${w.id}`} type="checkbox" required className="h-4 w-4 accent-[var(--p)]" />
-              {d.withdrawals.confirmPay}
-            </label>
+            <Validated>
+              <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                <input id={`confirm-pay-${w.id}`} type="checkbox" required className="h-4 w-4 accent-[var(--p)]" />
+                {d.withdrawals.confirmPay}
+              </label>
+            </Validated>
             <SubmitButton>
               <Banknote className="h-4 w-4" />
               {d.withdrawals.pay}

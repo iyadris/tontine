@@ -7,7 +7,7 @@ export type TipTopic = "members" | "ceiling" | "events" | "validators" | "fund";
 
 /**
  * R73 : un conseil par sujet demandé, seulement s'il manque quelque chose.
- * Membres : 0 → créer ; 1 → en ajouter un autre ; 2 et plus → rien. Valideurs : même logique.
+ * Membres : 0 → créer ; 1 → en ajouter un autre ; 2 et plus → rien. Un seul valideur suffit.
  * `at` : l'écran affiché, où l'on revient ensuite (R79) ; un lien vers cet écran même est retiré.
  */
 export function setupTips(d: Dict, s: SetupView, topics: TipTopic[], at?: string): Tip[] {
@@ -21,7 +21,6 @@ export function setupTips(d: Dict, s: SetupView, topics: TipTopic[], at?: string
     if (topic === "ceiling" && s.ceiling === 0) add("warn", g.ceilingUnset, "/insurance/ceiling?new=1", g.ceilingCta);
     if (topic === "events" && s.events === 0) add("info", g.noEvent, "/insurance/events?new=1", g.eventCta);
     if (topic === "validators" && s.validators === 0) add("info", g.noValidator, "/members/positions", g.validatorCta);
-    if (topic === "validators" && s.validators === 1) add("info", g.oneValidator, "/members/positions", g.validatorCta);
     if (topic === "fund" && !s.fund) add("info", g.noFund, "/settings/fund", g.fundCta);
   }
   return tips;

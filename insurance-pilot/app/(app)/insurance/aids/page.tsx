@@ -13,6 +13,7 @@ import { payAid, rejectAid, validateAid } from "@app/actions";
 import { CreateAidForm } from "./create-aid-form";
 import { Guide } from "@/ui/guide";
 import { setupTips } from "@/ui/setup-tips";
+import { Validated } from "@/ui/validated";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
           </ButtonLink>
         }
       />
-      <Guide d={d} tips={setupTips(d, setup, ["members", "events", "validators"], "/insurance/aids")} className="mb-5" />
+      <Guide d={d} tips={setupTips(d, setup, ["members", "events", ...(tab === "PENDING" && aids.some((a) => a.status === "PENDING") ? [] : (["validators"] as const))], "/insurance/aids")} className="mb-5" />
       <div>
 
         {aids.length === 0 ? (
@@ -148,10 +149,12 @@ function AidCard({ d, aid, validators, preview }: { d: Dict; aid: AidView; valid
                   m: monthLabel(d, addMonths(preview.endMonth, -1)),
                 })}
               </p>
-              <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-                <input id={`confirm-${aid.id}`} type="checkbox" required className="h-4 w-4 accent-[var(--p)]" />
-                {d.aids.confirmPay}
-              </label>
+              <Validated>
+                <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                  <input id={`confirm-${aid.id}`} type="checkbox" required className="h-4 w-4 accent-[var(--p)]" />
+                  {d.aids.confirmPay}
+                </label>
+              </Validated>
               <SubmitButton>
                 <Banknote className="h-4 w-4" />
                 {d.aids.pay}

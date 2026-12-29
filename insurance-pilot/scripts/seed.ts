@@ -32,14 +32,20 @@ async function main() {
   await apis.association.rename("Mutuelle des Amis");
   await apis.config.setCeiling({ effectiveMonth: start, amount: 60_000 });
   await apis.config.setupFund({ suggestedMonthly: 2_000 });
-  // R24 : postes du bureau ; Trésorier et Commissaire aux comptes valident.
-  const post = async (label: string, canValidate = false) => (await apis.positions.create({ label, canValidate })).id;
+  // R81 : postes usuels ; Trésorier et Commissaire aux comptes valident.
+  await apis.positions.installDefaults();
+  const positions = await apis.positions.list();
+  const post = (label: string) => {
+    const found = positions.find((p) => p.label === label);
+    if (!found) throw new Error(`Poste « ${label} » introuvable : videz la base avant le seed.`);
+    return found.id;
+  };
   const posts = {
-    president: await post("Président"),
-    treasurer: await post("Trésorier", true),
-    auditor: await post("Commissaire aux comptes", true),
-    secretary: await post("Secrétaire général"),
-    censor: await post("Censeur"),
+    president: post("Président"),
+    treasurer: post("Trésorier"),
+    auditor: post("Commissaire aux comptes"),
+    secretary: post("Secrétaire"),
+    censor: post("Censeur"),
   };
   const people = [
     ["Amina Ndiaye", "699 000 101", 60_000, 3_000, posts.president],

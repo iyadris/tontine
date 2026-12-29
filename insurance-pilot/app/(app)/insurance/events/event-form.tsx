@@ -55,7 +55,7 @@ export function TermsFields({ d, prefix, activeMembers, defaults }: { d: Dict; p
   );
 }
 
-/** Création d'un événement : libellé, conditions d'origine, date d'activation. */
+/** Création d'un événement : libellé, conditions d'origine, mois d'activation. */
 export function CreateEventForm({ d, action, activeMembers, successHref }: { d: Dict; action: FormAction; activeMembers: number; successHref?: string }) {
   return (
     <ActionForm action={action} successHref={successHref} className="flex flex-col gap-4">
@@ -64,7 +64,7 @@ export function CreateEventForm({ d, action, activeMembers, successHref }: { d: 
       </Field>
       <TermsFields d={d} prefix="new" activeMembers={activeMembers} />
       <Field label={`${d.events.activeFrom} (${d.common.optional})`}>
-        <Input id="new-activeFrom" name="activeFrom" type="date" />
+        <Input id="new-activeFrom" name="activeFrom" type="month" />
       </Field>
       <SubmitButton>
         <Save className="h-4 w-4" />
@@ -74,7 +74,7 @@ export function CreateEventForm({ d, action, activeMembers, successHref }: { d: 
   );
 }
 
-/** R35 : libellé et date d'activation seulement. */
+/** R35 : libellé et mois d'activation seulement. */
 export function EditEventForm({ d, action, id, label, activeFrom, successHref }: { d: Dict; action: FormAction; id: string; label: string; activeFrom: string | null; successHref?: string }) {
   return (
     <ActionForm action={action} successHref={successHref} className="flex flex-col gap-4" resetOnSuccess={false}>
@@ -83,7 +83,7 @@ export function EditEventForm({ d, action, id, label, activeFrom, successHref }:
         <Input id={`${id}-label`} name="label" defaultValue={label} required />
       </Field>
       <Field label={`${d.events.activeFrom} (${d.common.optional})`}>
-        <Input id={`${id}-activeFrom`} name="activeFrom" type="date" defaultValue={activeFrom ?? ""} />
+        <Input id={`${id}-activeFrom`} name="activeFrom" type="month" defaultValue={activeFrom ?? ""} />
       </Field>
       <SubmitButton>
         <Save className="h-4 w-4" />

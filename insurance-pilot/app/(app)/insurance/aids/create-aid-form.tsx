@@ -7,6 +7,7 @@ import { fmt } from "@/i18n/format";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Field, Input, Select } from "@/ui";
 import { createAid } from "@app/actions";
+import { Validated } from "@/ui/validated";
 
 interface EventOption {
   id: string;
@@ -94,19 +95,21 @@ export function CreateAidForm({
         </span>
       </Field>
       {changed && (
-        <label className="flex min-h-11 items-start gap-2 rounded-lg border border-warn/40 bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] px-3 py-2 text-sm">
-          <input
-            id="delayChangeConfirmed"
-            type="checkbox"
-            name="delayChangeConfirmed"
-            value="1"
-            required
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-            className="mt-0.5 h-4 w-4 flex-none accent-[var(--warn)]"
-          />
-          <span>{fmt(d.aids.confirmDelay, { chosen, planned })}</span>
-        </label>
+        <Validated>
+          <label className="flex min-h-11 items-start gap-2 rounded-lg border border-warn/40 bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] px-3 py-2 text-sm">
+            <input
+              id="delayChangeConfirmed"
+              type="checkbox"
+              name="delayChangeConfirmed"
+              value="1"
+              required
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 flex-none accent-[var(--warn)]"
+            />
+            <span>{fmt(d.aids.confirmDelay, { chosen, planned })}</span>
+          </label>
+        </Validated>
       )}
       <SubmitButton className={changed && !confirmed ? "pointer-events-none opacity-50" : ""}>
         <Plus className="h-4 w-4" />

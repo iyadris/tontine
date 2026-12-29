@@ -44,15 +44,17 @@ export function Guide({ d, tips, className }: { d: Dict; tips: Tip[]; className?
 function Line({ tip }: { tip: Tip }) {
   const Icon = ICONS[tip.tone];
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 text-[13px] text-mute">
-      <Icon className={cn("h-3.5 w-3.5 flex-none", tip.tone === "warn" ? "text-warn" : tip.tone === "info" ? "text-primary" : "")} />
-      <span>{tip.text}</span>
-      {tip.href && tip.cta && (
-        <Link href={tip.href} scroll={false} className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline">
-          {tip.cta}
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      )}
+    <span className="flex items-start gap-2 text-[13px] leading-5 text-mute">
+      <Icon className={cn("mt-[3px] h-3.5 w-3.5 flex-none", tip.tone === "warn" ? "text-warn" : tip.tone === "info" ? "text-primary" : "")} />
+      <span>
+        {tip.text}{" "}
+        {tip.href && tip.cta && (
+          <Link href={tip.href} scroll={false} className="ml-1 inline-flex items-center gap-0.5 whitespace-nowrap font-semibold text-primary hover:underline">
+            {tip.cta}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        )}
+      </span>
     </span>
   );
 }

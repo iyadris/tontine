@@ -78,8 +78,8 @@ export interface EventTerms {
 export interface InsurableEvent extends EventTerms {
   id: Id;
   label: string;
-  /** `YYYY-MM-DD`, ou null pour « actif tout de suite ». */
-  activeFrom: string | null;
+  /** Premier mois d'utilisation (R83), ou null pour « actif tout de suite ». */
+  activeFrom: Month | null;
   status: EventStatus;
   createdAt: string;
 }

@@ -103,7 +103,13 @@ export const formatAmountText = (raw: string): string =>
     .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
 /** Champ montant formaté pendant la frappe, le curseur reste à sa place. */
-export function AmountInput({ onChange, value, defaultValue, className, ...rest }: ComponentProps<"input">) {
+export function AmountInput({ onChange, value, defaultValue, className, maxAmount, maxMessage = "", ...rest }: ComponentProps<"input"> & { maxAmount?: number; maxMessage?: string }) {
+  const check = (el: HTMLInputElement) => {
+    if (maxAmount === undefined) return;
+    el.setCustomValidity(Number(el.value.replace(/\D/g, "")) > maxAmount ? maxMessage : "");
+    // <Validated> a déjà vu passer la frappe : on lui signale le nouveau verdict (R82).
+    el.dispatchEvent(new Event("validity", { bubbles: true }));
+  };
   return (
     <input
       inputMode="numeric"
@@ -119,6 +125,7 @@ export function AmountInput({ onChange, value, defaultValue, className, ...rest 
         el.value = next;
         const pos = Math.max(0, next.length - fromEnd);
         el.setSelectionRange(pos, pos);
+        check(el);
         onChange?.(e);
       }}
     />

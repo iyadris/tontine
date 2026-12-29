@@ -12,7 +12,10 @@ export function insurance(): Promise<InsuranceApis> {
     url: process.env.DATABASE_URL ?? "file:./pilot.db",
     authToken: process.env.DATABASE_AUTH_TOKEN || undefined,
   })
-    .then(({ apis }) => apis)
+    .then(async ({ apis }) => {
+      await apis.positions.installDefaults();
+      return apis;
+    })
     .catch((error) => {
       ready = null;
       throw error;

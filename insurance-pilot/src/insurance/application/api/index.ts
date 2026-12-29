@@ -325,7 +325,7 @@ export interface EventInput {
   label: string;
   amount: Amount;
   delayMonths: number;
-  activeFrom: string | null;
+  activeFrom: Month | null;
   fixedShare: Amount | null;
 }
 
@@ -378,7 +378,7 @@ export interface InsurableEventApi {
   list(): Promise<EventView[]>;
   create(input: EventInput): Promise<InsurableEvent>;
   /** R35 : seuls le libellé et la date d'activation se modifient directement. */
-  update(id: Id, input: { label: string; activeFrom: string | null }): Promise<InsurableEvent>;
+  update(id: Id, input: { label: string; activeFrom: Month | null }): Promise<InsurableEvent>;
   setStatus(id: Id, status: EventStatus): Promise<InsurableEvent>;
 }
 
@@ -417,6 +417,8 @@ export interface DeletionPreview {
 /** R24, R25 */
 export interface PositionApi {
   list(): Promise<PositionView[]>;
+  /** R81 : crée les postes usuels si l'association n'en a aucun. */
+  installDefaults(): Promise<void>;
   create(input: { label: string; canValidate: boolean }): Promise<Position>;
   update(id: Id, input: { label: string; canValidate: boolean }): Promise<Position>;
   assign(input: { positionId: Id; memberId: Id; startDate: string }): Promise<PositionAssignment>;

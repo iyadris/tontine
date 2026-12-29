@@ -6,6 +6,7 @@ import type { Dict } from "@/i18n";
 import { fmt, money } from "@/i18n/format";
 import { Avatar, cn, Field, Input } from "@/ui";
 import { ActionForm, AmountInput, SubmitButton, type FormAction } from "@/ui/client";
+import { Validated } from "@/ui/validated";
 
 export interface ExcessMember {
   id: string;
@@ -35,23 +36,25 @@ export function WithdrawalForm({ d, action, members, ceiling, initialId, success
     <ActionForm action={action} successHref={successHref} className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 text-sm font-semibold">{d.withdrawals.member}</legend>
-        {members.map((x) => {
-          const sel = x.id === memberId;
-          return (
-            <label
-              key={x.id}
-              className={cn(
-                "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition-colors",
-                sel ? "border-primary bg-primary-soft/60 ring-2 ring-primary/20" : "border-line hover:bg-primary-soft/40",
-              )}
-            >
-              <input type="radio" name="memberId" value={x.id} checked={sel} onChange={() => choose(x)} required className="sr-only" />
-              <Avatar name={x.name} />
-              <span className="min-w-0 flex-1 truncate font-semibold">{x.name}</span>
-              <span className="tabular text-sm font-bold text-ok">+{money(d, x.available)}</span>
-            </label>
-          );
-        })}
+        <Validated className="gap-2">
+          {members.map((x) => {
+            const sel = x.id === memberId;
+            return (
+              <label
+                key={x.id}
+                className={cn(
+                  "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition-colors",
+                  sel ? "border-primary bg-primary-soft/60 ring-2 ring-primary/20" : "border-line hover:bg-primary-soft/40",
+                )}
+              >
+                <input type="radio" name="memberId" value={x.id} checked={sel} onChange={() => choose(x)} required className="sr-only" />
+                <Avatar name={x.name} />
+                <span className="min-w-0 flex-1 truncate font-semibold">{x.name}</span>
+                <span className="tabular text-sm font-bold text-ok">+{money(d, x.available)}</span>
+              </label>
+            );
+          })}
+        </Validated>
       </fieldset>
 
       {m && (

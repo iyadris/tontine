@@ -92,7 +92,7 @@ export default async function PositionsPage({ searchParams }: { searchParams: Pr
                     </ul>
                   )}
 
-                  <ActionForm action={assignPosition} className="mt-4 grid gap-3 sm:grid-cols-[1fr_170px_auto] sm:items-end">
+                  <ActionForm action={assignPosition} className="mt-4 grid gap-3 sm:grid-cols-[1fr_220px_auto] sm:items-end">
                     <input type="hidden" name="positionId" value={p.id} />
                     <Field label={d.positions.assign}>
                       <Select id={`member-${p.id}`} name="memberId" required defaultValue="">

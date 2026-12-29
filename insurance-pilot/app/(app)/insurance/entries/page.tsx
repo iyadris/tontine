@@ -192,6 +192,8 @@ export default async function EntriesPage({
           <ActionForm action={recordMonth} successHref={base} className="flex flex-col gap-4">
             <input type="hidden" name="month" value={month} />
             <input type="hidden" name="memberId" value={newFor.memberId} />
+            {/* R74 : sans plafond, prévenir avant la saisie ; le lien ramène à ce panneau. */}
+            <Guide d={d} tips={setupTips(d, setup, ["ceiling"], `${base}&member=${newFor.memberId}`)} />
             <p className="text-sm text-mute">{d.entries.newEntryHint}</p>
             {newFor.lines.length > 0 && (
               <p className="rounded-xl bg-primary-soft/60 px-3 py-2 text-sm">
@@ -237,7 +239,7 @@ export default async function EntriesPage({
               </div>
             </div>
             <Field label={d.entries.amountToRemove} hint={fmt(d.entries.remaining, { a: money(d, fixLine.remaining) })}>
-              <AmountInput id="fix-amount" name="amount" defaultValue={fixLine.remaining} required autoFocus />
+              <AmountInput id="fix-amount" name="amount" defaultValue={fixLine.remaining} maxAmount={fixLine.remaining} maxMessage={fmt(d.entries.tooMuch, { a: money(d, fixLine.remaining) })} required autoFocus />
             </Field>
             <Field label={d.entries.reason}>
               <Input id="fix-reason" name="reason" required />

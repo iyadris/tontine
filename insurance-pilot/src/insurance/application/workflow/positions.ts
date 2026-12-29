@@ -1,5 +1,6 @@
 import { fail } from "../../domain/errors";
 import type { Position } from "../../domain/model";
+import { DEFAULT_POSITIONS } from "../../domain/positions";
 import { holdsOn } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
 import type { AssignmentView, PositionApi } from "../api";
@@ -39,6 +40,16 @@ export function positionWorkflow(ctx: WorkflowContext): PositionApi {
         await r.positions.save(position);
         return position;
       }),
+
+    // R81 : seulement si aucun poste n'existe ; ceux de l'association ne sont jamais touchés.
+    // Lecture d'abord : un démarrage ordinaire ne prend pas le verrou d'écriture.
+    installDefaults: async () => {
+      if ((await ctx.uow.read((r) => r.positions.list())).length > 0) return;
+      await ctx.uow.write(async (r) => {
+        if ((await r.positions.list()).length > 0) return;
+        for (const p of DEFAULT_POSITIONS) await r.positions.save({ id: ctx.ids.next(), ...p, createdAt: nowIso(ctx) });
+      });
+    },
 
     update: (id, { label, canValidate }) =>
       ctx.uow.write(async (r) => {

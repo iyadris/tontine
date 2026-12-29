@@ -18,7 +18,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const theme = (await cookies()).get("theme")?.value;
   const d = await getDict();
-  const texts = { locale: d.locale, previous: d.common.previous, next: d.common.next, ...d.pickers };
+  const texts = { locale: d.locale, previous: d.common.previous, next: d.common.next, ...d.pickers, errors: d.validation };
   return (
     <html lang={await getLang()} data-theme={theme === "light" || theme === "dark" ? theme : undefined} className={jakarta.variable}>
       <body>

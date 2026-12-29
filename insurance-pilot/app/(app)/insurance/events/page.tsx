@@ -275,7 +275,7 @@ function EventRow({
         </div>
         <div className="flex items-center gap-1.5 text-sm text-mute">
           <CalendarClock className="h-4 w-4 flex-none" />
-          {e.activeFrom ? dateLabel(d, e.activeFrom) : d.events.immediately}
+          {e.activeFrom ? monthLabel(d, e.activeFrom) : d.events.immediately}
         </div>
         <div className="flex flex-wrap gap-2 lg:w-[330px] lg:justify-end">
           {!pending && !off && (

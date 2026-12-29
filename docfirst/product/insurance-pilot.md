@@ -345,7 +345,7 @@ Retour du testeur : la liste d'activation bloquait l'accès à l'Assurance et im
 - **R72.** Le module Assurance n'a **plus d'activation** : il est ouvert d'emblée. Plus de liste de contrôle, plus d'étape « Montants d'ouverture ». Configuration › Module Assurance disparaît ; son ancienne adresse mène au Plafond d'assurance. Les soldes de départ s'entrent à l'inscription ou par la Saisie du mois.
 - **R73.** L'application **guide sans bloquer**. Chaque écran affiche un conseil seulement quand il manque quelque chose, avec un lien vers l'écran qui le règle, et le conseil disparaît une fois le point réglé. Par exemple :
   - membres : 0, on invite à en créer ; 1, on suggère d'en ajouter un autre ; à partir de 2, plus rien ;
-  - valideurs : 0, on invite à nommer un trésorier ou un commissaire aux comptes ; 1, on suggère un second ;
+  - valideurs : 0, on invite à affecter un membre à un poste qui a le droit de valider ; dès qu'il y en a 1, plus rien (R84) ;
   - plafond non défini, aucun événement assurable, aucun mois ouvert, pas de fonds de caisse.
   L'accueil regroupe ces conseils sous « Pour bien démarrer ». Les postes ne sont demandés qu'au moment de valider : le choix du valideur renvoie alors vers les Postes du bureau.
 - **R74.** Sans plafond défini, le plafond **vaut 0**. La valeur assurable vaut donc 0, et un avertissement le signale sans rien bloquer.
@@ -366,3 +366,11 @@ Retour du testeur : la liste d'activation bloquait l'accès à l'Assurance et im
   - « Nouveau membre » est au bas de la liste ; le membre entre dans le mois affiché ;
   - « Clôturer » apparaît dès qu'une saisie existe ;
   - la navigation s'arrête au premier mois utile ; hors du mois ouvert, une ligne indique la lecture seule et le mois ouvert.
+
+## 19. Moins d'étapes au départ, erreurs de saisie claires (décidée le 2026-12-28)
+
+- **R81.** Les **postes usuels existent d'office** : Président, Trésorier, Commissaire aux comptes, Secrétaire, Censeur, Conseiller, Membre. Seuls le **Trésorier** et le **Commissaire aux comptes** peuvent valider. Ils sont créés au démarrage seulement si l'association n'a aucun poste ; ils restent modifiables, et les postes déjà créés ne sont jamais touchés.
+- **R82.** Une **erreur de saisie s'affiche sous le champ**, au style de l'application et dans sa langue, jamais dans une bulle du navigateur. Elle dit quoi corriger et disparaît dès que la saisie est bonne. Dans « Corriger une ligne », un montant supérieur au reste de la ligne est signalé pendant la frappe, avec le maximum possible.
+- **R83.** Un événement assurable est « **Actif à partir de** » un **mois**, plus un jour : il est utilisable dès le 1er de ce mois. Une date déjà enregistrée compte pour son mois.
+- **R84.** Le conseil sur la validation dit d'**affecter un membre à un poste qui a le droit de valider**. Un seul valideur suffit : plus aucun conseil ensuite. Il apparaît une seule fois par demande en attente, et pas en plus en haut de l'écran.
+- **R85.** Tant que le plafond n'est pas défini, le panneau « Nouvelle saisie » le signale aussi, sans bloquer. Le lien ramène à cette saisie.

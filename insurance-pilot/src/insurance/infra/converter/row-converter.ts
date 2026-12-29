@@ -64,7 +64,8 @@ export const RowConverter = {
     label: s(r.label),
     amount: n(r.amount),
     delayMonths: n(r.delay_months),
-    activeFrom: ns(r.active_from),
+    // Les anciennes bases portent un jour (`YYYY-MM-DD`) : seul le mois compte (R83).
+    activeFrom: ns(r.active_from)?.slice(0, 7) ?? null,
     status: s(r.status) as InsurableEvent["status"],
     fixedShare: nn(r.fixed_share),
     createdAt: s(r.created_at),

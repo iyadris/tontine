@@ -295,7 +295,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
               <Input id="edit-lastName" name="lastName" defaultValue={m.lastName} required />
             </Field>
             <Field label={d.wizard.phone} hint={d.wizard.phoneHint}>
-              <Input id="edit-phone" name="phone" type="tel" defaultValue={phoneLabel(m.phone)} required />
+              <Input id="edit-phone" name="phone" type="tel" defaultValue={phoneLabel(m.phone)} />
             </Field>
             <Field label={`${d.wizard.email} (${d.common.optional})`}>
               <Input id="edit-email" name="email" type="email" defaultValue={m.email ?? ""} />

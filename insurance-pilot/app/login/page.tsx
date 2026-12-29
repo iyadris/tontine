@@ -2,6 +2,7 @@ import { KeyRound } from "lucide-react";
 import { getDict } from "@/i18n";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Input } from "@/ui";
+import { Validated } from "@/ui/validated";
 import { Logo } from "@/ui/logo";
 import { isChristmasSeason } from "@/ui/season";
 import { login } from "@app/actions";
@@ -33,10 +34,12 @@ export default async function LoginPage() {
           <ActionForm action={login} className="mt-8 flex flex-col gap-4" resetOnSuccess={false}>
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-semibold">{d.login.password}</span>
-              <div className="relative">
-                <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mute" />
-                <Input id="password" name="password" type="password" autoComplete="current-password" required autoFocus className="pl-9" />
-              </div>
+              <Validated>
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mute" />
+                  <Input id="password" name="password" type="password" autoComplete="current-password" required autoFocus className="pl-9" />
+                </div>
+              </Validated>
             </label>
             <SubmitButton className="w-full">{d.login.submit}</SubmitButton>
           </ActionForm>

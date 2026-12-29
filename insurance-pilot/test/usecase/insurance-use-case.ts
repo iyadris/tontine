@@ -164,10 +164,11 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
     // ---------- Demandes d'aide ----------
 
-    it("INS-11 une demande exige un événement utilisable à la date de l'événement (R9, R11)", async () => {
+    it("INS-11 une demande exige un événement utilisable dès le premier jour de son mois (R9, R11, R83)", async () => {
       await tester.members(["Amina Ndiaye"]);
-      await tester.event("Décès", { amount: 100_000, delay: 6, activeFrom: "2026-03-01" });
+      await tester.event("Décès", { amount: 100_000, delay: 6, activeFrom: "2026-03" });
       await tester.expectError("EVENT_NOT_USABLE", () => tester.requestAid("Décès", "Amina Ndiaye", "2026-02-28"));
+      await tester.requestAid("Décès", "Amina Ndiaye", "2026-03-01");
       await tester.eventStatus("Décès", "INACTIVE");
       await tester.expectError("EVENT_NOT_USABLE", () => tester.requestAid("Décès", "Amina Ndiaye", "2026-03-05"));
     });
@@ -827,6 +828,29 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
       await tester.importMembers("2026-01", [{ name: "Paul Tchoua", opening: 0 }, { name: "Clarisse Mbarga", opening: 0, email: "clarisse@mail.com" }]);
       (await tester.result()).memberCount(3).identityOf("Paul Tchoua", { phone: null });
+    });
+
+    it("INS-59 les postes usuels sont là d'office, une seule fois, et jamais par-dessus ceux de l'association (R81)", async () => {
+      // WHEN l'application démarre deux fois sur une base neuve
+      await tester.installDefaultPositions();
+      await tester.installDefaultPositions();
+
+      // THEN le trésorier et le commissaire peuvent valider
+      expect((await tester.positions()).map((p) => [p.label, p.canValidate])).toEqual([
+        ["Commissaire aux comptes", true],
+        ["Trésorier", true],
+        ["Censeur", false],
+        ["Conseiller", false],
+        ["Membre", false],
+        ["Président", false],
+        ["Secrétaire", false],
+      ]);
+    });
+
+    it("INS-60 une association qui a déjà ses postes les garde tels quels (R81)", async () => {
+      await tester.post("Doyen", true);
+      await tester.installDefaultPositions();
+      expect((await tester.positions()).map((p) => p.label)).toEqual(["Doyen"]);
     });
 
     // ---------- Module Assurance sans activation (R72 à R75) ----------
