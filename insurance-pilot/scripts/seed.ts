@@ -69,19 +69,10 @@ async function main() {
   const birth = await apis.events.create({ label: "Naissance", amount: 0, delayMonths: 1, activeFrom: null, fixedShare: 2_500 });
   await apis.events.create({ label: "Mariage", amount: 60_000, delayMonths: 2, activeFrom: null, fixedShare: null });
 
-  // R47, R48 : liste de contrôle complète ; ceux qui sont sous le plafond ouvrent avec l'accord d'un valideur (R50).
-  await apis.association.activateInsurance({
-    startMonth: start,
-    openings: people
-      .filter(([, , opening]) => opening < 60_000)
-      .map(([name]) => ({
-        memberId: id(name),
-        amount: 0,
-        waiver: { authorizedById: id(name.startsWith("Paul") ? "Clarisse" : "Paul"), reason: "Reprise : solde existant, complété par les cotisations" },
-      })),
-  });
+  // R57 : le premier mois s'ouvre ; ceux qui sont sous le plafond restent à compléter (R75).
+  await apis.periods.open(start);
 
-  // R59, R61 : l'activation a ouvert le premier mois ; chaque début de mois, la trésorière clôture le précédent.
+  // R59 : chaque début de mois, la trésorière clôture le précédent.
   for (const [i, month] of months.entries()) {
     if (i > 0) {
       clock.at(month, 1);

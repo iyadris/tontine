@@ -1,14 +1,11 @@
-import { ArrowRight, BarChart3, CalendarRange, Gauge, HandCoins, LayoutDashboard, ShieldCheck, ShieldOff, Sparkles, Wallet, WalletCards } from "lucide-react";
+import { BarChart3, CalendarRange, Gauge, HandCoins, LayoutDashboard, ShieldCheck, Sparkles, Wallet, WalletCards } from "lucide-react";
 import type { ReactNode } from "react";
 import { getDict } from "@/i18n";
-import { insurance } from "@/server/container";
-import { ButtonLink, EmptyState } from "@/ui";
 import { ModuleShell } from "@/ui/module-shell";
 
-/** R45 : module Assurance ; tant qu'il n'est pas actif, ses écrans renvoient vers l'activation. */
+/** R45, R72 : module Assurance, ouvert d'emblée ; chaque écran guide sur ce qui manque (R73). */
 export default async function InsuranceLayout({ children }: { children: ReactNode }) {
   const d = await getDict();
-  const settings = await (await insurance()).association.get();
   const i = "h-[18px] w-[18px] flex-none";
   return (
     <ModuleShell
@@ -25,23 +22,7 @@ export default async function InsuranceLayout({ children }: { children: ReactNod
         { href: "/insurance/reports", label: d.nav.reports, icon: <BarChart3 className={i} /> },
       ]}
     >
-      {settings.insuranceActive ? (
-        children
-      ) : (
-        <div className="mx-auto max-w-2xl pt-8">
-          <EmptyState
-            icon={<ShieldOff className="h-6 w-6" />}
-            title={d.moduleOff.title}
-            hint={d.moduleOff.hint}
-            action={
-              <ButtonLink href="/settings/insurance" className="mt-2">
-                {d.moduleOff.go}
-                <ArrowRight className="h-4 w-4" />
-              </ButtonLink>
-            }
-          />
-        </div>
-      )}
+      {children}
     </ModuleShell>
   );
 }

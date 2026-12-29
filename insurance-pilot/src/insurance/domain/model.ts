@@ -31,12 +31,9 @@ export interface OpeningWaiver {
   at: string;
 }
 
-/** R42 à R48 : réglages de l'association et état du module Assurance. */
+/** R46 : réglages de l'association. Le module Assurance n'a plus d'activation (R72). */
 export interface AssociationSettings {
   name: string;
-  insuranceActive: boolean;
-  insuranceStartMonth: Month | null;
-  insuranceActivatedAt: string | null;
 }
 
 /** Poste du bureau, créé librement (R24). */

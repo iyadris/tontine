@@ -7,6 +7,8 @@ import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Avatar, Badge, ButtonLink, Card, EmptyState, Field, Input, PageHeader, Select, SlideOver } from "@/ui";
 import { assignPosition, createPosition, endAssignment, updatePosition } from "@app/actions";
+import { Guide } from "@/ui/guide";
+import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,7 @@ export default async function PositionsPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const d = await getDict();
   const api = await insurance();
+  const setup = await api.association.setup();
   const [positions, members] = await Promise.all([api.positions.list(), api.members.list()]);
   const active = members.filter((m) => m.status === "ACTIVE");
   const today = isoDateOf(new Date());
@@ -30,6 +33,7 @@ export default async function PositionsPage({ searchParams }: { searchParams: Pr
           </ButtonLink>
         }
       />
+      <Guide d={d} tips={setupTips(d, setup, ["validators"], "/members/positions")} className="mb-5" />
       <div className="grid gap-4 2xl:grid-cols-2">
           {positions.length === 0 ? (
             <EmptyState icon={<Briefcase className="h-6 w-6" />} title={d.positions.empty} hint={d.positions.emptyHint} />

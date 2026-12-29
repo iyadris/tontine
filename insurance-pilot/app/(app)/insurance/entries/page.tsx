@@ -8,6 +8,8 @@ import { ActionForm, AmountInput, SubmitButton } from "@/ui/client";
 import { Avatar, Badge, ButtonLink, Card, CardTitle, EmptyState, Field, Input, PageHeader, Segmented, SlideOver, Toolbar, cn, pickTab } from "@/ui";
 import { MonthPicker, pickMonth } from "@/ui/month-picker";
 import { recordMonth, reverseLine } from "@app/actions";
+import { Guide } from "@/ui/guide";
+import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +35,7 @@ export default async function EntriesPage({
   const sp = await searchParams;
   const d = await getDict();
   const api = await insurance();
+  const setup = await api.association.setup();
   const periods = await api.periods.state();
   const current = periods.currentMonth;
   const month = pickMonth(sp.month, periods.open ?? current, current);
@@ -71,6 +74,7 @@ export default async function EntriesPage({
           </div>
         }
       />
+      <Guide d={d} tips={setupTips(d, setup, ["members", "period"])} className="mb-5" />
 
       {!periods.open ? (
         <Notice icon={<CalendarClock className="h-5 w-5" />} title={d.entries.noPeriod} hint={d.entries.noPeriodHint} href="/settings/periods" label={d.entries.goPeriods} />

@@ -6,6 +6,8 @@ import { insurance } from "@/server/container";
 import { Badge, ButtonLink, Card, CardTitle, PageHeader, SlideOver, Stat } from "@/ui";
 import { setCeiling } from "@app/actions";
 import { CeilingForm } from "./ceiling-form";
+import { Guide } from "@/ui/guide";
+import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,7 @@ export default async function CeilingPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const d = await getDict();
   const api = await insurance();
+  const setup = await api.association.setup();
   const [config, dash] = await Promise.all([api.config.get(), api.reports.dashboard()]);
   const currentVersion = config.ceilings.find((v) => v.effectiveMonth <= config.currentMonth);
   const next = dash.timeline.find((p) => p.value !== dash.assurableValue);
@@ -27,10 +30,11 @@ export default async function CeilingPage({ searchParams }: { searchParams: Prom
         actions={
           <ButtonLink href="/insurance/ceiling?new=1" scroll={false}>
             <Plus className="h-4 w-4" />
-            {d.ceiling.reevaluate}
+            {config.ceilings.length === 0 ? d.guide.ceilingCta : d.ceiling.reevaluate}
           </ButtonLink>
         }
       />
+      <Guide d={d} tips={setupTips(d, setup, ["ceiling"], "/insurance/ceiling?new=1")} className="mb-5" />
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <Stat icon={<ShieldCheck className="h-4 w-4" />} label={d.ceiling.current} value={money(d, dash.ceiling)} detail={currentVersion ? fmt(d.ceiling.since, { m: monthLabel(d, currentVersion.effectiveMonth) }) : d.settings.noCeiling} />
         <Stat icon={<HandCoins className="h-4 w-4" />} label={d.ceiling.reduction} value={money(d, reduction)} detail={fmt(d.ceiling.aidsCount, { n: dash.inProgress.length })} />

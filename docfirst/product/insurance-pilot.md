@@ -260,12 +260,12 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
 - **R42.** Après la connexion, un **lanceur** présente trois cartes : **Membres**, **Assurance**, **Configuration**. Un sélecteur de module dans l'en-tête permet de passer de l'un à l'autre. Chaque module a son propre menu latéral, court.
 - **R43.** L'en-tête suit le modèle d'une application standard : logo, sélecteur de module, nom de l'association, langue, thème, menu du compte (déconnexion). Identité Iyadris, palette Bleu Azur.
 - **R44.** Le module **Membres** regroupe : la liste des membres, la fiche membre, les postes du bureau, le fonds de caisse, la reprise des données.
-- **R45.** Le module **Assurance** regroupe : tableau de bord, saisie du mois, demandes d'aide, retraits d'excédent, modifications d'événements, historique, rapports. Tant qu'il n'est pas actif, ses écrans renvoient vers son activation.
+- **R45.** *(Remplacée par R72 le 2026-12-28.)* Le module **Assurance** regroupe : tableau de bord, saisie du mois, demandes d'aide, retraits d'excédent, modifications d'événements, historique, rapports. Tant qu'il n'est pas actif, ses écrans renvoient vers son activation.
 - **R46.** Le module **Configuration** regroupe : le nom de l'association, le fonds de caisse, l'activation de l'assurance et son plafond, les événements assurables.
 
 ### Activation du module Assurance
 
-- **R47.** L'activation se fait dans Configuration, avec une liste de contrôle. Chaque point manquant renvoie vers l'écran qui le règle. Tous les points sont obligatoires :
+- **R47.** *(Remplacée par R72 le 2026-12-28.)* L'activation se fait dans Configuration, avec une liste de contrôle. Chaque point manquant renvoie vers l'écran qui le règle. Tous les points sont obligatoires :
   1. au moins **2 membres actifs** ;
   2. au moins **1 événement assurable actif** ;
   3. le **fonds de caisse** est créé ;
@@ -273,13 +273,13 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
   5. au moins **2 valideurs** : des membres actifs qui tiennent aujourd'hui un poste « peut valider » (R26 interdit de valider sa propre demande) ;
   6. un **mois de démarrage** choisi (jamais dans le futur) ;
   7. un **montant d'ouverture** pour chaque membre actif (R49), ou une exception autorisée (R50).
-- **R48.** Les membres créés avant l'activation n'ont pas d'étape Assurance. Leur montant d'ouverture se saisit à l'activation, en une fois, daté du mois de démarrage (ou de leur mois d'entrée s'il est plus tard). L'activation est tout ou rien et ne se fait qu'une fois.
+- **R48.** *(Remplacée par R72 le 2026-12-28.)* Les membres créés avant l'activation n'ont pas d'étape Assurance. Leur montant d'ouverture se saisit à l'activation, en une fois, daté du mois de démarrage (ou de leur mois d'entrée s'il est plus tard). L'activation est tout ou rien et ne se fait qu'une fois.
 
 ### Enregistrement d'un membre
 
-- **R49.** Une fois l'assurance active, un nouveau membre ouvre son compte avec **au moins la valeur assurable** du mois d'entrée : il est assurable dès son arrivée.
-- **R50.** **Exception** : un solde d'ouverture plus bas est accepté seulement si un valideur (R26) l'autorise. On choisit le valideur, on donne un motif, on confirme avec son nom. L'exception est tracée sur la fiche du membre.
-- **R51.** Un membre a un **prénom** et un **nom** (obligatoires), un **téléphone** (obligatoire) et un **email** (facultatif).
+- **R49.** *(Remplacée par R75 le 2026-12-28.)* Une fois l'assurance active, un nouveau membre ouvre son compte avec **au moins la valeur assurable** du mois d'entrée : il est assurable dès son arrivée.
+- **R50.** *(Remplacée par R75 le 2026-12-28.)* **Exception** : un solde d'ouverture plus bas est accepté seulement si un valideur (R26) l'autorise. On choisit le valideur, on donne un motif, on confirme avec son nom. L'exception est tracée sur la fiche du membre.
+- **R51.** *(Téléphone facultatif depuis R76.)* Un membre a un **prénom** et un **nom** (obligatoires), un **téléphone** (obligatoire) et un **email** (facultatif).
 - **R52.** **Unicité**, contrôlée à la saisie et à l'enregistrement :
   - prénom + nom, sans tenir compte des majuscules, des accents ni des espaces en trop ;
   - téléphone, sans tenir compte des espaces, points et tirets (`00` en tête équivaut à `+`) ;
@@ -293,7 +293,7 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
 
 ### Reprise d'une base existante
 
-- **R55.** Une base qui contient déjà des mouvements d'assurance est considérée comme **active**, avec pour mois de démarrage le plus ancien mois de ses mouvements. Le nom existant d'un membre est découpé : le premier mot devient le prénom, le reste le nom (vide s'il n'y a qu'un mot ; à compléter depuis la fiche).
+- **R55.** *(Remplacée par R72 le 2026-12-28.)* Une base qui contient déjà des mouvements d'assurance est considérée comme **active**, avec pour mois de démarrage le plus ancien mois de ses mouvements. Le nom existant d'un membre est découpé : le premier mot devient le prénom, le reste le nom (vide s'il n'y a qu'un mot ; à compléter depuis la fiche).
 
 ## 13. Saisie, correctifs et périodes (décidés le 2026-12-25)
 
@@ -304,7 +304,7 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
 - **R58.** Les cotisations, les versements au fonds et les correctifs ne se saisissent **que dans le mois ouvert**. Les autres mois restent consultables en lecture seule. La reprise des données (R39 à R41) n'est pas concernée.
 - **R59.** **Clôturer** le mois ouvert : on voit d'abord un récapitulatif (total assurance, total fonds, nombre de lignes, membres attendus sans aucune saisie), puis un **valideur** (R26) clôture, avec une confirmation à son nom. C'est tracé.
 - **R60.** **Rouvrir** un mois clôturé n'est possible que si aucun mois n'est ouvert, par un **valideur** et avec un **motif**. C'est tracé. Le mois se clôture ensuite comme les autres.
-- **R61.** Activer l'Assurance (R47) : le mois de démarrage est **le mois ouvert** ; s'il n'y en a pas, l'activation **ouvre** le mois de démarrage (selon R57).
+- **R61.** *(Remplacée par R72 le 2026-12-28.)* Activer l'Assurance (R47) : le mois de démarrage est **le mois ouvert** ; s'il n'y en a pas, l'activation **ouvre** le mois de démarrage (selon R57).
 
 ### Correctifs
 
@@ -337,3 +337,17 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
   - La suppression est **refusée** si le membre a validé ou rejeté une opération pour un autre membre, s'il a autorisé la dérogation d'un autre membre, ou s'il a reçu une aide payée. Dans ces cas, on le désactive.
   - Pour confirmer, il faut **taper le nom du membre** et choisir un **valideur** (président, trésorier ou commissaire aux comptes, autre que le membre). La case de confirmation reste obligatoire.
   - La zone se trouve dans l'onglet Identité de la fiche membre. Elle indique ce qui sera effacé.
+
+## 17. Une application qui guide au lieu de bloquer (décidée le 2026-12-28)
+
+Retour du testeur : la liste d'activation bloquait l'accès à l'Assurance et imposait membres et postes avant tout.
+
+- **R72.** Le module Assurance n'a **plus d'activation** : il est ouvert d'emblée. Plus de liste de contrôle, plus d'étape « Montants d'ouverture ». Configuration › Module Assurance disparaît ; son ancienne adresse mène au Plafond d'assurance. Les soldes de départ s'entrent à l'inscription ou par la Saisie du mois.
+- **R73.** L'application **guide sans bloquer**. Chaque écran affiche un conseil seulement quand il manque quelque chose, avec un lien vers l'écran qui le règle, et le conseil disparaît une fois le point réglé. Par exemple :
+  - membres : 0, on invite à en créer ; 1, on suggère d'en ajouter un autre ; à partir de 2, plus rien ;
+  - valideurs : 0, on invite à nommer un trésorier ou un commissaire aux comptes ; 1, on suggère un second ;
+  - plafond non défini, aucun événement assurable, aucun mois ouvert, pas de fonds de caisse.
+  L'accueil regroupe ces conseils sous « Pour bien démarrer ». Les postes ne sont demandés qu'au moment de valider : le choix du valideur renvoie alors vers les Postes du bureau.
+- **R74.** Sans plafond défini, le plafond **vaut 0**. La valeur assurable vaut donc 0, et un avertissement le signale sans rien bloquer.
+- **R75.** À l'inscription, le solde assurance d'ouverture est **facultatif**. S'il est sous la valeur assurable, un avertissement l'indique (le membre sera affiché non assurable), mais l'inscription passe : il n'y a plus d'exception à faire autoriser. Les exceptions déjà enregistrées restent affichées sur la fiche.
+- **R76.** Le **téléphone** d'un membre est **facultatif**. Il reste unique quand il est renseigné.

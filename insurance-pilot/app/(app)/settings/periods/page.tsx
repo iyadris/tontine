@@ -8,6 +8,8 @@ import { Badge, ButtonLink, Card, CardTitle, Field, Input, PageHeader, Select, S
 import { ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom } from "@/ui/validators";
 import { closePeriod, openPeriod, reopenPeriod } from "@app/actions";
+import { Guide } from "@/ui/guide";
+import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,7 @@ export default async function PeriodsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const d = await getDict();
   const api = await insurance();
+  const setup = await api.association.setup();
   const [state, members] = await Promise.all([api.periods.state(), api.members.list()]);
   const validators = validatorsFrom(members.filter((m) => m.status === "ACTIVE"));
   const summary = sp.close && state.open ? await api.periods.summary(state.open) : null;
@@ -28,6 +31,7 @@ export default async function PeriodsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title={d.periods.title} subtitle={d.periods.subtitle} />
+      <Guide d={d} tips={setupTips(d, setup, ["validators"], "/settings/periods")} className="mb-5" />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <Card className="h-fit">
           {state.open ? (

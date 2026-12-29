@@ -287,31 +287,21 @@ export interface JournalView {
   corrections: CorrectionView[];
 }
 
-/** R47 : un point de la liste de contrôle. */
-export type ReadinessKey = "MEMBERS" | "EVENT" | "FUND" | "CEILING" | "VALIDATORS";
-
-export interface ReadinessCheck {
-  key: ReadinessKey;
-  ok: boolean;
-  current: number;
-  required: number;
-}
-
-export interface OpeningCandidate {
-  memberId: Id;
-  name: string;
-  joinedMonth: Month;
-  /** Solde assurance déjà là (reprise). */
-  balance: Amount;
-}
-
-export interface InsuranceModuleView {
-  settings: AssociationSettings;
-  checks: ReadinessCheck[];
-  /** Points 1 à 5 réunis : on peut passer à l'étape des montants d'ouverture. */
-  ready: boolean;
-  /** Membres actifs, pour l'étape des montants d'ouverture (R48). */
-  candidates: OpeningCandidate[];
+/**
+ * R73 : ce qui est déjà en place, pour guider sans bloquer. Chaque écran en tire un conseil
+ * quand il manque quelque chose ; rien n'est exigé.
+ */
+export interface SetupView {
+  /** Membres actifs. */
+  members: number;
+  /** Événements assurables actifs. */
+  events: number;
+  fund: boolean;
+  /** Plafond en vigueur ce mois ; 0 s'il n'a jamais été défini (R74). */
+  ceiling: Amount;
+  /** Membres qui peuvent valider aujourd'hui (R26). */
+  validators: number;
+  openMonth: Month | null;
   currentMonth: Month;
 }
 
@@ -325,25 +315,10 @@ export interface IdentityFields {
   email: string | null;
 }
 
-/** R50 */
-export interface WaiverInput {
-  authorizedById: Id;
-  reason: string;
-}
-
 export interface RegisterMemberInput extends IdentityFields {
   joinedMonth: Month;
   openingInsurance: Amount;
   openingFund?: Amount;
-  waiver?: WaiverInput | null;
-}
-
-/** R48 : montant d'ouverture d'un membre à l'activation. */
-export interface ActivationOpening {
-  memberId: Id;
-  /** Ajouté au solde déjà présent. */
-  amount: Amount;
-  waiver?: WaiverInput | null;
 }
 
 export interface EventInput {
@@ -502,12 +477,11 @@ export interface InsuranceReportApi {
   journal(month: Month): Promise<JournalView>;
 }
 
-/** R42 à R48 */
+/** R46, R73 */
 export interface AssociationApi {
   get(): Promise<AssociationSettings>;
   rename(name: string): Promise<AssociationSettings>;
-  insuranceModule(): Promise<InsuranceModuleView>;
-  activateInsurance(input: { startMonth: Month; openings: ActivationOpening[] }): Promise<AssociationSettings>;
+  setup(): Promise<SetupView>;
 }
 
 export interface InsuranceApis {

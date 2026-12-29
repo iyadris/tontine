@@ -21,17 +21,15 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const sp = await searchParams;
   const d = await getDict();
   const api = await insurance();
-  const [s, settings, config] = await Promise.all([
+  const [s, config] = await Promise.all([
     api.reports.member(id, monthOf(new Date())).catch((e) => {
       if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
       throw e;
     }),
-    api.association.get(),
     api.config.get(),
   ]);
   const m = s.member;
-  const insuranceOn = settings.insuranceActive;
-  const tabs = [...(insuranceOn ? (["insurance"] as const) : []), ...(config.fund ? (["fund"] as const) : []), "positions", "identity"] as const;
+  const tabs = ["insurance", ...(config.fund ? (["fund"] as const) : []), "positions", "identity"] as const;
   const tab = pickTab(sp.tab, tabs);
   const dash = (n: number, sign = "") => (n ? `${sign}${money(d, n)}` : "—");
 
@@ -235,25 +233,23 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
               </tbody>
             </Table>
           </div>
-          {insuranceOn && (
-            <Card className="h-fit">
-              <CardTitle hint={d.member.transferHint}>{d.member.transfer}</CardTitle>
-              <ActionForm action={transferFund} className="flex flex-col gap-4">
-                <input type="hidden" name="memberId" value={m.id} />
-                <p className="rounded-xl bg-primary-soft px-3 py-2 text-sm font-medium text-primary-strong">{fmt(d.member.transferAvailable, { a: money(d, m.fundBalance) })}</p>
-                <Field label={d.common.amount}>
-                  <AmountInput id="transfer-amount" name="amount" required />
-                </Field>
-                <Field label={`${d.common.note} (${d.common.optional})`}>
-                  <Input id="transfer-note" name="note" />
-                </Field>
-                <SubmitButton variant="soft" className="w-full">
-                  <ArrowRightLeft className="h-4 w-4" />
-                  {d.member.transferSubmit}
-                </SubmitButton>
-              </ActionForm>
-            </Card>
-          )}
+          <Card className="h-fit">
+            <CardTitle hint={d.member.transferHint}>{d.member.transfer}</CardTitle>
+            <ActionForm action={transferFund} className="flex flex-col gap-4">
+              <input type="hidden" name="memberId" value={m.id} />
+              <p className="rounded-xl bg-primary-soft px-3 py-2 text-sm font-medium text-primary-strong">{fmt(d.member.transferAvailable, { a: money(d, m.fundBalance) })}</p>
+              <Field label={d.common.amount}>
+                <AmountInput id="transfer-amount" name="amount" required />
+              </Field>
+              <Field label={`${d.common.note} (${d.common.optional})`}>
+                <Input id="transfer-note" name="note" />
+              </Field>
+              <SubmitButton variant="soft" className="w-full">
+                <ArrowRightLeft className="h-4 w-4" />
+                {d.member.transferSubmit}
+              </SubmitButton>
+            </ActionForm>
+          </Card>
         </div>
       )}
 

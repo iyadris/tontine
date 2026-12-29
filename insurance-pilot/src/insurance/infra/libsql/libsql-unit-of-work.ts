@@ -27,10 +27,8 @@ function repositories(db: Executor): Repositories {
       get: () => one("SELECT * FROM association_settings WHERE id = 1", RowConverter.settings, []),
       save: async (v) => {
         await db.execute({
-          sql: `INSERT INTO association_settings (id, name, insurance_active, insurance_start_month, insurance_activated_at) VALUES (1, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET name = excluded.name, insurance_active = excluded.insurance_active,
-                  insurance_start_month = excluded.insurance_start_month, insurance_activated_at = excluded.insurance_activated_at`,
-          args: [v.name, v.insuranceActive ? 1 : 0, v.insuranceStartMonth, v.insuranceActivatedAt],
+          sql: "INSERT INTO association_settings (id, name) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name",
+          args: [v.name],
         });
       },
     },
@@ -312,17 +310,6 @@ async function splitLegacyNames(client: Client) {
   );
 }
 
-/** R55 : une base qui a déjà des mouvements d'assurance a le module actif, depuis son plus ancien mois. */
-async function activateLegacyInsurance(client: Client) {
-  if ((await client.execute("SELECT 1 FROM association_settings WHERE id = 1")).rows.length > 0) return;
-  const first = (await client.execute("SELECT MIN(month) AS m FROM insurance_movement")).rows[0]?.m;
-  if (first === null || first === undefined) return;
-  await client.execute({
-    sql: "INSERT INTO association_settings (id, name, insurance_active, insurance_start_month, insurance_activated_at) VALUES (1, '', 1, ?, ?)",
-    args: [String(first), new Date().toISOString()],
-  });
-}
-
 /** R63 : une base qui a déjà des cotisations a pour mois ouvert le dernier mois saisi. */
 async function openLegacyPeriod(client: Client) {
   if ((await client.execute("SELECT 1 FROM entry_period LIMIT 1")).rows.length > 0) return;
@@ -355,7 +342,6 @@ export async function migrate(client: Client): Promise<void> {
   if (!(await tableSql(client, "fund_movement")).includes("reverses_id"))
     await rebuild(client, "fund_movement", fundMovementTable, FUND_MOVEMENT_INDEX, "id, member_id, month, at, type, amount, note");
   await convertLegacyRoles(client);
-  await activateLegacyInsurance(client);
   await openLegacyPeriod(client);
 }
 

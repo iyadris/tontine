@@ -53,8 +53,6 @@ describe("MigrationIT", () => {
       ["Paul", "Tchoua", 5_000, 0, false],
       ["Yves", "", 0, 0, false],
     ]);
-    // R55 : la base avait des mouvements d'assurance, le module est actif depuis le plus ancien mois.
-    expect(await apis.association.get()).toMatchObject({ insuranceActive: true, insuranceStartMonth: "2025-11" });
     // R63 : le dernier mois qui a des cotisations devient le mois ouvert ; on y corrige par ligne négative.
     expect(await apis.periods.state()).toMatchObject({ open: "2025-12", closed: [], first: false });
     const fix = await apis.contributions.reverse({ ledger: "INSURANCE", movementId: "i2", amount: 1_000, reason: "reprise" });
@@ -67,7 +65,7 @@ describe("MigrationIT", () => {
     const w = await apis.withdrawals.create({ memberId: "m1", amount: 5_000, note: null });
     await apis.withdrawals.validate(w.id, "m3");
     await apis.withdrawals.pay(w.id);
-    // R50 : module actif, une ouverture sous la valeur assurable demande l'accord d'un valideur.
+    // R75 : une ouverture sous la valeur assurable passe, sans exception.
     await apis.members.register({
       firstName: "Clarisse",
       lastName: "Mbarga",
@@ -76,7 +74,6 @@ describe("MigrationIT", () => {
       joinedMonth: "2025-12",
       openingInsurance: 0,
       openingFund: 1_000,
-      waiver: { authorizedById: "m3", reason: "reprise" },
     });
     expect((await apis.members.list()).find((m) => m.id === "m1")!.balance).toBe(25_000);
     expect((await apis.members.list()).find((m) => m.id === "m2")!.balance).toBe(4_000);

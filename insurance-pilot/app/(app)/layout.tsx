@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { getDict, getLang } from "@/i18n";
 import { insurance } from "@/server/container";
-import { Badge, cn } from "@/ui";
+import { cn } from "@/ui";
 import { Logo } from "@/ui/logo";
 import { Dropdown, ModuleSwitcher } from "@/ui/menu";
 import { isChristmasSeason } from "@/ui/season";
@@ -30,7 +30,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       title: d.modules.insurance.title,
       desc: d.modules.insurance.desc,
       icon: <ShieldCheck className={icon} />,
-      badge: settings.insuranceActive ? <Badge tone="ok">{d.common.active}</Badge> : <Badge tone="warn">{d.home.insuranceInactive}</Badge>,
     },
     { key: "settings" as const, href: "/settings", title: d.modules.settings.title, desc: d.modules.settings.desc, icon: <Settings className={icon} /> },
   ];

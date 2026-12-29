@@ -12,7 +12,6 @@ import { Avatar, Badge, SlideOver, cn } from "@/ui";
 export function Notebook({
   d,
   m,
-  insuranceOn,
   assurableValue,
   aids,
   withdrawals,
@@ -20,7 +19,6 @@ export function Notebook({
 }: {
   d: Dict;
   m: MemberView;
-  insuranceOn: boolean;
   assurableValue: number;
   aids: AidView[];
   withdrawals: WithdrawalView[];
@@ -48,50 +46,43 @@ export function Notebook({
             <ShieldCheck className="h-4 w-4 text-primary" />
             {d.notebook.insurance}
           </h3>
-          {insuranceOn &&
-            (m.assurable ? <Badge tone="ok">{d.members.assurable}</Badge> : <Badge tone="warn">{d.members.notAssurable}</Badge>)}
+          {m.assurable ? <Badge tone="ok">{d.members.assurable}</Badge> : <Badge tone="warn">{d.members.notAssurable}</Badge>}
         </header>
-        {!insuranceOn ? (
-          <p className="px-4 py-4 text-sm text-mute">{d.notebook.off}</p>
-        ) : (
-          <>
-            <dl className="divide-y divide-line/70 px-4">
-              <Row label={d.notebook.balance} value={money(d, m.balance)} strong tone={m.balance < 0 ? "bad" : undefined} />
-              <Row label={d.notebook.value} value={money(d, assurableValue)} />
-              {m.excess > 0 && <Row label={d.notebook.excess} value={money(d, m.excess)} tone="primary" />}
-              {m.missing > 0 && <Row label={d.notebook.missing} value={money(d, m.missing)} tone="warn" />}
-            </dl>
-            <div className="border-t border-line px-4 py-3">
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-mute">{d.notebook.pending}</div>
-              {openAids.length + openWithdrawals.length === 0 ? (
-                <p className="text-sm text-mute">{d.notebook.nothingPending}</p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {openAids.map((a) => (
-                    <Pending
-                      key={a.id}
-                      href={`/insurance/aids?tab=${a.status}`}
-                      icon={<HandHeart className="h-4 w-4" />}
-                      label={fmt(d.notebook.aid, { event: a.eventLabel })}
-                      sub={dateLabel(d, a.eventDate)}
-                      status={d.aids.columns[a.status]}
-                    />
-                  ))}
-                  {openWithdrawals.map((w) => (
-                    <Pending
-                      key={w.id}
-                      href={`/insurance/withdrawals?tab=${w.status}`}
-                      icon={<Wallet className="h-4 w-4" />}
-                      label={fmt(d.notebook.withdrawal, { a: money(d, w.amount) })}
-                      sub={dateLabel(d, w.createdAt)}
-                      status={d.withdrawals.columns[w.status]}
-                    />
-                  ))}
-                </ul>
-              )}
-            </div>
-          </>
-        )}
+          <dl className="divide-y divide-line/70 px-4">
+            <Row label={d.notebook.balance} value={money(d, m.balance)} strong tone={m.balance < 0 ? "bad" : undefined} />
+            <Row label={d.notebook.value} value={money(d, assurableValue)} />
+            {m.excess > 0 && <Row label={d.notebook.excess} value={money(d, m.excess)} tone="primary" />}
+            {m.missing > 0 && <Row label={d.notebook.missing} value={money(d, m.missing)} tone="warn" />}
+          </dl>
+          <div className="border-t border-line px-4 py-3">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-mute">{d.notebook.pending}</div>
+            {openAids.length + openWithdrawals.length === 0 ? (
+              <p className="text-sm text-mute">{d.notebook.nothingPending}</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {openAids.map((a) => (
+                  <Pending
+                    key={a.id}
+                    href={`/insurance/aids?tab=${a.status}`}
+                    icon={<HandHeart className="h-4 w-4" />}
+                    label={fmt(d.notebook.aid, { event: a.eventLabel })}
+                    sub={dateLabel(d, a.eventDate)}
+                    status={d.aids.columns[a.status]}
+                  />
+                ))}
+                {openWithdrawals.map((w) => (
+                  <Pending
+                    key={w.id}
+                    href={`/insurance/withdrawals?tab=${w.status}`}
+                    icon={<Wallet className="h-4 w-4" />}
+                    label={fmt(d.notebook.withdrawal, { a: money(d, w.amount) })}
+                    sub={dateLabel(d, w.createdAt)}
+                    status={d.withdrawals.columns[w.status]}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
       </section>
 
       <Link href={`/members/${m.id}`} className="mt-5 inline-flex min-h-11 items-center gap-1.5 font-semibold text-primary hover:underline">

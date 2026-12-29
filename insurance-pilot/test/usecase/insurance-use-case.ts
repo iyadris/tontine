@@ -767,7 +767,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
     // ---------- Identité des membres (R51, R52) ----------
 
-    it("INS-48 un membre a un prénom, un nom, un téléphone obligatoire et un email facultatif, normalisés (R51)", async () => {
+    it("INS-48 un membre a un prénom et un nom obligatoires, un téléphone et un email facultatifs, normalisés (R51, R76)", async () => {
       // WHEN
       await tester.member("Amina Ndiaye", { phone: " 699 00-01.01 ", email: " Amina.Ndiaye@Mail.com " });
       await tester.member("Paul  Tchoua", { phone: "0033 6 12 34 56 78" });
@@ -777,10 +777,11 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
         .identityOf("Amina Ndiaye", { firstName: "Amina", lastName: "Ndiaye", phone: "699000101", email: "amina.ndiaye@mail.com" })
         .identityOf("Paul Tchoua", { firstName: "Paul", lastName: "Tchoua", phone: "+33612345678", email: null });
       await tester.expectError("REQUIRED_FIELD", () => tester.member("Joseph"));
-      await tester.expectError("REQUIRED_FIELD", () => tester.member("Joseph Kamga", { phone: null }));
       await tester.expectError("INVALID_PHONE", () => tester.member("Joseph Kamga", { phone: "69-ab" }));
       await tester.expectError("INVALID_EMAIL", () => tester.member("Joseph Kamga", { email: "joseph@" }));
-      (await tester.result()).memberCount(2);
+      await tester.member("Joseph Kamga", { phone: null });
+      await tester.member("Yves Ekane", { phone: "  " });
+      (await tester.result()).memberCount(4).identityOf("Joseph Kamga", { phone: null }).identityOf("Yves Ekane", { phone: null });
     });
 
     it("INS-49 prénom + nom, téléphone et email sont uniques, inactifs compris (R52)", async () => {
@@ -828,89 +829,54 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       (await tester.result()).memberCount(3).identityOf("Paul Tchoua", { phone: null });
     });
 
-    // ---------- Module Assurance (R42 à R50) ----------
+    // ---------- Module Assurance sans activation (R72 à R75) ----------
 
-    it("INS-51 la liste de contrôle d'activation se remplit point par point (R47)", async () => {
+    it("INS-51 l'état des lieux suit ce qui est en place, sans rien exiger (R73)", async () => {
       // GIVEN rien
-      (await tester.result())
-        .insuranceActive(false)
-        .readyToActivate(false)
-        .checklist({ MEMBERS: false, EVENT: false, FUND: false, CEILING: false, VALIDATORS: false });
+      (await tester.result()).setupIs({ members: 0, events: 0, fund: false, ceiling: 0, validators: 0, openMonth: null, currentMonth: "2026-01" });
 
-      // WHEN on règle tout sauf le deuxième valideur
+      // WHEN on règle les choses dans n'importe quel ordre
+      await tester.ceiling("2026-01", 50_000);
       await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
       await tester.event("Décès", { amount: 20_000, delay: 3 });
       await tester.fund(2_000);
-      await tester.ceiling("2026-01", 50_000);
       await tester.roles({ "Paul Tchoua": "TREASURER" });
-
-      // THEN il manque un valideur : l'activation est refusée
-      (await tester.result()).readyToActivate(false).checklist({ MEMBERS: true, EVENT: true, FUND: true, CEILING: true, VALIDATORS: false });
-      await tester.expectError("INSURANCE_NOT_READY", () => tester.activateInsurance("2026-01", { "Amina Ndiaye": 50_000, "Paul Tchoua": 50_000 }));
-
-      // WHEN un deuxième valideur arrive
-      await tester.roles({ "Amina Ndiaye": "AUDITOR" });
+      await tester.openPeriod("2026-01");
 
       // THEN
-      (await tester.result()).readyToActivate(true).checklist({ VALIDATORS: true }).insuranceActive(false);
+      (await tester.result()).setupIs({ members: 2, events: 1, fund: true, ceiling: 50_000, validators: 1, openMonth: "2026-01" });
     });
 
-    it("INS-52 l'activation saisit les montants d'ouverture, avec exception autorisée, une seule fois (R48, R50)", async () => {
-      // GIVEN une association prête ; Clarisse a déjà 20 000 (reprise)
-      await tester.ceiling("2026-01", 50_000);
+    it("INS-52 sans plafond, la valeur assurable vaut 0 et l'assurance fonctionne quand même (R72, R74)", async () => {
+      // GIVEN des membres, un mois ouvert, aucun plafond ni poste
       await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
-      await tester.member("Clarisse Mbarga", { opening: 20_000 });
-      await tester.event("Décès", { amount: 20_000, delay: 3 });
-      await tester.fund(2_000);
-      await tester.roles({ "Paul Tchoua": "TREASURER", "Amina Ndiaye": "AUDITOR" });
+      await tester.openPeriod("2026-01");
 
-      // WHEN / THEN : refus tant qu'un membre reste sous la valeur assurable sans exception
-      await tester.expectError("OPENING_BELOW_VALUE", () => tester.activateInsurance("2026-01", { "Amina Ndiaye": 50_000, "Clarisse Mbarga": 30_000 }));
-      await tester.expectError("VALIDATOR_IS_BENEFICIARY", () =>
-        tester.activateInsurance("2026-01", { "Amina Ndiaye": 50_000, "Clarisse Mbarga": 30_000, "Paul Tchoua": { amount: 10_000, waivedBy: "Paul Tchoua" } }),
-      );
-      await tester.expectError("FUTURE_MONTH", () => tester.activateInsurance("2026-02", {}));
-      (await tester.result()).insuranceActive(false).balanceOf("Amina Ndiaye", 0);
+      // WHEN on saisit tout de suite
+      await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 5_000 });
+
+      // THEN la valeur assurable est 0 : chacun est assurable, rien n'est bloqué
+      (await tester.result()).assurableValueIs(0).balanceOf("Amina Ndiaye", 5_000).assurable("Paul Tchoua", true);
+
+      // AND valider sans valideur échoue au moment voulu, avec un message qui guide
+      await tester.ceiling("2026-01", 3_000);
+      const w = await tester.requestWithdrawal("Amina Ndiaye", 1_000);
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.validateWithdrawal(w, "Paul Tchoua"));
+    });
+
+    it("INS-53 un nouveau membre peut ouvrir sous la valeur assurable : il est seulement signalé non assurable (R75)", async () => {
+      // GIVEN valeur assurable 50 000
+      await tester.ceiling("2026-01", 50_000);
 
       // WHEN
-      await tester.activateInsurance("2026-01", {
-        "Amina Ndiaye": 50_000,
-        "Clarisse Mbarga": 30_000,
-        "Paul Tchoua": { amount: 10_000, waivedBy: "Amina Ndiaye", reason: "arrivé en cours d'année" },
-      });
+      await tester.member("Joseph Kamga", { opening: 30_000 });
+      await tester.member("Yves Ekane", { opening: 50_000 });
 
       // THEN
       (await tester.result())
-        .insuranceActive(true, "2026-01")
-        .balanceOf("Amina Ndiaye", 50_000)
-        .balanceOf("Clarisse Mbarga", 50_000)
-        .balanceOf("Paul Tchoua", 10_000)
-        .waiverOf("Paul Tchoua", { by: "Amina Ndiaye", reason: "arrivé en cours d'année", required: 50_000, opened: 10_000 })
-        .waiverOf("Amina Ndiaye", null)
-        .periods({ open: "2026-01" });
-      await tester.expectError("INSURANCE_ALREADY_ACTIVE", () => tester.activateInsurance("2026-01", {}));
-    });
-
-    it("INS-53 module actif : un nouveau membre ouvre au moins la valeur assurable, sauf exception d'un valideur (R49, R50)", async () => {
-      // GIVEN une association active, valeur assurable 50 000
-      await tester.ceiling("2026-01", 50_000);
-      await tester.members(["Amina Ndiaye", "Paul Tchoua", "Mireille Fotso"]);
-      await tester.event("Décès", { amount: 20_000, delay: 3 });
-      await tester.fund(2_000);
-      await tester.roles({ "Paul Tchoua": "TREASURER", "Amina Ndiaye": "AUDITOR" });
-      await tester.activateInsurance("2026-01", { "Amina Ndiaye": 50_000, "Paul Tchoua": 50_000, "Mireille Fotso": 50_000 });
-
-      // WHEN / THEN
-      await tester.expectError("OPENING_BELOW_VALUE", () => tester.member("Joseph Kamga", { opening: 30_000 }));
-      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.member("Joseph Kamga", { opening: 30_000, waivedBy: "Mireille Fotso" }));
-      await tester.expectError("REQUIRED_FIELD", () => tester.member("Joseph Kamga", { opening: 30_000, waivedBy: "Paul Tchoua", reason: " " }));
-      await tester.member("Joseph Kamga", { opening: 30_000, waivedBy: "Paul Tchoua", reason: "paiera le reste en mars" });
-      await tester.member("Yves Ekane", { opening: 50_000, waivedBy: "Paul Tchoua" });
-
-      (await tester.result())
-        .memberCount(5)
-        .waiverOf("Joseph Kamga", { by: "Paul Tchoua", reason: "paiera le reste en mars", required: 50_000, opened: 30_000 })
-        .waiverOf("Yves Ekane", null)
+        .memberCount(2)
+        .balanceOf("Joseph Kamga", 30_000)
+        .waiverOf("Joseph Kamga", null)
         .assurable("Joseph Kamga", false)
         .assurable("Yves Ekane", true);
     });
@@ -987,22 +953,6 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       tester.today("2026-02-05");
       await tester.openPeriod("2026-02");
       await tester.expectError("PERIOD_ALREADY_OPEN", () => tester.reopenPeriod("2026-01", "Paul Tchoua"));
-    });
-
-    it("INS-57 l'activation de l'Assurance démarre au mois ouvert, ou l'ouvre (R61)", async () => {
-      // GIVEN les points de la liste réglés et un mois déjà ouvert pour le fonds
-      await tester.ceiling("2026-01", 50_000);
-      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
-      await tester.event("Décès", { amount: 20_000, delay: 3 });
-      tester.today("2026-02-10");
-      await tester.fund(2_000);
-      await tester.roles({ "Paul Tchoua": "TREASURER", "Amina Ndiaye": "AUDITOR" });
-      await tester.openPeriod("2026-02");
-
-      // WHEN / THEN
-      await tester.expectError("INSURANCE_START_NOT_OPEN", () => tester.activateInsurance("2026-01", { "Amina Ndiaye": 50_000, "Paul Tchoua": 50_000 }));
-      await tester.activateInsurance("2026-02", { "Amina Ndiaye": 50_000, "Paul Tchoua": 50_000 });
-      (await tester.result()).insuranceActive(true, "2026-02").periods({ open: "2026-02", closed: [] });
     });
 
     // ---------- Suppression définitive (R71) ----------

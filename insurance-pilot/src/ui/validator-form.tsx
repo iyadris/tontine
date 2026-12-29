@@ -6,6 +6,7 @@ import type { Dict } from "@/i18n";
 import { ActionForm, SubmitButton, type FormAction } from "./client";
 import { Input, Select } from "./index";
 import type { Validator } from "./validators";
+import { Guide } from "./guide";
 
 
 /**
@@ -39,7 +40,8 @@ export function ValidatorForm({
   const [confirmed, setConfirmed] = useState(false);
   const chosen = validators.find((v) => v.id === validatorId);
 
-  if (validators.length === 0) return <p className="rounded-lg bg-primary-soft px-3 py-2 text-xs text-primary-strong">{d.aids.noValidators}</p>;
+  // R73 : sans valideur, on dit où en nommer un, au moment où on en a besoin.
+  if (validators.length === 0) return <Guide d={d} tips={[{ tone: "info", text: d.guide.noValidator, href: "/members/positions", cta: d.guide.validatorCta }]} />;
 
   return (
     <ActionForm action={action} successHref={successHref} className="flex flex-col gap-2">

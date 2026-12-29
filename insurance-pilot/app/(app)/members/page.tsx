@@ -5,6 +5,8 @@ import { fmt, monthLabel, phoneLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { Avatar, Badge, ButtonLink, EmptyState, Input, PageHeader, Segmented, Table, Toolbar, pickTab, td, th } from "@/ui";
 import { Notebook } from "./notebook";
+import { Guide } from "@/ui/guide";
+import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +19,9 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
   const status = pickTab(sp.status, STATUSES);
   const d = await getDict();
   const api = await insurance();
-  const [all, settings] = await Promise.all([api.members.list(), api.association.get()]);
-  const insuranceOn = settings.insuranceActive;
+  const [all, setup] = await Promise.all([api.members.list(), api.association.setup()]);
   const carnet = sp.carnet ? all.find((m) => m.id === sp.carnet) : undefined;
-  const [aids, withdrawals, dashboard] = carnet && insuranceOn ? await Promise.all([api.aids.list(), api.withdrawals.list(), api.reports.dashboard()]) : [[], [], null];
+  const [aids, withdrawals, dashboard] = carnet ? await Promise.all([api.aids.list(), api.withdrawals.list(), api.reports.dashboard()]) : [[], [], null];
   const query = q.trim().toLowerCase();
   const digits = query.replace(/\D/g, "");
   const members = all.filter(
@@ -49,6 +50,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
           </>
         }
       />
+      <Guide d={d} tips={setupTips(d, setup, ["members", "validators"])} className="mb-5" />
 
       {all.length === 0 ? (
         <EmptyState
@@ -142,7 +144,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         </>
       )}
       {carnet && (
-        <Notebook d={d} m={carnet} insuranceOn={insuranceOn} assurableValue={dashboard?.assurableValue ?? 0} aids={aids} withdrawals={withdrawals} closeHref={here} />
+        <Notebook d={d} m={carnet} assurableValue={dashboard?.assurableValue ?? 0} aids={aids} withdrawals={withdrawals} closeHref={here} />
       )}
     </>
   );

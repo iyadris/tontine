@@ -11,6 +11,8 @@ import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom, type Validator } from "@/ui/validators";
 import { payAid, rejectAid, validateAid } from "@app/actions";
 import { CreateAidForm } from "./create-aid-form";
+import { Guide } from "@/ui/guide";
+import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,7 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
   const tab = pickTab(sp.tab, columns);
   const d = await getDict();
   const api = await insurance();
+  const setup = await api.association.setup();
   const [aids, events, members] = await Promise.all([api.aids.list(), api.events.list(), api.members.list()]);
   const active = members.filter((m) => m.status === "ACTIVE");
   const usable = events.filter((e) => e.status === "ACTIVE");
@@ -44,6 +47,7 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
           </ButtonLink>
         }
       />
+      <Guide d={d} tips={setupTips(d, setup, ["members", "events", "validators"])} className="mb-5" />
       <div>
 
         {aids.length === 0 ? (

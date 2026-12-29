@@ -21,13 +21,12 @@ const int = (fd: FormData, k: string) => {
 };
 const ok = (message: string): ActionResult => ({ ok: true, message, at: Date.now() });
 
-/** Message traduit d'une erreur métier : montants formatés, noms de champs et points de contrôle traduits. */
+/** Message traduit d'une erreur métier : montants formatés, noms de champs traduits. */
 function errorMessage(d: Dict, error: DomainError): string {
   const params = Object.fromEntries(
     Object.entries(error.params).map(([k, v]) => {
       if (typeof v === "number") return [k, money(d, v)];
       if (k === "field") return [k, (d.fields as Record<string, string>)[v] ?? v];
-      if (k === "key") return [k, (d.activation.checks as Record<string, { label: string }>)[v]?.label ?? v];
       if (k === "month" && /^\d{4}-\d{2}$/.test(String(v))) return [k, monthLabel(d, String(v))];
       return [k, v];
     }),
@@ -91,9 +90,6 @@ const identityFrom = (fd: FormData) => ({
   email: str(fd, "email") || null,
 });
 
-const waiverFrom = (fd: FormData, prefix = "") =>
-  str(fd, `${prefix}waiverBy`) ? { authorizedById: str(fd, `${prefix}waiverBy`), reason: str(fd, `${prefix}waiverReason`) } : null;
-
 export type IdentityCheck = { fields: Partial<Record<"firstName" | "lastName" | "phone" | "email", string>>; error: string | null };
 
 /** R52 : étape Identité de l'assistant. Les conflits vont sous leur champ ; les erreurs de saisie aussi. */
@@ -123,7 +119,7 @@ export async function checkMemberIdentity(input: { firstName: string; lastName: 
   }
 }
 
-/** R49 à R53 : fin de l'assistant ; ouvre la fiche du nouveau membre. */
+/** R51 à R53, R75 : fin de l'assistant ; ouvre la fiche du nouveau membre. */
 export async function registerMember(_: ActionResult, fd: FormData) {
   let id = "";
   const result = await run(async () => {
@@ -132,7 +128,6 @@ export async function registerMember(_: ActionResult, fd: FormData) {
       joinedMonth: str(fd, "joinedMonth"),
       openingInsurance: int(fd, "opening"),
       openingFund: int(fd, "openingFund"),
-      waiver: waiverFrom(fd),
     });
     id = member.id;
     return (await getDict()).wizard.created;
@@ -147,18 +142,6 @@ export async function renameAssociation(_: ActionResult, fd: FormData) {
   return run(async () => {
     await (await insurance()).association.rename(str(fd, "name"));
     return (await getDict()).common.saved;
-  });
-}
-
-/** R47, R48 : une ligne par membre actif (`member`), montant et exception éventuelle. */
-export async function activateInsurance(_: ActionResult, fd: FormData) {
-  return run(async () => {
-    const ids = fd.getAll("member").map(String);
-    await (await insurance()).association.activateInsurance({
-      startMonth: str(fd, "startMonth"),
-      openings: ids.map((memberId) => ({ memberId, amount: int(fd, `amount_${memberId}`), waiver: waiverFrom(fd, `${memberId}_`) })),
-    });
-    return (await getDict()).activation.done;
   });
 }
 

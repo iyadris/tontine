@@ -9,6 +9,8 @@ import { ButtonLink, EmptyState, PageHeader, pickTab, SlideOver, StatusTabs } fr
 import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom, type Validator } from "@/ui/validators";
 import { createWithdrawal, payWithdrawal, rejectWithdrawal, validateWithdrawal } from "@app/actions";
+import { Guide } from "@/ui/guide";
+import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,7 @@ export default async function WithdrawalsPage({ searchParams }: { searchParams: 
   const tab = pickTab(sp.tab, columns);
   const d = await getDict();
   const api = await insurance();
+  const setup = await api.association.setup();
   const [withdrawals, members, config] = await Promise.all([api.withdrawals.list(), api.members.list(), api.config.get()]);
   const active = members.filter((m) => m.status === "ACTIVE");
   // R32 : l'excédent libre retire les retraits déjà en cours du membre.
@@ -42,6 +45,7 @@ export default async function WithdrawalsPage({ searchParams }: { searchParams: 
           </ButtonLink>
         }
       />
+      <Guide d={d} tips={setupTips(d, setup, ["validators"])} className="mb-5" />
       <div>
 
         <div className="flex min-w-0 flex-col gap-4">

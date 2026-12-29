@@ -39,14 +39,13 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const displayName = (firstName: string, lastName: string) => spaces(`${firstName} ${lastName}`);
 
-/** Valide et normalise une identité. `phoneRequired` : faux pour la reprise (R52). */
-export function identityOf(input: IdentityInput, { phoneRequired = true } = {}): Identity {
+/** Valide et normalise une identité. Le téléphone est facultatif (R76). */
+export function identityOf(input: IdentityInput): Identity {
   const firstName = spaces(input.firstName ?? "");
   const lastName = spaces(input.lastName ?? "");
   if (!firstName) fail("REQUIRED_FIELD", { field: "firstName" });
   if (!lastName) fail("REQUIRED_FIELD", { field: "lastName" });
   const rawPhone = (input.phone ?? "").trim();
-  if (!rawPhone && phoneRequired) fail("REQUIRED_FIELD", { field: "phone" });
   const phone = rawPhone ? normalizePhone(rawPhone) : null;
   if (rawPhone && !phone) fail("INVALID_PHONE", { phone: rawPhone });
   const rawEmail = (input.email ?? "").trim().toLowerCase();

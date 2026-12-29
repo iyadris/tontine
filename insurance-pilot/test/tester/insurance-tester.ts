@@ -80,25 +80,13 @@ export abstract class InsuranceTester {
     await this.apis.config.setupFund({ suggestedMonthly });
   }
 
-  // ----- Association et module Assurance (R42 à R48) -----
+  // ----- Association (R46, R73) -----
   async renameAssociation(name: string) {
     await this.apis.association.rename(name);
   }
 
-  async insuranceModule() {
-    return this.apis.association.insuranceModule();
-  }
-
-  /** R48 : montants d'ouverture par membre ; `{ amount, waivedBy, reason }` pour une exception (R50). */
-  async activateInsurance(startMonth: Month, openings: Record<string, number | { amount?: number; waivedBy: string; reason?: string }> = {}) {
-    await this.apis.association.activateInsurance({
-      startMonth,
-      openings: Object.entries(openings).map(([name, o]) =>
-        typeof o === "number"
-          ? { memberId: this.id(name), amount: o }
-          : { memberId: this.id(name), amount: o.amount ?? 0, waiver: { authorizedById: this.id(o.waivedBy), reason: o.reason ?? "accord du bureau" } },
-      ),
-    });
+  async setup() {
+    return this.apis.association.setup();
   }
 
   // ----- Membres -----
@@ -117,7 +105,7 @@ export abstract class InsuranceTester {
 
   async member(
     name: string,
-    opts: { opening?: number; openingFund?: number; joinedMonth?: Month; phone?: string | null; email?: string | null; waivedBy?: string; reason?: string } = {},
+    opts: { opening?: number; openingFund?: number; joinedMonth?: Month; phone?: string | null; email?: string | null } = {},
   ) {
     const m = await this.apis.members.register({
       ...InsuranceTester.split(name),
@@ -126,7 +114,6 @@ export abstract class InsuranceTester {
       joinedMonth: opts.joinedMonth ?? "2026-01",
       openingInsurance: opts.opening ?? 0,
       openingFund: opts.openingFund,
-      waiver: opts.waivedBy ? { authorizedById: this.id(opts.waivedBy), reason: opts.reason ?? "accord du bureau" } : null,
     });
     this.names.set(m.name, m.id);
     if (m.name !== name) this.names.set(name, m.id);
@@ -409,7 +396,7 @@ export abstract class InsuranceTester {
   async result(month?: Month): Promise<InsuranceTesterResult> {
     const dashboard = await this.apis.reports.dashboard();
     const reportMonth = month ?? dashboard.month;
-    const [members, events, aids, association, journal, positions, withdrawals, changes, periods, module] = await Promise.all([
+    const [members, events, aids, association, journal, positions, withdrawals, changes, periods, setup] = await Promise.all([
       this.apis.members.list(),
       this.apis.events.list(),
       this.apis.aids.list(),
@@ -419,13 +406,13 @@ export abstract class InsuranceTester {
       this.apis.withdrawals.list(),
       this.apis.changes.list(),
       this.apis.periods.state(),
-      this.apis.association.insuranceModule(),
+      this.apis.association.setup(),
     ]);
     const memberSummaries = new Map(
       await Promise.all(members.map(async (m) => [m.name, await this.apis.reports.member(m.id, reportMonth)] as const)),
     );
     const grid = await this.apis.reports.grid({ from: "2026-01", to: reportMonth });
-    return new InsuranceTesterResult({ dashboard, members, events, aids, association, journal, memberSummaries, grid, positions, withdrawals, changes, periods, module });
+    return new InsuranceTesterResult({ dashboard, members, events, aids, association, journal, memberSummaries, grid, positions, withdrawals, changes, periods, setup, settings: await this.apis.association.get() });
   }
 
   async aidStatus(aidId: Id): Promise<AidStatus> {

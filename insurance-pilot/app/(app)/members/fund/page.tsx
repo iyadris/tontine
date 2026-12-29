@@ -5,6 +5,8 @@ import { getDict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { Avatar, ButtonLink, EmptyState, PageHeader, Stat, Table, td, th } from "@/ui";
+import { Guide } from "@/ui/guide";
+import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +14,7 @@ export default async function FundPage() {
   const d = await getDict();
   const month = monthOf(new Date());
   const api = await insurance();
+  const setup = await api.association.setup();
   const [config, members, grid] = await Promise.all([api.config.get(), api.members.list(), api.reports.grid({ from: month, to: month })]);
   const fund = config.fund;
   const paid = new Map(grid.rows.map((r) => [r.member.id, r.cells[0]!.fund]));
@@ -24,6 +27,7 @@ export default async function FundPage() {
     return (
       <>
         <PageHeader title={d.fund.title} subtitle={d.fund.subtitle} />
+        <Guide d={d} tips={setupTips(d, setup, ["fund"])} className="mb-5" />
         <EmptyState
           icon={<PiggyBank className="h-6 w-6" />}
           title={d.fund.notCreated}

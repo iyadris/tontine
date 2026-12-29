@@ -10,6 +10,8 @@ import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom } from "@/ui/validators";
 import { applyChange, createChange, createEvent, rejectChange, setEventStatus, updateEvent } from "@app/actions";
 import { ChangeRequestForm, CreateEventForm, EditEventForm } from "./event-form";
+import { Guide } from "@/ui/guide";
+import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +30,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const panel = (k: string, v: string) => `/insurance/events?${new URLSearchParams({ ...(view === "requests" ? { view } : {}), [k]: v }).toString()}`;
   const d = await getDict();
   const api = await insurance();
+  const setup = await api.association.setup();
   const [events, changes, members] = await Promise.all([api.events.list(), api.changes.list(), api.members.list()]);
   const active = members.filter((m) => m.status === "ACTIVE");
   const validators = validatorsFrom(active);
@@ -56,6 +59,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           </>
         }
       />
+      <Guide d={d} tips={setupTips(d, setup, ["events", "members"])} className="mb-5" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           items={[

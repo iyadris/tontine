@@ -1,7 +1,7 @@
-import { CheckCircle2, Save, Settings, ShieldCheck, Users } from "lucide-react";
+import { Save, Settings, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { getDict } from "@/i18n";
-import { fmt, monthLabel } from "@/i18n/format";
+import { money } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Badge, Card, CardTitle, Field, Input, PageHeader } from "@/ui";
@@ -12,9 +12,8 @@ export const dynamic = "force-dynamic";
 /** R46 : réglages généraux de l'association et état des modules. */
 export default async function AssociationPage() {
   const d = await getDict();
-  const module = await (await insurance()).association.insuranceModule();
-  const { settings } = module;
-  const done = module.checks.filter((c) => c.ok).length;
+  const api = await insurance();
+  const [settings, setup] = await Promise.all([api.association.get(), api.association.setup()]);
   const row = "flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3";
 
   return (
@@ -44,19 +43,12 @@ export default async function AssociationPage() {
               </span>
               <Badge tone="ok">{d.association.alwaysOn}</Badge>
             </div>
-            <Link href="/settings/insurance" className={`${row} transition-colors hover:border-primary/40`}>
+            <Link href="/insurance/ceiling" className={`${row} transition-colors hover:border-primary/40`}>
               <span className="flex items-center gap-3 font-semibold">
                 <ShieldCheck className="h-5 w-5 text-primary" />
                 {d.modules.insurance.title}
               </span>
-              {settings.insuranceActive ? (
-                <Badge tone="ok">
-                  <CheckCircle2 className="h-3 w-3" />
-                  {fmt(d.activation.active, { m: monthLabel(d, settings.insuranceStartMonth!) })}
-                </Badge>
-              ) : (
-                <Badge tone="warn">{fmt(d.activation.progress, { n: done, t: module.checks.length })}</Badge>
-              )}
+              <Badge tone={setup.ceiling === 0 ? "warn" : "ok"}>{setup.ceiling === 0 ? d.home.noCeiling : money(d, setup.ceiling)}</Badge>
             </Link>
             <div className={row}>
               <span className="flex items-center gap-3 font-semibold">

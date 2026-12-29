@@ -4,11 +4,14 @@ import { getDict } from "@/i18n";
 import { fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { Badge, ButtonLink, Card, CardTitle, PageHeader, Stat } from "@/ui";
+import { Guide } from "@/ui/guide";
+import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const d = await getDict();
+  const setup = await (await insurance()).association.setup();
   const v = await (await insurance()).reports.dashboard();
   const max = Math.max(1, ...v.timeline.map((p) => p.ceiling), ...v.timeline.map((p) => p.value));
 
@@ -30,13 +33,8 @@ export default async function DashboardPage() {
           </>
         }
       />
+      <Guide d={d} tips={setupTips(d, setup, ["ceiling", "members", "events", "period", "validators"])} className="mb-5" />
 
-      {v.ceiling === 0 && (
-        <Card className="mb-6 flex flex-wrap items-center justify-between gap-3 border-primary/40 bg-primary-soft">
-          <p className="font-medium">{d.dashboard.noCeiling}</p>
-          <ButtonLink href="/settings">{d.nav.settings}</ButtonLink>
-        </Card>
-      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
