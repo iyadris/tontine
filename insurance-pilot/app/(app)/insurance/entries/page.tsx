@@ -8,6 +8,7 @@ import { ActionForm, AmountInput, SubmitButton } from "@/ui/client";
 import { Avatar, Badge, ButtonLink, Card, CardTitle, EmptyState, Field, Input, PageHeader, Segmented, SlideOver, Toolbar, cn, pickTab } from "@/ui";
 import { MonthPicker, pickMonth } from "@/ui/month-picker";
 import { recordMonth, reverseLine } from "@app/actions";
+import { AssurableValue } from "@/ui/assurable-value";
 import { Guide, type Tip } from "@/ui/guide";
 import { withParams } from "@/ui/return-to";
 import { setupTips } from "@/ui/setup-tips";
@@ -99,6 +100,7 @@ export default async function EntriesPage({
           </div>
         }
       />
+      <AssurableValue d={d} config={config} />
       <Guide d={d} tips={tips} className="-mt-2 mb-5" />
 
       {members.length === 0 ? (
@@ -135,7 +137,7 @@ export default async function EntriesPage({
             <Total label={d.entries.totalMonth} value={fmt(d.entries.paidCount, { n: paid.length, t: groups.length })} />
           </div>
           <p className="-mt-2 mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-mute">
-            <span>{fmt(d.entries.balanceLegend, { v: money(d, config.assurableValue) })}</span>
+            <span>{d.entries.balanceLegend}</span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-ok" />
               {d.entries.covered}

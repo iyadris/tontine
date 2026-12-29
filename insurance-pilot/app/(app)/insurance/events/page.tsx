@@ -10,6 +10,7 @@ import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom } from "@/ui/validators";
 import { applyChange, createChange, createEvent, rejectChange, setEventStatus, updateEvent } from "@app/actions";
 import { ChangeRequestForm, CreateEventForm, EditEventForm } from "./event-form";
+import { AssurableValue } from "@/ui/assurable-value";
 import { Guide } from "@/ui/guide";
 import { safeFrom, withParams } from "@/ui/return-to";
 import { setupTips } from "@/ui/setup-tips";
@@ -33,7 +34,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const d = await getDict();
   const api = await insurance();
   const setup = await api.association.setup();
-  const [events, changes, members] = await Promise.all([api.events.list(), api.changes.list(), api.members.list()]);
+  const [events, changes, members, config] = await Promise.all([api.events.list(), api.changes.list(), api.members.list(), api.config.get()]);
   const active = members.filter((m) => m.status === "ACTIVE");
   const validators = validatorsFrom(active);
   const pendingOf = (e: EventView) => changes.find((q) => q.id === e.pendingChangeId);
@@ -61,6 +62,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           </>
         }
       />
+      <AssurableValue d={d} config={config} />
       <Guide d={d} tips={setupTips(d, setup, ["events", "members"], "/insurance/events")} className="mb-5" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented

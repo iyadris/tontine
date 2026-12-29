@@ -11,6 +11,7 @@ import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom, type Validator } from "@/ui/validators";
 import { payAid, rejectAid, validateAid } from "@app/actions";
 import { CreateAidForm } from "./create-aid-form";
+import { AssurableValue } from "@/ui/assurable-value";
 import { Guide } from "@/ui/guide";
 import { setupTips } from "@/ui/setup-tips";
 import { Validated } from "@/ui/validated";
@@ -25,7 +26,7 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
   const d = await getDict();
   const api = await insurance();
   const setup = await api.association.setup();
-  const [aids, events, members] = await Promise.all([api.aids.list(), api.events.list(), api.members.list()]);
+  const [aids, events, members, config] = await Promise.all([api.aids.list(), api.events.list(), api.members.list(), api.config.get()]);
   const active = members.filter((m) => m.status === "ACTIVE");
   const usable = events.filter((e) => e.status === "ACTIVE");
   const previews = new Map<string, Payout | undefined>(
@@ -48,6 +49,7 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
           </ButtonLink>
         }
       />
+      <AssurableValue d={d} config={config} />
       <Guide d={d} tips={setupTips(d, setup, ["members", "events", ...(tab === "PENDING" && aids.some((a) => a.status === "PENDING") ? [] : (["validators"] as const))], "/insurance/aids")} className="mb-5" />
       <div>
 

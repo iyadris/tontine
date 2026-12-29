@@ -9,6 +9,7 @@ import { ButtonLink, EmptyState, PageHeader, pickTab, SlideOver, StatusTabs } fr
 import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom, type Validator } from "@/ui/validators";
 import { createWithdrawal, payWithdrawal, rejectWithdrawal, validateWithdrawal } from "@app/actions";
+import { AssurableValue } from "@/ui/assurable-value";
 import { Guide } from "@/ui/guide";
 import { setupTips } from "@/ui/setup-tips";
 import { Validated } from "@/ui/validated";
@@ -46,6 +47,7 @@ export default async function WithdrawalsPage({ searchParams }: { searchParams: 
           </ButtonLink>
         }
       />
+      <AssurableValue d={d} config={config} />
       <Guide d={d} tips={setupTips(d, setup, withdrawals.some((w) => w.status === "PENDING") ? [] : ["validators"], "/insurance/withdrawals")} className="mb-5" />
       <div>
 
