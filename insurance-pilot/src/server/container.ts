@@ -14,6 +14,7 @@ export function insurance(): Promise<InsuranceApis> {
   })
     .then(async ({ apis }) => {
       await apis.positions.installDefaults();
+      await apis.events.installDefaults();
       return apis;
     })
     .catch((error) => {

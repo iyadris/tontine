@@ -1196,5 +1196,22 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.confirmAbsents(aid, ["Joseph Kamga"], "Paul Tchoua");
       (await tester.result()).aidExtras(aid, { transport: 15_000, penalty: 25_000 }).balanceOf("Joseph Kamga", 321_250);
     });
+
+    it("INS-70 les événements à part fixe usuels sont là d'office, une seule fois, et jamais par-dessus ceux de l'association (R94)", async () => {
+      // WHEN l'application démarre deux fois sur une base neuve
+      await tester.installDefaultEvents();
+      await tester.installDefaultEvents();
+      expect((await tester.events()).map((e) => [e.label, e.fixedShare, e.delayMonths, e.usableToday])).toEqual([
+        ["Anniversaire", 10_000, 1, true],
+        ["Mariage", 25_000, 1, true],
+        ["Naissance", 5_000, 1, true],
+      ]);
+    });
+
+    it("INS-71 une association qui a déjà un événement garde sa liste telle quelle (R94)", async () => {
+      await tester.event("Décès", { amount: 400_000, delay: 6 });
+      await tester.installDefaultEvents();
+      expect((await tester.events()).map((e) => e.label)).toEqual(["Décès"]);
+    });
   });
 }

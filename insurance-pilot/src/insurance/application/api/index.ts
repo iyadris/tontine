@@ -415,6 +415,8 @@ export interface InsuranceConfigApi {
 
 export interface InsurableEventApi {
   list(): Promise<EventView[]>;
+  /** R94 : crée les événements usuels si l'association n'en a aucun. */
+  installDefaults(): Promise<void>;
   create(input: EventInput): Promise<InsurableEvent>;
   /** R35 : seuls le libellé et la date d'activation se modifient directement. */
   update(id: Id, input: { label: string; activeFrom: Month | null }): Promise<InsurableEvent>;

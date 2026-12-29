@@ -180,6 +180,14 @@ export abstract class InsuranceTester {
     await this.apis.positions.installDefaults();
   }
 
+  async installDefaultEvents() {
+    await this.apis.events.installDefaults();
+  }
+
+  async events() {
+    return this.apis.events.list();
+  }
+
   async positions() {
     return this.apis.positions.list();
   }

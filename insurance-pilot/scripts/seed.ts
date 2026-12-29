@@ -75,9 +75,10 @@ async function main() {
   // R93 : Joseph vit à l'étranger, il sera proposé absent.
   await apis.members.update(id("Joseph"), { firstName: "Joseph", lastName: "Kamga", phone: people[3][1], email: "joseph@exemple.cm", diaspora: true });
 
+  // R94 : Naissance, Anniversaire et Mariage, à part fixe.
+  await apis.events.installDefaults();
   const death = await apis.events.create({ label: "Décès d'un parent", amount: 120_000, delayMonths: 4, activeFrom: null, fixedShare: null });
-  const birth = await apis.events.create({ label: "Naissance", amount: 0, delayMonths: 1, activeFrom: null, fixedShare: 2_500 });
-  await apis.events.create({ label: "Mariage", amount: 0, delayMonths: 2, activeFrom: null, fixedShare: 7_500 });
+  const birth = (await apis.events.list()).find((e) => e.label === "Naissance")!;
 
   // R57 : le premier mois s'ouvre ; ceux qui sont sous le plafond restent à compléter (R75).
   await apis.periods.open(start);
@@ -128,9 +129,9 @@ async function main() {
   const eric = (await apis.members.list()).find((m) => m.name.startsWith("Éric"))!;
   if (eric.excess > 0) await apis.withdrawals.create({ memberId: eric.id, amount: Math.min(eric.excess, 5_000), note: "Frais de scolarité" });
 
-  // R35 : la part du mariage passe à 10 000 le mois prochain, en attente de validation.
+  // R35 : la part du mariage passe à 30 000 le mois prochain, en attente de validation.
   const wedding = (await apis.events.list()).find((e) => e.label === "Mariage")!;
-  await apis.changes.create({ eventId: wedding.id, effectiveMonth: addMonths(now, 1), amount: 0, delayMonths: 2, fixedShare: 10_000, reason: "Voté en assemblée générale" });
+  await apis.changes.create({ eventId: wedding.id, effectiveMonth: addMonths(now, 1), amount: 0, delayMonths: 1, fixedShare: 30_000, reason: "Voté en assemblée générale" });
 
   client.close();
   console.log(`Seed terminé sur ${url} : ${members.length} membres, ${months.length} mois d'historique.`);
