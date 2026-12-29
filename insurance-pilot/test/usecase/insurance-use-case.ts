@@ -1197,14 +1197,15 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       (await tester.result()).aidExtras(aid, { transport: 15_000, penalty: 25_000 }).balanceOf("Joseph Kamga", 321_250);
     });
 
-    it("INS-70 les événements à part fixe usuels sont là d'office, une seule fois, et jamais par-dessus ceux de l'association (R94)", async () => {
+    it("INS-70 les événements usuels sont là d'office, une seule fois, et jamais par-dessus ceux de l'association (R94)", async () => {
       // WHEN l'application démarre deux fois sur une base neuve
       await tester.installDefaultEvents();
       await tester.installDefaultEvents();
-      expect((await tester.events()).map((e) => [e.label, e.fixedShare, e.delayMonths, e.usableToday])).toEqual([
-        ["Anniversaire", 10_000, 1, true],
-        ["Mariage", 25_000, 1, true],
-        ["Naissance", 5_000, 1, true],
+      expect((await tester.events()).map((e) => [e.label, e.amount, e.fixedShare, e.delayMonths, e.usableToday])).toEqual([
+        ["Aide au Parent", 600_000, null, 3, true],
+        ["Anniversaire", 0, 10_000, 3, true],
+        ["Mariage", 0, 25_000, 3, true],
+        ["Naissance", 0, 5_000, 3, true],
       ]);
     });
 

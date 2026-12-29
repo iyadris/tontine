@@ -44,7 +44,7 @@ export function insurableEventWorkflow(ctx: WorkflowContext): InsurableEventApi 
       await ctx.uow.write(async (r) => {
         if ((await r.events.list()).length > 0) return;
         for (const e of DEFAULT_EVENTS)
-          await r.events.save({ id: ctx.ids.next(), ...e, amount: 0, transport: null, penalty: null, activeFrom: null, status: "ACTIVE", createdAt: nowIso(ctx) });
+          await r.events.save({ id: ctx.ids.next(), ...e, transport: null, penalty: null, activeFrom: null, status: "ACTIVE", createdAt: nowIso(ctx) });
       });
     },
 
