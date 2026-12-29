@@ -87,7 +87,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
       </header>
 
       {m.waiver && (
-        <div className="mb-6 flex items-start gap-3 rounded-xl border border-warn/30 bg-[color-mix(in_srgb,var(--warn)_7%,transparent)] px-4 py-3 text-sm">
+        <div className="mb-6 flex items-start gap-3 rounded-xl bg-tip px-4 py-3 text-sm">
           <ShieldAlert className="mt-0.5 h-5 w-5 flex-none text-warn" />
           <div>
             <div className="font-bold text-warn">{d.waiver.title}</div>

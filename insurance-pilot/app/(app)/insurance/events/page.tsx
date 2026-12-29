@@ -291,7 +291,7 @@ function EventRow({
         </div>
       </div>
       {pending && (
-        <div className="mx-5 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[color-mix(in_srgb,var(--warn)_35%,transparent)] bg-[color-mix(in_srgb,var(--warn)_7%,transparent)] px-4 py-3 text-sm">
+        <div className="mx-5 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-tip px-4 py-3 text-sm">
           <Clock className="h-4 w-4 flex-none text-warn" />
           <div className="min-w-0 flex-1">
             <span className="font-semibold text-warn">{d.events.pendingChange}</span>

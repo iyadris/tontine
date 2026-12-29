@@ -49,7 +49,7 @@ function Problems({ items }: { items: string[] }) {
   return (
     <>
       {items.map((p, i) => (
-        <p key={i} className="mb-2 text-sm text-warn">
+        <p key={i} className="mb-2 w-fit max-w-full rounded-lg bg-tip px-2.5 py-1.5 text-[13px] text-ink/80">
           {p}
         </p>
       ))}

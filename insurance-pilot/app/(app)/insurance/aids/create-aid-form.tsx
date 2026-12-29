@@ -96,7 +96,7 @@ export function CreateAidForm({
       </Field>
       {changed && (
         <Validated>
-          <label className="flex min-h-11 items-start gap-2 rounded-lg border border-warn/40 bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] px-3 py-2 text-sm">
+          <label className="flex min-h-11 items-start gap-2 rounded-lg bg-tip px-3 py-2 text-sm">
             <input
               id="delayChangeConfirmed"
               type="checkbox"

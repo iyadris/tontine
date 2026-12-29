@@ -14,21 +14,22 @@ export interface Tip {
 
 const ICONS = { info: Lightbulb, warn: TriangleAlert, lock: Lock };
 
-/** R73, R78 : une seule ligne discrète, le conseil le plus utile d'abord ; les autres se déplient. */
+/** R73, R78, R87 : une seule ligne discrète sur fond jaune pâle (sauf une simple lecture seule), le conseil le plus utile d'abord ; les autres se déplient. */
 export function Guide({ d, tips, className }: { d: Dict; tips: Tip[]; className?: string }) {
   const [first, ...others] = tips;
   if (!first) return null;
+  const box = cn(tips.some((t) => t.tone !== "lock") && "w-fit max-w-full rounded-lg bg-tip px-2.5 py-1.5", className);
   if (others.length === 0)
     return (
-      <div role="note" aria-label={d.guide.label} className={className}>
+      <div role="note" aria-label={d.guide.label} className={box}>
         <Line tip={first} />
       </div>
     );
   return (
-    <details role="note" aria-label={d.guide.label} className={className}>
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
+    <details role="note" aria-label={d.guide.label} className={box}>
+      <summary className="flex cursor-pointer list-none items-start gap-3 [&::-webkit-details-marker]:hidden">
         <Line tip={first} />
-        <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-strong">{fmt(d.guide.more, { n: others.length })}</span>
+        <span className="flex-none rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-primary-strong">{fmt(d.guide.more, { n: others.length })}</span>
       </summary>
       <ul className="mt-1.5 flex flex-col gap-1.5">
         {others.map((t) => (
@@ -44,12 +45,12 @@ export function Guide({ d, tips, className }: { d: Dict; tips: Tip[]; className?
 function Line({ tip }: { tip: Tip }) {
   const Icon = ICONS[tip.tone];
   return (
-    <span className="flex items-start gap-2 text-[13px] leading-5 text-mute">
+    <span className="flex items-start gap-2 text-[13px] leading-5 text-ink/80">
       <Icon className={cn("mt-[3px] h-3.5 w-3.5 flex-none", tip.tone === "warn" ? "text-warn" : tip.tone === "info" ? "text-primary" : "")} />
       <span>
         {tip.text}{" "}
         {tip.href && tip.cta && (
-          <Link href={tip.href} scroll={false} className="ml-1 inline-flex items-center gap-0.5 whitespace-nowrap font-semibold text-primary hover:underline">
+          <Link href={tip.href} scroll={false} className="inline-flex items-center gap-0.5 whitespace-nowrap font-semibold text-primary-strong hover:underline">
             {tip.cta}
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>

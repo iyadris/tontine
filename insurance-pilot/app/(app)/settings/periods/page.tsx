@@ -140,7 +140,7 @@ export default async function PeriodsPage({ searchParams }: { searchParams: Prom
             <Figure label={d.periods.fund} value={money(d, summary.fund)} />
             <Figure label={d.periods.lines} value={String(summary.lines)} />
           </div>
-          <div className="mb-5 rounded-xl border border-line px-4 py-3">
+          <div className={`mb-5 rounded-xl px-4 py-3 ${summary.missing.length === 0 ? "border border-line" : "bg-tip"}`}>
             {summary.missing.length === 0 ? (
               <p className="flex items-center gap-2 text-sm font-medium text-ok">
                 <CalendarCheck2 className="h-4 w-4" />

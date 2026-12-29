@@ -17,6 +17,7 @@
   --mute: #5c7590;
   --ok: #16a34a;
   --warn: #c2410c;
+  --tip: #fff6d6;
   --bad: #e5484d;
   --on-p: #ffffff;
   --bar: #0c2440;
@@ -43,6 +44,7 @@
     --mute: #839bb5;
     --ok: #4ade80;
     --warn: #fb923c;
+    --tip: #2b2a1e;
     --bad: #ff6b6f;
     --on-p: #04121f;
     --bar: #071321;
@@ -67,6 +69,7 @@
   --mute: #839bb5;
   --ok: #4ade80;
   --warn: #fb923c;
+  --tip: #2b2a1e;
   --bad: #ff6b6f;
   --on-p: #04121f;
   --bar: #071321;
@@ -90,6 +93,7 @@
   --color-mute: var(--mute);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
+  --color-tip: var(--tip);
   --color-bad: var(--bad);
   --color-on-primary: var(--on-p);
   --color-bar: var(--bar);
