@@ -9,5 +9,5 @@ export const DEFAULT_POSITIONS: readonly { label: string; canValidate: boolean }
   { label: "Secrétaire", canValidate: false },
   { label: "Censeur", canValidate: false },
   { label: "Conseiller", canValidate: false },
-  { label: MEMBER_POSITION, canValidate: false },
+  { label: MEMBER_POSITION, canValidate: true },
 ];

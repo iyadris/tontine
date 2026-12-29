@@ -835,13 +835,13 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.installDefaultPositions();
       await tester.installDefaultPositions();
 
-      // THEN le trésorier et le commissaire peuvent valider
+      // THEN le trésorier, le commissaire et les simples membres peuvent valider
       expect((await tester.positions()).map((p) => [p.label, p.canValidate])).toEqual([
         ["Commissaire aux comptes", true],
+        ["Membre", true],
         ["Trésorier", true],
         ["Censeur", false],
         ["Conseiller", false],
-        ["Membre", false],
         ["Président", false],
         ["Secrétaire", false],
       ]);
