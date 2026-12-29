@@ -3,6 +3,7 @@
 
 SHELL := /bin/bash
 DB    ?= pilot.db
+TURSO ?= $(or $(shell command -v turso 2>/dev/null),$(HOME)/.turso/turso)
 PORT  ?= 3300
 
 # Vitest 4 demande Node >= 20.19 : on prend le plus récent installé par nvm, s'il y en a un.
@@ -17,7 +18,7 @@ NPM := npm
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev fresh demo reset seed test typecheck build check
+.PHONY: help install dev fresh demo reset seed test typecheck build check turso-auth
 
 help: ## Liste des commandes
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -52,3 +53,8 @@ build: ## Build de production, sans gêner le serveur de dev
 	NEXT_DIST_DIR=.next-build-check $(NPX) next build; s=$$?; rm -rf .next-build-check; git checkout -q -- tsconfig.json 2>/dev/null; exit $$s
 
 check: typecheck test build ## Tout vérifier avant de pousser
+
+turso-auth: ## Se connecte à Turso (ne fait rien si la session est valide)
+	@[ -x "$(TURSO)" ] || { echo "Turso introuvable : curl -sSfL https://get.tur.so/install.sh | bash"; exit 1; }
+	@if "$(TURSO)" db list >/dev/null 2>&1; then echo "Déjà connecté à Turso."; \
+	else "$(TURSO)" auth login; fi
