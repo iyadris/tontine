@@ -2,9 +2,11 @@ import { Building2, Languages, LogOut, Monitor, Moon, Settings, ShieldCheck, Sun
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Suspense } from "react";
 import { getDict, getLang } from "@/i18n";
 import { insurance } from "@/server/container";
 import { cn } from "@/ui";
+import { Flash } from "@/ui/flash";
 import { Logo } from "@/ui/logo";
 import { Dropdown, ModuleSwitcher } from "@/ui/menu";
 import { isChristmasSeason } from "@/ui/season";
@@ -117,6 +119,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className="flex-1">{children}</div>
+      <Suspense>
+        <Flash texts={d.flash} />
+      </Suspense>
     </div>
   );
 }

@@ -33,7 +33,7 @@ export default async function DashboardPage() {
           </>
         }
       />
-      <Guide d={d} tips={setupTips(d, setup, ["ceiling", "members", "events", "period", "validators"])} className="mb-5" />
+      <Guide d={d} tips={setupTips(d, setup, ["ceiling", "members", "events", "validators"], "/insurance")} className="mb-5" />
 
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

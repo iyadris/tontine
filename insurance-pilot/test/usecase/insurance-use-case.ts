@@ -833,7 +833,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
     it("INS-51 l'état des lieux suit ce qui est en place, sans rien exiger (R73)", async () => {
       // GIVEN rien
-      (await tester.result()).setupIs({ members: 0, events: 0, fund: false, ceiling: 0, validators: 0, openMonth: null, currentMonth: "2026-01" });
+      (await tester.result()).setupIs({ members: 0, events: 0, fund: false, ceiling: 0, validators: 0, openMonth: "2026-01", currentMonth: "2026-01" });
 
       // WHEN on règle les choses dans n'importe quel ordre
       await tester.ceiling("2026-01", 50_000);
@@ -889,30 +889,55 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
     // ---------- Périodes de saisie (R56 à R61) ----------
 
-    it("INS-55 un seul mois ouvert : la première fois au choix, ensuite le mois suivant (R56, R57, R58)", async () => {
+    it("INS-55 il y a toujours un mois ouvert : le mois en cours, ou un départ au choix, puis le suivant à chaque clôture (R56, R57, R58, R77)", async () => {
       // GIVEN
       tester.today("2026-03-10");
       await tester.fund(1_000);
       await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
       await tester.roles({ "Paul Tchoua": "TREASURER" });
-      await tester.expectError("PERIOD_NOT_OPEN", () => tester.contribute("2026-03", "Amina Ndiaye", { insurance: 1_000 }));
+      (await tester.result()).periods({ open: "2026-03", closed: [], started: false });
       await tester.expectError("FUTURE_MONTH", () => tester.openPeriod("2026-04"));
 
-      // WHEN la première ouverture choisit janvier
+      // WHEN on choisit de commencer en janvier
       await tester.openPeriod("2026-01");
 
       // THEN on ne saisit qu'en janvier, et on n'ouvre rien d'autre
       await tester.expectError("PERIOD_NOT_OPEN", () => tester.contribute("2026-02", "Amina Ndiaye", { insurance: 1_000 }));
       await tester.expectError("PERIOD_ALREADY_OPEN", () => tester.openPeriod("2026-02"));
       await tester.contribute("2026-01", "Amina Ndiaye", { insurance: 1_000 });
-      (await tester.result()).periods({ open: "2026-01", closed: [], next: null });
+      (await tester.result()).periods({ open: "2026-01", closed: [], started: true });
 
-      // AND après la clôture, seul février peut s'ouvrir
+      // AND la clôture ouvre février, et lui seul
       await tester.closePeriod("2026-01", "Paul Tchoua");
       await tester.expectError("PERIOD_NOT_OPEN", () => tester.contribute("2026-01", "Amina Ndiaye", { insurance: 1_000 }));
       await tester.expectError("PERIOD_NOT_NEXT", () => tester.openPeriod("2026-03"));
-      await tester.openPeriod("2026-02");
-      (await tester.result()).periods({ open: "2026-02", closed: ["2026-01"], next: null });
+      (await tester.result()).periods({ open: "2026-02", closed: ["2026-01"], started: false });
+      await tester.contribute("2026-02", "Amina Ndiaye", { insurance: 1_000 });
+      (await tester.result()).periods({ open: "2026-02", started: true });
+    });
+
+    it("INS-57 un mois ouvert d'office reste ouvert dès sa première saisie ; clôturer le mois en cours ouvre le suivant, un seul mois d'avance (R77)", async () => {
+      // GIVEN rien n'a commencé : le mois ouvert suit le calendrier
+      await tester.members(["Amina Ndiaye", "Paul Tchoua"]);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
+      (await tester.result()).periods({ open: "2026-01", started: false });
+      tester.today("2026-02-10");
+      (await tester.result()).periods({ open: "2026-02", started: false });
+
+      // WHEN une première saisie THEN février reste ouvert, même en mars
+      await tester.contribute("2026-02", "Amina Ndiaye", { insurance: 1_000 });
+      tester.today("2026-03-02");
+      (await tester.result()).periods({ open: "2026-02", started: true }).periodTrail("2026-02", ["OPEN"]);
+
+      // WHEN on clôture février puis mars, avant la fin de mars
+      await tester.closePeriod("2026-02", "Paul Tchoua");
+      await tester.closePeriod("2026-03", "Paul Tchoua");
+
+      // THEN avril est ouvert et reçoit des cotisations, comptées dans le solde ; mais il ne se clôture pas encore
+      await tester.contribute("2026-04", "Amina Ndiaye", { insurance: 2_000 });
+      (await tester.result()).periods({ open: "2026-04", closed: ["2026-02", "2026-03"], started: true }).balanceOf("Amina Ndiaye", 3_000);
+      await tester.expectError("FUTURE_MONTH", () => tester.closePeriod("2026-04", "Paul Tchoua"));
+      await tester.expectError("PERIOD_NOT_OPEN", () => tester.contribute("2026-05", "Amina Ndiaye", { insurance: 1_000 }));
     });
 
     it("INS-56 un valideur clôture après le récapitulatif du mois ; rouvrir exige un valideur et un motif (R59, R60)", async () => {
@@ -948,10 +973,10 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.contribute("2026-01", "Clarisse Mbarga", { insurance: 3_000 });
       await tester.closePeriod("2026-01", "Paul Tchoua");
       (await tester.result())
-        .periods({ open: null, closed: ["2026-01"], next: "2026-02" })
+        .periods({ open: "2026-02", closed: ["2026-01"], started: false })
         .periodTrail("2026-01", ["OPEN", "CLOSE Paul Tchoua", "REOPEN Paul Tchoua Clarisse a payé en retard", "CLOSE Paul Tchoua"]);
       tester.today("2026-02-05");
-      await tester.openPeriod("2026-02");
+      await tester.contribute("2026-02", "Amina Ndiaye", { insurance: 1_000 });
       await tester.expectError("PERIOD_ALREADY_OPEN", () => tester.reopenPeriod("2026-01", "Paul Tchoua"));
     });
 

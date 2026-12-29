@@ -25,7 +25,7 @@ export function associationWorkflow(ctx: WorkflowContext): AssociationApi {
           r.ceilings.list(),
           r.assignments.list(),
           r.positions.list(),
-          loadPeriods(r),
+          loadPeriods(ctx, r),
         ]);
         const active = members.filter((m) => m.status === "ACTIVE");
         return {

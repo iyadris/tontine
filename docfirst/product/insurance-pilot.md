@@ -300,10 +300,10 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
 ### Périodes de saisie
 
 - **R56.** Les saisies se font par **période mensuelle**, commune à **tous les modules** (assurance, fonds de caisse, et les modules à venir). **Un seul mois est ouvert à la fois.**
-- **R57.** La **première** fois, on ouvre le mois de son choix, au plus tard le mois en cours. Ensuite, on ne peut ouvrir que le **mois qui suit le dernier mois clôturé**, jamais dans le futur, et jamais tant qu'un autre mois est ouvert.
+- **R57.** *(Complétée par R77 le 2026-12-28.)* La **première** fois, on ouvre le mois de son choix, au plus tard le mois en cours. Ensuite, on ne peut ouvrir que le **mois qui suit le dernier mois clôturé**, jamais dans le futur, et jamais tant qu'un autre mois est ouvert.
 - **R58.** Les cotisations, les versements au fonds et les correctifs ne se saisissent **que dans le mois ouvert**. Les autres mois restent consultables en lecture seule. La reprise des données (R39 à R41) n'est pas concernée.
 - **R59.** **Clôturer** le mois ouvert : on voit d'abord un récapitulatif (total assurance, total fonds, nombre de lignes, membres attendus sans aucune saisie), puis un **valideur** (R26) clôture, avec une confirmation à son nom. C'est tracé.
-- **R60.** **Rouvrir** un mois clôturé n'est possible que si aucun mois n'est ouvert, par un **valideur** et avec un **motif**. C'est tracé. Le mois se clôture ensuite comme les autres.
+- **R60.** *(Complétée par R77 le 2026-12-28.)* **Rouvrir** un mois clôturé n'est possible que si aucun mois n'est ouvert, par un **valideur** et avec un **motif**. C'est tracé. Le mois se clôture ensuite comme les autres.
 - **R61.** *(Remplacée par R72 le 2026-12-28.)* Activer l'Assurance (R47) : le mois de démarrage est **le mois ouvert** ; s'il n'y en a pas, l'activation **ouvre** le mois de démarrage (selon R57).
 
 ### Correctifs
@@ -351,3 +351,18 @@ Retour du testeur : la liste d'activation bloquait l'accès à l'Assurance et im
 - **R74.** Sans plafond défini, le plafond **vaut 0**. La valeur assurable vaut donc 0, et un avertissement le signale sans rien bloquer.
 - **R75.** À l'inscription, le solde assurance d'ouverture est **facultatif**. S'il est sous la valeur assurable, un avertissement l'indique (le membre sera affiché non assurable), mais l'inscription passe : il n'y a plus d'exception à faire autoriser. Les exceptions déjà enregistrées restent affichées sur la fiche.
 - **R76.** Le **téléphone** d'un membre est **facultatif**. Il reste unique quand il est renseigné.
+
+## 18. Ergonomie de la saisie (décidée le 2026-12-28)
+
+- **R77.** Il y a **toujours un mois ouvert**.
+  - Au départ, c'est le **mois en cours**. Tant que rien n'est saisi, on peut choisir de commencer par un mois plus ancien.
+  - **Clôturer un mois ouvre le suivant**, même s'il n'a pas encore commencé : on peut alors y saisir des cotisations d'avance. Un mois pas encore commencé ne se clôture pas, donc l'avance ne dépasse jamais un mois.
+  - Un mois ouvert d'office suit le calendrier. Dès sa première saisie, il reste ouvert jusqu'à sa clôture.
+  - On peut **rouvrir** un mois clôturé tant que le mois ouvert n'a rien reçu.
+- **R78.** Les conseils (R73) tiennent sur **une ligne discrète** : le plus utile est affiché, les autres se déplient (« +2 »). Un écran ne dit jamais deux fois la même chose.
+- **R79.** Quand un écran envoie ailleurs pour régler un point (membre, plafond, événement, poste, fonds, clôture), on **revient où l'on était** une fois l'action faite, avec un mot de confirmation.
+- **R80.** La Saisie du mois s'adapte à la situation :
+  - sans membre, elle propose seulement d'en enregistrer un ;
+  - « Nouveau membre » est au bas de la liste ; le membre entre dans le mois affiché ;
+  - « Clôturer » apparaît dès qu'une saisie existe ;
+  - la navigation s'arrête au premier mois utile ; hors du mois ouvert, une ligne indique la lecture seule et le mois ouvert.

@@ -72,12 +72,11 @@ async function main() {
   // R57 : le premier mois s'ouvre ; ceux qui sont sous le plafond restent à compléter (R75).
   await apis.periods.open(start);
 
-  // R59 : chaque début de mois, la trésorière clôture le précédent.
+  // R59 : chaque début de mois, la trésorière clôture le précédent, ce qui ouvre le nouveau (R77).
   for (const [i, month] of months.entries()) {
     if (i > 0) {
       clock.at(month, 1);
       await apis.periods.close({ month: months[i - 1]!, validatorId: id("Clarisse") });
-      await apis.periods.open(month);
     }
     clock.at(month, 10);
     await apis.contributions.recordMonth({

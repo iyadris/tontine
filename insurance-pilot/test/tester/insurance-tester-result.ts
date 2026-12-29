@@ -175,10 +175,9 @@ export class InsuranceTesterResult {
   }
 
   // ----- Périodes (R56 à R61) -----
-  /** Le mois ouvert, les mois clôturés, et le mois qu'on peut ouvrir ensuite. */
-  periods(expected: { open: Month | null; closed?: Month[]; next?: Month | null }) {
-    const { open, closed, next } = this.s.periods;
-    expect({ open, ...(expected.closed ? { closed } : {}), ...(expected.next !== undefined ? { next } : {}) }).toEqual(expected);
+  /** Le mois ouvert (d'office ou déjà commencé) et les mois clôturés. */
+  periods(expected: { open: Month; closed?: Month[]; started?: boolean }) {
+    expect(this.s.periods).toMatchObject(expected);
     return this;
   }
 

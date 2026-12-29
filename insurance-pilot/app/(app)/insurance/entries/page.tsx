@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronDown, CornerDownRight, Lock, PencilLine, Plus, Save, Undo2, Users } from "lucide-react";
+import { ChevronDown, CornerDownRight, Lock, PencilLine, Plus, Save, Undo2, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import type { EntryLine } from "@/insurance/application/api";
 import { getDict, type Dict } from "@/i18n";
@@ -8,7 +8,8 @@ import { ActionForm, AmountInput, SubmitButton } from "@/ui/client";
 import { Avatar, Badge, ButtonLink, Card, CardTitle, EmptyState, Field, Input, PageHeader, Segmented, SlideOver, Toolbar, cn, pickTab } from "@/ui";
 import { MonthPicker, pickMonth } from "@/ui/month-picker";
 import { recordMonth, reverseLine } from "@app/actions";
-import { Guide } from "@/ui/guide";
+import { Guide, type Tip } from "@/ui/guide";
+import { withParams } from "@/ui/return-to";
 import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +38,9 @@ export default async function EntriesPage({
   const api = await insurance();
   const setup = await api.association.setup();
   const periods = await api.periods.state();
-  const current = periods.currentMonth;
-  const month = pickMonth(sp.month, periods.open ?? current, current);
+  // Après la clôture du mois en cours, le mois ouvert a un mois d'avance (R77).
+  const max = periods.open > periods.currentMonth ? periods.open : periods.currentMonth;
+  const month = pickMonth(sp.month, periods.open, max);
   const isOpen = periods.open === month;
   const isClosed = periods.closed.includes(month);
   const filter = pickTab(sp.filter, FILTERS);
@@ -62,6 +64,23 @@ export default async function EntriesPage({
   const newFor = isOpen && sp.member ? groups.find((g) => g.memberId === sp.member) : undefined;
   const fixLine = isOpen && sp.fix ? lines.find((l) => l.movementId === sp.fix && !l.reversesId && l.remaining > 0) : undefined;
 
+  // Remonter plus loin que le premier membre ou la première période ne montrerait que du vide.
+  const firstJoined = members.map((m) => m.joinedMonth).sort()[0] ?? periods.open;
+  const min = [firstJoined, periods.open, ...periods.closed].sort()[0]!;
+  // R79 : le nouveau membre entre dans le mois affiché, et on revient à cette saisie.
+  const newMember = `/members/new?${new URLSearchParams({ from: base, joined: month })}`;
+  // R78 : un seul sujet à la fois. Hors du mois ouvert, dire où l'on saisit suffit.
+  const tips: Tip[] = !isOpen
+    ? [{ tone: "lock", text: fmt(d.entries.readOnly, { month: monthLabel(d, periods.open) }), href: "/insurance/entries", cta: d.entries.goOpen }]
+    : members.length === 0
+      ? []
+      : [
+          ...setupTips(d, setup, ["members", "ceiling", "fund"], base).map((t) => (t.href?.startsWith("/members/new") ? { ...t, href: newMember } : t)),
+          ...(periods.first
+            ? [{ tone: "info" as const, text: fmt(d.entries.startEarlier, { month: monthLabel(d, periods.open) }), href: withParams("/settings/periods", { from: "/insurance/entries" }), cta: d.entries.startEarlierCta }]
+            : []),
+        ];
+
   return (
     <>
       <PageHeader
@@ -69,30 +88,45 @@ export default async function EntriesPage({
         subtitle={d.entries.subtitle}
         actions={
           <div className="flex flex-wrap items-center gap-3">
+            {isOpen && paid.length > 0 && month <= periods.currentMonth && (
+              <ButtonLink href={withParams("/settings/periods", { close: "1", from: "/insurance/entries" })} variant="ghost" className="text-sm">
+                <Lock className="h-4 w-4" />
+                {d.entries.close}
+              </ButtonLink>
+            )}
             <PeriodBadge d={d} open={isOpen} closed={isClosed} />
-            <MonthPicker d={d} month={month} max={current} base="/insurance/entries" extra={filter !== "all" ? { filter } : {}} />
+            <MonthPicker d={d} month={month} min={min} max={max} base="/insurance/entries" extra={filter !== "all" ? { filter } : {}} />
           </div>
         }
       />
-      <Guide d={d} tips={setupTips(d, setup, ["members", "period"])} className="mb-5" />
+      <Guide d={d} tips={tips} className="-mt-2 mb-5" />
 
-      {!periods.open ? (
-        <Notice icon={<CalendarClock className="h-5 w-5" />} title={d.entries.noPeriod} hint={d.entries.noPeriodHint} href="/settings/periods" label={d.entries.goPeriods} />
-      ) : (
-        !isOpen && (
-          <Notice
-            icon={<Lock className="h-5 w-5" />}
-            title={d.entries.readOnly}
-            hint={`${d.periods.current} : ${monthLabel(d, periods.open)}`}
-            href={`/insurance/entries?month=${periods.open}`}
-            label={d.entries.goOpen}
-          />
-        )
-      )}
-      {isOpen && !fund && <p className="mb-4 rounded-xl bg-primary-soft px-4 py-3 text-sm font-medium text-primary-strong">{d.entries.noFund}</p>}
-
-      {groups.length === 0 ? (
-        <EmptyState icon={<Users className="h-6 w-6" />} title={d.entries.empty} />
+      {members.length === 0 ? (
+        <EmptyState
+          icon={<Users className="h-6 w-6" />}
+          title={d.entries.noMember}
+          hint={d.entries.noMemberHint}
+          action={
+            <ButtonLink href={newMember} className="mt-2">
+              <UserPlus className="h-4 w-4" />
+              {d.guide.memberCta}
+            </ButtonLink>
+          }
+        />
+      ) : groups.length === 0 ? (
+        <EmptyState
+          icon={<Users className="h-6 w-6" />}
+          title={fmt(d.entries.empty, { month: monthLabel(d, month) })}
+          hint={fmt(d.entries.emptyFirst, { month: monthLabel(d, firstJoined) })}
+          action={
+            isOpen ? (
+              <ButtonLink href={newMember} className="mt-2">
+                <UserPlus className="h-4 w-4" />
+                {d.guide.memberCta}
+              </ButtonLink>
+            ) : undefined
+          }
+        />
       ) : (
         <>
           <div className="mb-5 grid gap-3 sm:grid-cols-3">
@@ -124,6 +158,12 @@ export default async function EntriesPage({
             {shown.map((g) => (
               <MemberGroup key={g.memberId} d={d} g={g} hasFund={!!fund} canEdit={isOpen} base={base} />
             ))}
+            {isOpen && (
+              <Link href={newMember} className="flex min-h-12 items-center gap-2 px-4 text-sm font-semibold text-primary hover:bg-primary-soft/30">
+                <UserPlus className="h-4 w-4" />
+                {d.guide.memberCta}
+              </Link>
+            )}
           </Card>
         </>
       )}
@@ -226,21 +266,6 @@ function PeriodBadge({ d, open, closed }: { d: Dict; open: boolean; closed: bool
       <Lock className="h-3 w-3" />
       {closed ? d.entries.closedMonth : d.entries.outside}
     </Badge>
-  );
-}
-
-function Notice({ icon, title, hint, href, label }: { icon: React.ReactNode; title: string; hint: string; href: string; label: string }) {
-  return (
-    <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary-soft/60 px-5 py-4 sm:flex-row sm:items-center">
-      <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-card text-primary">{icon}</span>
-      <div className="flex-1">
-        <div className="font-semibold">{title}</div>
-        <div className="text-sm text-mute">{hint}</div>
-      </div>
-      <ButtonLink href={href} variant="soft">
-        {label}
-      </ButtonLink>
-    </div>
   );
 }
 

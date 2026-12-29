@@ -11,6 +11,7 @@ import { fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { createSessionToken, passwordMatches, SESSION_COOKIE, SESSION_MAX_AGE } from "@/server/session";
 import type { ActionResult } from "@/ui/client";
+import { safeFrom, withParams } from "@/ui/return-to";
 
 // ---------- Outils (BFF mince : lecture du formulaire, traduction des erreurs) ----------
 
@@ -119,7 +120,7 @@ export async function checkMemberIdentity(input: { firstName: string; lastName: 
   }
 }
 
-/** R51 à R53, R75 : fin de l'assistant ; ouvre la fiche du nouveau membre. */
+/** R51 à R53, R75 : fin de l'assistant ; revient à l'écran de départ (R79), sinon ouvre la fiche. */
 export async function registerMember(_: ActionResult, fd: FormData) {
   let id = "";
   const result = await run(async () => {
@@ -132,7 +133,8 @@ export async function registerMember(_: ActionResult, fd: FormData) {
     id = member.id;
     return (await getDict()).wizard.created;
   });
-  if (result?.ok) redirect(`/members/${id}?created=1`);
+  const from = safeFrom(str(fd, "from"));
+  if (result?.ok) redirect(from ? withParams(from, { flash: "member" }) : `/members/${id}?created=1`);
   return result;
 }
 
@@ -350,27 +352,36 @@ export async function reverseLine(_: ActionResult, fd: FormData) {
 
 // ---------- Périodes de saisie (R56 à R61) ----------
 
+/** L'écran change dès que le mois ouvert change : on quitte le formulaire côté serveur, avant qu'il ne disparaisse (R79). */
+function backFromPeriods(result: ActionResult, fd: FormData, flash: string): ActionResult {
+  if (result?.ok) redirect(withParams(safeFrom(str(fd, "from")) ?? "/settings/periods", { flash }));
+  return result;
+}
+
 export async function openPeriod(_: ActionResult, fd: FormData) {
-  return run(async () => {
+  const result = await run(async () => {
     await (await insurance()).periods.open(str(fd, "month"));
-    return (await getDict()).periods.opened;
+    return (await getDict()).flash.started;
   });
+  return backFromPeriods(result, fd, "started");
 }
 
 export async function closePeriod(_: ActionResult, fd: FormData) {
   if (!fd.get("confirm")) return { ok: false, message: (await getDict()).aids.confirmRequired, at: Date.now() };
-  return run(async () => {
+  const result = await run(async () => {
     await (await insurance()).periods.close({ month: str(fd, "id"), validatorId: str(fd, "validatorId") });
-    return (await getDict()).periods.closed;
+    return (await getDict()).flash.closed;
   });
+  return backFromPeriods(result, fd, "closed");
 }
 
 export async function reopenPeriod(_: ActionResult, fd: FormData) {
   if (!fd.get("confirm")) return { ok: false, message: (await getDict()).aids.confirmRequired, at: Date.now() };
-  return run(async () => {
+  const result = await run(async () => {
     await (await insurance()).periods.reopen({ month: str(fd, "id"), validatorId: str(fd, "validatorId"), reason: str(fd, "reason") });
-    return (await getDict()).periods.reopened;
+    return (await getDict()).flash.reopened;
   });
+  return backFromPeriods(result, fd, "reopened");
 }
 
 export async function importHistory(_: ActionResult, fd: FormData) {

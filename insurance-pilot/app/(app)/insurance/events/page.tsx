@@ -11,6 +11,7 @@ import { validatorsFrom } from "@/ui/validators";
 import { applyChange, createChange, createEvent, rejectChange, setEventStatus, updateEvent } from "@app/actions";
 import { ChangeRequestForm, CreateEventForm, EditEventForm } from "./event-form";
 import { Guide } from "@/ui/guide";
+import { safeFrom, withParams } from "@/ui/return-to";
 import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
@@ -20,11 +21,12 @@ const termsText = (d: Dict, t: EventTerms) =>
     ? fmt(d.changes.fixedLine, { s: money(d, t.fixedShare), n: t.delayMonths })
     : fmt(d.changes.termsLine, { a: money(d, t.amount), n: t.delayMonths });
 
-type Sp = { view?: string; new?: string; change?: string; edit?: string; handle?: string };
+type Sp = { view?: string; new?: string; change?: string; edit?: string; handle?: string; from?: string };
 
 /** Événements assurables et leurs modifications, dans un seul tableau (R35, R36). */
 export default async function EventsPage({ searchParams }: { searchParams: Promise<Sp> }) {
   const sp = await searchParams;
+  const from = safeFrom(sp.from);
   const view = sp.view === "requests" ? "requests" : "events";
   const base = view === "requests" ? "/insurance/events?view=requests" : "/insurance/events";
   const panel = (k: string, v: string) => `/insurance/events?${new URLSearchParams({ ...(view === "requests" ? { view } : {}), [k]: v }).toString()}`;
@@ -59,7 +61,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           </>
         }
       />
-      <Guide d={d} tips={setupTips(d, setup, ["events", "members"])} className="mb-5" />
+      <Guide d={d} tips={setupTips(d, setup, ["events", "members"], "/insurance/events")} className="mb-5" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           items={[
@@ -137,8 +139,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         ))}
 
       {sp.new === "1" && (
-        <SlideOver title={d.events.create} subtitle={d.events.termsHint} closeHref={base} closeLabel={d.lists.close}>
-          <CreateEventForm d={d} action={createEvent} activeMembers={active.length} successHref={base} />
+        <SlideOver title={d.events.create} subtitle={d.events.termsHint} closeHref={from ?? base} closeLabel={d.lists.close}>
+          <CreateEventForm d={d} action={createEvent} activeMembers={active.length} successHref={withParams(from ?? base, { flash: "event" })} />
         </SlideOver>
       )}
 

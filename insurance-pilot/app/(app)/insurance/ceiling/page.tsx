@@ -7,13 +7,15 @@ import { Badge, ButtonLink, Card, CardTitle, PageHeader, SlideOver, Stat } from 
 import { setCeiling } from "@app/actions";
 import { CeilingForm } from "./ceiling-form";
 import { Guide } from "@/ui/guide";
+import { safeFrom, withParams } from "@/ui/return-to";
 import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
 /** R1, R5, R6 : le plafond d'assurance, ses réévaluations datées, et la valeur assurable qui en découle. */
-export default async function CeilingPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+export default async function CeilingPage({ searchParams }: { searchParams: Promise<{ new?: string; from?: string }> }) {
   const sp = await searchParams;
+  const from = safeFrom(sp.from);
   const d = await getDict();
   const api = await insurance();
   const setup = await api.association.setup();
@@ -34,7 +36,7 @@ export default async function CeilingPage({ searchParams }: { searchParams: Prom
           </ButtonLink>
         }
       />
-      <Guide d={d} tips={setupTips(d, setup, ["ceiling"], "/insurance/ceiling?new=1")} className="mb-5" />
+      <Guide d={d} tips={setupTips(d, setup, ["ceiling"], "/insurance/ceiling")} className="mb-5" />
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <Stat icon={<ShieldCheck className="h-4 w-4" />} label={d.ceiling.current} value={money(d, dash.ceiling)} detail={currentVersion ? fmt(d.ceiling.since, { m: monthLabel(d, currentVersion.effectiveMonth) }) : d.settings.noCeiling} />
         <Stat icon={<HandCoins className="h-4 w-4" />} label={d.ceiling.reduction} value={money(d, reduction)} detail={fmt(d.ceiling.aidsCount, { n: dash.inProgress.length })} />
@@ -97,11 +99,11 @@ export default async function CeilingPage({ searchParams }: { searchParams: Prom
       </div>
 
       {sp.new === "1" && (
-        <SlideOver title={d.ceiling.reevaluate} subtitle={d.settings.ceilingHint} closeHref="/insurance/ceiling" closeLabel={d.lists.close}>
+        <SlideOver title={d.ceiling.reevaluate} subtitle={d.settings.ceilingHint} closeHref={from ?? "/insurance/ceiling"} closeLabel={d.lists.close}>
           <CeilingForm
             d={d}
             action={setCeiling}
-            successHref="/insurance/ceiling"
+            successHref={withParams(from ?? "/insurance/ceiling", { flash: "ceiling" })}
             currentMonth={config.currentMonth}
             currentCeiling={config.currentCeiling}
             versions={config.ceilings.map((v) => ({ effectiveMonth: v.effectiveMonth, amount: v.amount }))}

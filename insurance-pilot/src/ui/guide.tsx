@@ -1,41 +1,58 @@
-import { ArrowRight, Lightbulb, TriangleAlert } from "lucide-react";
+import { ArrowRight, Lightbulb, Lock, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { Dict } from "@/i18n";
+import { fmt } from "@/i18n/format";
 import { cn } from "./cn";
 
-/** Un conseil : `info` suggère la suite, `warn` signale un réglage manquant. Jamais bloquant (R73). */
+/** Un conseil : `info` suggère la suite, `warn` signale un réglage manquant, `lock` une lecture seule. Jamais bloquant (R73). */
 export interface Tip {
-  tone: "info" | "warn";
+  tone: "info" | "warn" | "lock";
   text: string;
   href?: string;
   cta?: string;
 }
 
-/** R73 : l'application guide au lieu de bloquer. Rien à dire, rien d'affiché. */
+const ICONS = { info: Lightbulb, warn: TriangleAlert, lock: Lock };
+
+/** R73, R78 : une seule ligne discrète, le conseil le plus utile d'abord ; les autres se déplient. */
 export function Guide({ d, tips, className }: { d: Dict; tips: Tip[]; className?: string }) {
-  if (tips.length === 0) return null;
+  const [first, ...others] = tips;
+  if (!first) return null;
+  if (others.length === 0)
+    return (
+      <div role="note" aria-label={d.guide.label} className={className}>
+        <Line tip={first} />
+      </div>
+    );
   return (
-    <ul aria-label={d.guide.label} className={cn("flex flex-col gap-2", className)}>
-      {tips.map((t) => (
-        <li
-          key={t.text}
-          className={cn(
-            "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3 text-sm",
-            t.tone === "warn" ? "border-warn/30 bg-[color-mix(in_srgb,var(--warn)_7%,transparent)]" : "border-primary/20 bg-primary-soft/60",
-          )}
-        >
-          <span className="flex min-w-0 flex-1 items-start gap-2.5">
-            {t.tone === "warn" ? <TriangleAlert className="mt-0.5 h-4 w-4 flex-none text-warn" /> : <Lightbulb className="mt-0.5 h-4 w-4 flex-none text-primary" />}
-            <span className="font-medium">{t.text}</span>
-          </span>
-          {t.href && t.cta && (
-            <Link href={t.href} scroll={false} className="inline-flex min-h-9 items-center gap-1 font-bold text-primary hover:underline">
-              {t.cta}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          )}
-        </li>
-      ))}
-    </ul>
+    <details role="note" aria-label={d.guide.label} className={className}>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
+        <Line tip={first} />
+        <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-strong">{fmt(d.guide.more, { n: others.length })}</span>
+      </summary>
+      <ul className="mt-1.5 flex flex-col gap-1.5">
+        {others.map((t) => (
+          <li key={t.text}>
+            <Line tip={t} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function Line({ tip }: { tip: Tip }) {
+  const Icon = ICONS[tip.tone];
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 text-[13px] text-mute">
+      <Icon className={cn("h-3.5 w-3.5 flex-none", tip.tone === "warn" ? "text-warn" : tip.tone === "info" ? "text-primary" : "")} />
+      <span>{tip.text}</span>
+      {tip.href && tip.cta && (
+        <Link href={tip.href} scroll={false} className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline">
+          {tip.cta}
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      )}
+    </span>
   );
 }

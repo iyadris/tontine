@@ -2,12 +2,12 @@ import { fail } from "../../domain/errors";
 import type { FundMovement, Id, InsuranceMovement, Ledger, Member, PositionAssignment } from "../../domain/model";
 import { assertUnique, identityConflicts, identityOf, type Identity } from "../../domain/identity";
 import type { Month } from "../../domain/month";
-import { assertOpen, fundBalance, fundNeverNegative, periodsOverlap, remainingOf } from "../../domain/rules";
+import { fundBalance, fundNeverNegative, periodsOverlap, remainingOf } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
 import type { ContributionApi, DeletionPreview, EntryLine, HistoryRow, MemberApi, MonthEntry } from "../api";
 import type { Repositories } from "../spi";
 import { activeMember, assertValidator, currentMonth, loadSettings, mustGet, nowIso, today, type WorkflowContext } from "./context";
-import { loadPeriods } from "./periods";
+import { writeIn } from "./periods";
 import { loadMemberViews } from "./views";
 
 function checkMonth(ctx: WorkflowContext, month: Month): void {
@@ -170,7 +170,6 @@ async function recordEntries(ctx: WorkflowContext, r: Repositories, rows: (Month
   const ins: InsuranceMovement[] = [];
   const fm: FundMovement[] = [];
   for (const e of lines) {
-    checkMonth(ctx, e.month);
     const member = await activeMember(r, e.memberId);
     if (e.month < member.joinedMonth) fail("CONTRIBUTION_BEFORE_JOIN", { name: member.name, month: member.joinedMonth });
     InsuranceValidator.amount(e.insurance, "insurance", { allowZero: true });
@@ -206,16 +205,20 @@ function entryLines<T extends InsuranceMovement | FundMovement>(ledger: Ledger, 
 
 export function contributionWorkflow(ctx: WorkflowContext): ContributionApi {
   return {
-    // R58 : seulement dans le mois ouvert.
+    // R58, R77 : seulement dans le mois ouvert (au plus un mois d'avance, après une clôture).
     recordMonth: ({ month, entries }) =>
       ctx.uow.write(async (r) => {
-        checkMonth(ctx, month);
-        assertOpen(await loadPeriods(r), month);
+        InsuranceValidator.month(month);
+        await writeIn(ctx, r, month);
         return recordEntries(ctx, r, entries.map((e) => ({ ...e, month })));
       }),
 
     // R40 : reprise de l'historique, hors périodes.
-    importHistory: ({ rows }) => ctx.uow.write((r) => recordEntries(ctx, r, rows as HistoryRow[])),
+    importHistory: ({ rows }) =>
+      ctx.uow.write((r) => {
+        for (const row of rows) checkMonth(ctx, row.month);
+        return recordEntries(ctx, r, rows as HistoryRow[]);
+      }),
 
     // R21 : force majeure, simple trace ; le fonds ne passe jamais en négatif.
     transferFundToInsurance: ({ memberId, amount, note }) =>
@@ -249,7 +252,7 @@ export function contributionWorkflow(ctx: WorkflowContext): ContributionApi {
         const repo = ledger === "INSURANCE" ? r.insuranceMovements : r.fundMovements;
         const line = await mustGet<InsuranceMovement | FundMovement>(repo.get(movementId), "movement", movementId);
         if (!isHandLine(line.type) || line.reversesId) fail("MOVEMENT_NOT_CORRECTABLE");
-        assertOpen(await loadPeriods(r), line.month);
+        await writeIn(ctx, r, line.month);
         const siblings = (await repo.list({ memberId: line.memberId, month: line.month })) as (InsuranceMovement | FundMovement)[];
         const remaining = remainingOf(line, siblings);
         if (amount > remaining) fail("CORRECTION_EXCEEDS", { remaining });

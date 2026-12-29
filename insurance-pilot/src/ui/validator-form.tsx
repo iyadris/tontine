@@ -1,12 +1,14 @@
 "use client";
 
 import { Check, ShieldCheck, X } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { Dict } from "@/i18n";
 import { ActionForm, SubmitButton, type FormAction } from "./client";
 import { Input, Select } from "./index";
 import type { Validator } from "./validators";
 import { Guide } from "./guide";
+import { withParams } from "./return-to";
 
 
 /**
@@ -39,9 +41,11 @@ export function ValidatorForm({
   const [validatorId, setValidatorId] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const chosen = validators.find((v) => v.id === validatorId);
+  const path = usePathname();
+  const query = useSearchParams().toString();
 
-  // R73 : sans valideur, on dit où en nommer un, au moment où on en a besoin.
-  if (validators.length === 0) return <Guide d={d} tips={[{ tone: "info", text: d.guide.noValidator, href: "/members/positions", cta: d.guide.validatorCta }]} />;
+  // R73 : sans valideur, on dit où en nommer un, au moment où on en a besoin, et on revient ici (R79).
+  if (validators.length === 0) return <Guide d={d} tips={[{ tone: "info", text: d.guide.noValidator, href: withParams("/members/positions", { from: query ? `${path}?${query}` : path }), cta: d.guide.validatorCta }]} />;
 
   return (
     <ActionForm action={action} successHref={successHref} className="flex flex-col gap-2">

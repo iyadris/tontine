@@ -1,4 +1,4 @@
-import { BadgeCheck, Briefcase, Plus, Save, UserPlus } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Briefcase, Plus, Save, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { isoDateOf } from "@/insurance/domain/month";
 import { getDict } from "@/i18n";
@@ -8,12 +8,15 @@ import { ActionForm, SubmitButton } from "@/ui/client";
 import { Avatar, Badge, ButtonLink, Card, EmptyState, Field, Input, PageHeader, Select, SlideOver } from "@/ui";
 import { assignPosition, createPosition, endAssignment, updatePosition } from "@app/actions";
 import { Guide } from "@/ui/guide";
+import { safeFrom, withParams } from "@/ui/return-to";
 import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
 
-export default async function PositionsPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+export default async function PositionsPage({ searchParams }: { searchParams: Promise<{ new?: string; from?: string }> }) {
   const sp = await searchParams;
+  const from = safeFrom(sp.from);
+  const base = withParams("/members/positions", { from });
   const d = await getDict();
   const api = await insurance();
   const setup = await api.association.setup();
@@ -27,10 +30,18 @@ export default async function PositionsPage({ searchParams }: { searchParams: Pr
         title={d.positions.title}
         subtitle={d.positions.subtitle}
         actions={
-          <ButtonLink href="/members/positions?new=1" scroll={false}>
-            <Plus className="h-4 w-4" />
-            {d.lists.newPost}
-          </ButtonLink>
+          <>
+            {from && (
+              <ButtonLink href={from} variant="ghost">
+                <ArrowLeft className="h-4 w-4" />
+                {d.guide.back}
+              </ButtonLink>
+            )}
+            <ButtonLink href={withParams(base, { new: "1" })} scroll={false}>
+              <Plus className="h-4 w-4" />
+              {d.lists.newPost}
+            </ButtonLink>
+          </>
         }
       />
       <Guide d={d} tips={setupTips(d, setup, ["validators"], "/members/positions")} className="mb-5" />
@@ -148,8 +159,8 @@ export default async function PositionsPage({ searchParams }: { searchParams: Pr
           )}
       </div>
       {sp.new === "1" && (
-        <SlideOver title={d.positions.create} closeHref="/members/positions" closeLabel={d.lists.close}>
-          <ActionForm action={createPosition} successHref="/members/positions" className="flex flex-col gap-4">
+        <SlideOver title={d.positions.create} closeHref={base} closeLabel={d.lists.close}>
+          <ActionForm action={createPosition} successHref={base} className="flex flex-col gap-4">
             <Field label={d.positions.label}>
               <Input id="position-label" name="label" placeholder={d.positions.labelPlaceholder} required />
             </Field>

@@ -1,25 +1,34 @@
 import { fail } from "../../domain/errors";
 import type { PeriodEvent } from "../../domain/model";
 import type { Month } from "../../domain/month";
-import { periodState } from "../../domain/rules";
+import { assertOpen, periodState } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
 import type { PeriodApi, PeriodSummary } from "../api";
 import type { Repositories } from "../spi";
 import { assertValidator, currentMonth, nowIso, type WorkflowContext } from "./context";
 
-export const loadPeriods = async (r: Repositories) => periodState(await r.periods.list());
+export const loadPeriods = async (ctx: WorkflowContext, r: Repositories) => periodState(await r.periods.list(), currentMonth(ctx));
+
+const openEvent = (ctx: WorkflowContext, month: Month): PeriodEvent => ({ id: ctx.ids.next(), month, action: "OPEN", byId: null, reason: null, at: nowIso(ctx) });
 
 /**
- * R57 : la première fois, n'importe quel mois jusqu'au mois courant ; ensuite le mois
- * qui suit le dernier mois clôturé, jamais dans le futur ; jamais deux mois ouverts.
+ * R58, R77 : on n'écrit que dans le mois ouvert. La première écriture d'un mois ouvert d'office
+ * inscrit son ouverture : il reste alors ouvert jusqu'à sa clôture, même si le calendrier avance.
  */
-export async function openPeriod(ctx: WorkflowContext, r: Repositories, month: Month): Promise<PeriodEvent> {
+export async function writeIn(ctx: WorkflowContext, r: Repositories, month: Month): Promise<void> {
+  const state = await loadPeriods(ctx, r);
+  assertOpen(state, month);
+  if (!state.started) await r.periods.add(openEvent(ctx, month));
+}
+
+/** R57 : choisir le mois de départ, tant que rien n'a commencé ; jamais dans le futur. */
+async function openPeriod(ctx: WorkflowContext, r: Repositories, month: Month): Promise<PeriodEvent> {
   InsuranceValidator.month(month);
   InsuranceValidator.notFuture(month, currentMonth(ctx));
-  const state = await loadPeriods(r);
-  if (state.open) fail("PERIOD_ALREADY_OPEN", { month: state.open });
-  if (!state.first && month !== state.next) fail("PERIOD_NOT_NEXT", { month: state.next! });
-  const event: PeriodEvent = { id: ctx.ids.next(), month, action: "OPEN", byId: null, reason: null, at: nowIso(ctx) };
+  const state = await loadPeriods(ctx, r);
+  if (state.started) fail("PERIOD_ALREADY_OPEN", { month: state.open });
+  if (!state.first && month !== state.open) fail("PERIOD_NOT_NEXT", { month: state.open });
+  const event = openEvent(ctx, month);
   await r.periods.add(event);
   return event;
 }
@@ -47,9 +56,9 @@ export function periodWorkflow(ctx: WorkflowContext): PeriodApi {
     state: () =>
       ctx.uow.read(async (r) => {
         const [events, members] = await Promise.all([r.periods.list(), r.members.list()]);
-        const state = periodState(events);
+        const state = periodState(events, currentMonth(ctx));
         const name = new Map(members.map((m) => [m.id, m.name]));
-        const months = [...new Set(events.map((e) => e.month))].sort().reverse();
+        const months = [...new Set([state.open, ...events.map((e) => e.month)])].sort().reverse();
         return {
           ...state,
           currentMonth: currentMonth(ctx),
@@ -65,23 +74,23 @@ export function periodWorkflow(ctx: WorkflowContext): PeriodApi {
 
     summary: (month) => ctx.uow.read((r) => summaryOf(r, month)),
 
-    // R59 : un valideur clôture le mois ouvert, après en avoir vu le récapitulatif.
+    // R59, R77 : un valideur clôture le mois ouvert ; le suivant s'ouvre aussitôt. Un mois pas encore commencé ne se clôture pas.
     close: ({ month, validatorId }) =>
       ctx.uow.write(async (r) => {
-        const state = await loadPeriods(r);
-        if (state.open !== month) fail("PERIOD_NOT_OPEN", { month: state.open ?? "" });
+        assertOpen(await loadPeriods(ctx, r), month);
+        InsuranceValidator.notFuture(month, currentMonth(ctx));
         await assertValidator(ctx, r, validatorId);
         const event: PeriodEvent = { id: ctx.ids.next(), month, action: "CLOSE", byId: validatorId, reason: null, at: nowIso(ctx) };
         await r.periods.add(event);
         return event;
       }),
 
-    // R60 : rouvrir un mois clôturé, quand aucun autre n'est ouvert, avec un valideur et un motif.
+    // R60 : rouvrir un mois clôturé, tant que le mois ouvert n'a rien reçu, avec un valideur et un motif.
     reopen: ({ month, validatorId, reason }) =>
       ctx.uow.write(async (r) => {
         const why = InsuranceValidator.required(reason, "reason");
-        const state = await loadPeriods(r);
-        if (state.open) fail("PERIOD_ALREADY_OPEN", { month: state.open });
+        const state = await loadPeriods(ctx, r);
+        if (state.started) fail("PERIOD_ALREADY_OPEN", { month: state.open });
         if (!state.closed.includes(month)) fail("PERIOD_NOT_CLOSED", { month });
         await assertValidator(ctx, r, validatorId);
         const event: PeriodEvent = { id: ctx.ids.next(), month, action: "REOPEN", byId: validatorId, reason: why, at: nowIso(ctx) };

@@ -301,7 +301,7 @@ export interface SetupView {
   ceiling: Amount;
   /** Membres qui peuvent valider aujourd'hui (R26). */
   validators: number;
-  openMonth: Month | null;
+  openMonth: Month;
   currentMonth: Month;
 }
 

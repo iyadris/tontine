@@ -162,30 +162,32 @@ export function assurableTimeline(
 // ---------- Périodes de saisie (R56 à R60) ----------
 
 export interface PeriodState {
-  /** Le mois ouvert à la saisie, s'il y en a un. */
-  open: Month | null;
+  /** Le mois ouvert à la saisie : il y en a toujours un (R77). */
+  open: Month;
+  /** Faux tant que ce mois est ouvert d'office et n'a rien reçu : on peut encore revenir en arrière. */
+  started: boolean;
   /** Mois clôturés, du plus ancien au plus récent. */
   closed: Month[];
-  /** Mois qu'on peut ouvrir maintenant : null si un mois est ouvert ou si c'est la première ouverture (choix libre). */
-  next: Month | null;
-  /** Aucune période n'a encore été ouverte. */
+  /** Rien n'a encore commencé : le mois de départ peut se choisir. */
   first: boolean;
 }
 
-/** L'état d'un mois est celui de sa dernière action ; un seul mois est ouvert à la fois. */
-export function periodState(events: PeriodEvent[]): PeriodState {
+/**
+ * L'état d'un mois est celui de sa dernière action ; un seul mois est ouvert à la fois.
+ * R77 : sans action, c'est le mois en cours ; après une clôture, le mois qui suit.
+ */
+export function periodState(events: PeriodEvent[], current: Month): PeriodState {
   const last = new Map<Month, PeriodEvent>();
   for (const e of [...events].sort((a, b) => a.at.localeCompare(b.at))) last.set(e.month, e);
-  const open = [...last.values()].find((e) => e.action !== "CLOSE")?.month ?? null;
+  const explicit = [...last.values()].find((e) => e.action !== "CLOSE")?.month;
   const closed = [...last.values()].filter((e) => e.action === "CLOSE").map((e) => e.month).sort();
-  const first = events.length === 0;
-  const next = open || first ? null : addMonths(closed[closed.length - 1]!, 1);
-  return { open, closed, next, first };
+  const lastClosed = closed.at(-1);
+  return { open: explicit ?? (lastClosed ? addMonths(lastClosed, 1) : current), started: explicit !== undefined, closed, first: events.length === 0 };
 }
 
 /** R58 : ne saisit et ne corrige que dans le mois ouvert. */
 export function assertOpen(state: PeriodState, month: Month): void {
-  if (state.open !== month) fail("PERIOD_NOT_OPEN", { month: state.open ?? "" });
+  if (state.open !== month) fail("PERIOD_NOT_OPEN", { month: state.open });
 }
 
 // ---------- Correctifs (R62) ----------

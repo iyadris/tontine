@@ -1,26 +1,28 @@
 import type { SetupView } from "@/insurance/application/api";
 import type { Dict } from "@/i18n";
 import type { Tip } from "./guide";
+import { withParams } from "./return-to";
 
-export type TipTopic = "members" | "ceiling" | "events" | "period" | "validators" | "fund";
+export type TipTopic = "members" | "ceiling" | "events" | "validators" | "fund";
 
 /**
  * R73 : un conseil par sujet demandé, seulement s'il manque quelque chose.
  * Membres : 0 → créer ; 1 → en ajouter un autre ; 2 et plus → rien. Valideurs : même logique.
+ * `at` : l'écran affiché, où l'on revient ensuite (R79) ; un lien vers cet écran même est retiré.
  */
-export function setupTips(d: Dict, s: SetupView, topics: TipTopic[], here?: string): Tip[] {
+export function setupTips(d: Dict, s: SetupView, topics: TipTopic[], at?: string): Tip[] {
   const g = d.guide;
   const tips: Tip[] = [];
+  const add = (tone: Tip["tone"], text: string, href: string, cta: string) =>
+    tips.push(at && href.split("?")[0] === at.split("?")[0] ? { tone, text } : { tone, text, cta, href: withParams(href, { from: at }) });
   for (const topic of topics) {
-    if (topic === "members" && s.members === 0) tips.push({ tone: "info", text: g.noMember, href: "/members/new", cta: g.memberCta });
-    if (topic === "members" && s.members === 1) tips.push({ tone: "info", text: g.oneMember, href: "/members/new", cta: g.memberCta });
-    if (topic === "ceiling" && s.ceiling === 0) tips.push({ tone: "warn", text: g.ceilingUnset, href: "/insurance/ceiling?new=1", cta: g.ceilingCta });
-    if (topic === "events" && s.events === 0) tips.push({ tone: "info", text: g.noEvent, href: "/insurance/events?new=1", cta: g.eventCta });
-    if (topic === "period" && !s.openMonth) tips.push({ tone: "info", text: g.noPeriod, href: "/settings/periods", cta: g.periodCta });
-    if (topic === "validators" && s.validators === 0) tips.push({ tone: "info", text: g.noValidator, href: "/members/positions", cta: g.validatorCta });
-    if (topic === "validators" && s.validators === 1) tips.push({ tone: "info", text: g.oneValidator, href: "/members/positions", cta: g.validatorCta });
-    if (topic === "fund" && !s.fund) tips.push({ tone: "info", text: g.noFund, href: "/settings/fund", cta: g.fundCta });
+    if (topic === "members" && s.members === 0) add("info", g.noMember, "/members/new", g.memberCta);
+    if (topic === "members" && s.members === 1) add("info", g.oneMember, "/members/new", g.memberCta);
+    if (topic === "ceiling" && s.ceiling === 0) add("warn", g.ceilingUnset, "/insurance/ceiling?new=1", g.ceilingCta);
+    if (topic === "events" && s.events === 0) add("info", g.noEvent, "/insurance/events?new=1", g.eventCta);
+    if (topic === "validators" && s.validators === 0) add("info", g.noValidator, "/members/positions", g.validatorCta);
+    if (topic === "validators" && s.validators === 1) add("info", g.oneValidator, "/members/positions", g.validatorCta);
+    if (topic === "fund" && !s.fund) add("info", g.noFund, "/settings/fund", g.fundCta);
   }
-  // Sur l'écran même qui règle le point, le lien ne mènerait nulle part.
-  return tips.map((t) => (t.href === here ? { tone: t.tone, text: t.text } : t));
+  return tips;
 }

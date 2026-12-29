@@ -22,6 +22,8 @@ export function MemberWizard({
   d,
   currentMonth,
   minMonth,
+  initialMonth,
+  from,
   ceiling,
   required,
   suggestedFund,
@@ -29,6 +31,9 @@ export function MemberWizard({
   d: Dict;
   currentMonth: string;
   minMonth: string;
+  initialMonth: string;
+  /** Écran où revenir après l'enregistrement (R79) ; sinon, la fiche du membre. */
+  from?: string;
   /** Plafond en vigueur ; 0 : jamais défini (R74). */
   ceiling: number;
   /** Valeur assurable par mois d'entrée, pour l'avertissement (R75). */
@@ -38,7 +43,7 @@ export function MemberWizard({
 }) {
   const steps: Step[] = ["identity", "insurance", ...(suggestedFund !== null ? (["fund"] as const) : []), "review"];
   const [step, setStep] = useState<Step>("identity");
-  const [v, setV] = useState({ firstName: "", lastName: "", phone: "", email: "", joinedMonth: currentMonth, opening: "", openingFund: "" });
+  const [v, setV] = useState({ firstName: "", lastName: "", phone: "", email: "", joinedMonth: initialMonth, opening: "", openingFund: "" });
   const [errors, setErrors] = useState<Partial<Record<IdentityKey, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [checking, startCheck] = useTransition();
@@ -125,7 +130,7 @@ export function MemberWizard({
         {step === "insurance" && (
           <div className="flex flex-col gap-4">
             {ceiling === 0 ? (
-              <Guide d={d} tips={[{ tone: "warn", text: d.guide.ceilingUnset, href: "/insurance/ceiling?new=1", cta: d.guide.ceilingCta }]} />
+              <Guide d={d} tips={[{ tone: "warn", text: d.guide.ceilingUnset }]} />
             ) : (
               <div className="rounded-xl bg-primary-soft px-4 py-3">
                 <div className="font-bold text-primary-strong">{fmt(d.wizard.requiredValue, { m: monthLabel(d, v.joinedMonth), a: money(d, need) })}</div>
@@ -150,6 +155,7 @@ export function MemberWizard({
             {Object.entries({ ...v, opening: String(opening), openingFund: String(parse(v.openingFund)) }).map(([k, value]) => (
               <input key={k} type="hidden" name={k} value={value} />
             ))}
+            {from && <input type="hidden" name="from" value={from} />}
             <p className="-mt-2 text-sm text-mute">{d.wizard.reviewHint}</p>
             <dl className="grid gap-x-8 gap-y-4 rounded-xl border border-line p-4 sm:grid-cols-2">
               <Item label={d.wizard.firstName} value={v.firstName} />

@@ -27,7 +27,7 @@ export default async function FundPage() {
     return (
       <>
         <PageHeader title={d.fund.title} subtitle={d.fund.subtitle} />
-        <Guide d={d} tips={setupTips(d, setup, ["fund"])} className="mb-5" />
+        <Guide d={d} tips={setupTips(d, setup, ["fund"], "/members/fund")} className="mb-5" />
         <EmptyState
           icon={<PiggyBank className="h-6 w-6" />}
           title={d.fund.notCreated}

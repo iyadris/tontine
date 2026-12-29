@@ -47,7 +47,7 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
           </ButtonLink>
         }
       />
-      <Guide d={d} tips={setupTips(d, setup, ["members", "events", "validators"])} className="mb-5" />
+      <Guide d={d} tips={setupTips(d, setup, ["members", "events", "validators"], "/insurance/aids")} className="mb-5" />
       <div>
 
         {aids.length === 0 ? (

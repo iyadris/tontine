@@ -16,7 +16,7 @@ export default async function HomePage() {
   const api = await insurance();
   const [settings, setup, dashboard] = await Promise.all([api.association.get(), api.association.setup(), api.reports.dashboard()]);
   // R73 : les premiers pas, dans l'ordre où on les fait ; chacun disparaît une fois réglé.
-  const tips = setupTips(d, setup, ["members", "ceiling", "events", "period", "validators"]);
+  const tips = setupTips(d, setup, ["members", "ceiling", "events", "validators"], "/");
   const todo = [
         { href: "/insurance/aids", label: d.nav.aids, n: dashboard.pendingCount + dashboard.validatedCount, icon: <HandCoins className="h-4 w-4" /> },
         { href: "/insurance/withdrawals", label: d.nav.withdrawals, n: dashboard.openWithdrawals, icon: <Wallet className="h-4 w-4" /> },
@@ -29,14 +29,8 @@ export default async function HomePage() {
         <p className="text-sm font-semibold text-primary">{settings.name || d.header.unnamed}</p>
         <h1 className="mt-1 text-[30px] font-extrabold leading-tight tracking-tight sm:text-[38px]">{d.home.hello}</h1>
         <p className="mt-1 text-mute">{d.home.subtitle}</p>
+        <Guide d={d} tips={tips} className="mt-4" />
       </header>
-
-      {tips.length > 0 && (
-        <section className="mb-8">
-          <h2 className="mb-3 text-[17px] font-bold">{d.home.firstSteps}</h2>
-          <Guide d={d} tips={tips} />
-        </section>
-      )}
 
       <div className="grid gap-5 md:grid-cols-3">
         <ModuleCard

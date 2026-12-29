@@ -45,7 +45,7 @@ export default async function WithdrawalsPage({ searchParams }: { searchParams: 
           </ButtonLink>
         }
       />
-      <Guide d={d} tips={setupTips(d, setup, ["validators"])} className="mb-5" />
+      <Guide d={d} tips={setupTips(d, setup, ["validators"], "/insurance/withdrawals")} className="mb-5" />
       <div>
 
         <div className="flex min-w-0 flex-col gap-4">
