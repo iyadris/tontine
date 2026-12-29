@@ -78,6 +78,10 @@ describe("MigrationIT", () => {
     expect((await apis.members.list()).find((m) => m.id === "m1")!.balance).toBe(25_000);
     expect((await apis.members.list()).find((m) => m.id === "m2")!.balance).toBe(4_000);
     expect((await apis.members.list()).find((m) => m.name === "Clarisse Mbarga")!.fundBalance).toBe(1_000);
+    // R90 à R93 : nouvelles colonnes et nouveau type de mouvement sur une ancienne base.
+    expect((await apis.members.list()).every((m) => m.diaspora === false)).toBe(true);
+    expect((await apis.config.get()).currentPenalty).toBe(0);
+    expect(String((await client.execute("SELECT sql FROM sqlite_master WHERE name = 'insurance_movement'")).rows[0]!.sql)).toContain("PENALTY");
     client.close();
   });
 });

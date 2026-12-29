@@ -4,10 +4,12 @@ import {
   aidsInProgress,
   assurableTimeline,
   assurableValueAt,
+  attendanceState,
   ceilingAt,
   fundBalance,
   insuranceBalance,
   isAssurable,
+  signedInsurance,
 } from "../../domain/rules";
 import type {
   AssociationSummary,
@@ -81,6 +83,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
           validatedCount: d.aids.filter((a) => a.status === "VALIDATED").length,
           openWithdrawals: d.withdrawals.filter((w) => w.status === "PENDING" || w.status === "VALIDATED").length,
           pendingChanges: d.changes.filter((q) => q.status === "PENDING").length,
+          attendanceToConfirm: d.aids.filter((a) => attendanceState(a, today(ctx)) === "OPEN").length,
           fundTotal: fundBalance(d.fund),
           insuranceTotal: insuranceBalance(d.ins),
           monthContributions: ofType(d.ins, "CONTRIBUTION", month),
@@ -115,6 +118,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
           contributions12: sumOf(d.ins.filter((m) => m.type === "CONTRIBUTION" && inWindow(m.month)), (m) => m.amount),
           deductions12: sumOf(d.ins.filter((m) => m.type === "DEDUCTION" && inWindow(m.month)), (m) => m.amount),
           withdrawals12: sumOf(d.ins.filter((m) => m.type === "WITHDRAWAL" && inWindow(m.month)), (m) => m.amount),
+          penalties12: sumOf(d.ins.filter((m) => m.type === "PENALTY" && inWindow(m.month)), (m) => m.amount),
           netBalance: sumOf(balances, (b) => b),
           negativeMembers: balances.filter((b) => b < 0).length,
           byStatus,
@@ -150,6 +154,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
             fromFund: ofType(ins, "FROM_FUND", m),
             deductions: ofType(ins, "DEDUCTION", m),
             withdrawals: ofType(ins, "WITHDRAWAL", m),
+            penalties: ofType(ins, "PENALTY", m),
             balanceEnd,
             assurableValue: value,
             assurable: isAssurable(balanceEnd, value),
@@ -199,7 +204,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
                   month,
                   insurance: ofType(ins, "CONTRIBUTION", month) + ofType(ins, "FROM_FUND", month) + ofType(ins, "OPENING", month),
                   fund: fundIn(fund, month),
-                  deductions: ofType(ins, "DEDUCTION", month) + ofType(ins, "WITHDRAWAL", month),
+                  deductions: ofType(ins, "DEDUCTION", month) + ofType(ins, "WITHDRAWAL", month) + ofType(ins, "PENALTY", month),
                   balance,
                   assurable: isAssurable(balance, value),
                   member: month >= member.joinedMonth,
@@ -222,7 +227,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
               at: m.at,
               kind: m.type as JournalKind,
               memberName: name.get(m.memberId) ?? "?",
-              amount: m.type === "DEDUCTION" || m.type === "WITHDRAWAL" ? -m.amount : m.amount,
+              amount: signedInsurance(m),
               note: m.note,
             })),
           ...d.fund
@@ -244,8 +249,10 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
               note: label.get(a.eventId) ?? null,
             })),
         ].sort((a, b) => b.at.localeCompare(a.at));
-        const totals = { OPENING: 0, CONTRIBUTION: 0, DEDUCTION: 0, FROM_FUND: 0, WITHDRAWAL: 0, FUND_OPENING: 0, FUND_IN: 0, FUND_OUT: 0, AID_PAID: 0 };
-        for (const e of entries) totals[e.kind] += Math.abs(e.amount);
+        const totals = { OPENING: 0, CONTRIBUTION: 0, DEDUCTION: 0, FROM_FUND: 0, WITHDRAWAL: 0, PENALTY: 0, FUND_OPENING: 0, FUND_IN: 0, FUND_OUT: 0, AID_PAID: 0 };
+        // Un correctif (signe inverse) diminue le total de son type.
+        for (const e of entries) totals[e.kind] += e.amount;
+        for (const k of Object.keys(totals) as JournalKind[]) totals[k] = Math.abs(totals[k]);
         const corrections = (await r.corrections.list({ month })).map((c) => ({ ...c, memberName: name.get(c.memberId) ?? "?" })).sort((a, b) => b.at.localeCompare(a.at));
         return { month, entries, totals, assurableValue: assurableValueAt(d.ceilings, d.aids, month), corrections };
       }),

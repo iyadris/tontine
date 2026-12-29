@@ -30,7 +30,7 @@ async function main() {
 
   clock.at(start, 1);
   await apis.association.rename("Mutuelle des Amis");
-  await apis.config.setCeiling({ effectiveMonth: start, amount: 60_000 });
+  await apis.config.setCeiling({ effectiveMonth: start, amount: 60_000, transport: 4_000, penalty: 1_000 });
   await apis.config.setupFund({ suggestedMonthly: 2_000 });
   // R81 : postes usuels ; Trésorier et Commissaire aux comptes valident.
   await apis.positions.installDefaults();
@@ -72,9 +72,12 @@ async function main() {
   });
   const id = (name: string) => members.find((m) => m.name.startsWith(name))!.id;
 
+  // R93 : Joseph vit à l'étranger, il sera proposé absent.
+  await apis.members.update(id("Joseph"), { firstName: "Joseph", lastName: "Kamga", phone: people[3][1], email: "joseph@exemple.cm", diaspora: true });
+
   const death = await apis.events.create({ label: "Décès d'un parent", amount: 120_000, delayMonths: 4, activeFrom: null, fixedShare: null });
   const birth = await apis.events.create({ label: "Naissance", amount: 0, delayMonths: 1, activeFrom: null, fixedShare: 2_500 });
-  await apis.events.create({ label: "Mariage", amount: 60_000, delayMonths: 2, activeFrom: null, fixedShare: null });
+  await apis.events.create({ label: "Mariage", amount: 0, delayMonths: 2, activeFrom: null, fixedShare: 7_500 });
 
   // R57 : le premier mois s'ouvre ; ceux qui sont sous le plafond restent à compléter (R75).
   await apis.periods.open(start);
@@ -105,6 +108,8 @@ async function main() {
       const a = await apis.aids.create({ eventId: death.id, memberId: id("Ibrahim"), eventDate: `${month}-17` });
       await apis.aids.validate(a.id, id("Clarisse"));
       await apis.aids.pay(a.id);
+      // R92 : deux absents sanctionnés.
+      await apis.aids.recordAttendance(a.id, { absentIds: [id("Joseph"), id("Sandrine")], validatorId: id("Clarisse") });
       await apis.config.setCeiling({ effectiveMonth: addMonths(month, 1), amount: 70_000 });
     }
   }
@@ -123,9 +128,9 @@ async function main() {
   const eric = (await apis.members.list()).find((m) => m.name.startsWith("Éric"))!;
   if (eric.excess > 0) await apis.withdrawals.create({ memberId: eric.id, amount: Math.min(eric.excess, 5_000), note: "Frais de scolarité" });
 
-  // R35 : le montant du mariage passe à 75 000 le mois prochain, en attente de validation.
+  // R35 : la part du mariage passe à 10 000 le mois prochain, en attente de validation.
   const wedding = (await apis.events.list()).find((e) => e.label === "Mariage")!;
-  await apis.changes.create({ eventId: wedding.id, effectiveMonth: addMonths(now, 1), amount: 75_000, delayMonths: 2, fixedShare: null, reason: "Voté en assemblée générale" });
+  await apis.changes.create({ eventId: wedding.id, effectiveMonth: addMonths(now, 1), amount: 0, delayMonths: 2, fixedShare: 10_000, reason: "Voté en assemblée générale" });
 
   client.close();
   console.log(`Seed terminé sur ${url} : ${members.length} membres, ${months.length} mois d'historique.`);

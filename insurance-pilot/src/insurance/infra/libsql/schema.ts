@@ -5,7 +5,7 @@ export const insuranceMovementTable = (name: string) => `CREATE TABLE IF NOT EXI
     member_id TEXT NOT NULL REFERENCES member(id),
     month TEXT NOT NULL,
     at TEXT NOT NULL,
-    type TEXT NOT NULL CHECK (type IN ('OPENING','CONTRIBUTION','DEDUCTION','FROM_FUND','WITHDRAWAL')),
+    type TEXT NOT NULL CHECK (type IN ('OPENING','CONTRIBUTION','DEDUCTION','FROM_FUND','WITHDRAWAL','PENALTY')),
     amount INTEGER NOT NULL CHECK (amount <> 0),
     aid_id TEXT REFERENCES aid_request(id),
     fund_movement_id TEXT,
@@ -43,6 +43,7 @@ export const SCHEMA: string[] = [
     email TEXT,
     phone TEXT,
     status TEXT NOT NULL CHECK (status IN ('ACTIVE','INACTIVE')),
+    diaspora INTEGER NOT NULL DEFAULT 0,
     joined_month TEXT NOT NULL,
     created_at TEXT NOT NULL
   )`,
@@ -65,6 +66,8 @@ export const SCHEMA: string[] = [
     id TEXT PRIMARY KEY,
     effective_month TEXT NOT NULL UNIQUE,
     amount INTEGER NOT NULL,
+    transport INTEGER NOT NULL DEFAULT 0,
+    penalty INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS insurable_event (
@@ -75,6 +78,8 @@ export const SCHEMA: string[] = [
     active_from TEXT,
     status TEXT NOT NULL CHECK (status IN ('ACTIVE','INACTIVE')),
     fixed_share INTEGER,
+    transport INTEGER,
+    penalty INTEGER,
     created_at TEXT NOT NULL
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS insurable_event_label ON insurable_event (lower(label))`,
@@ -85,6 +90,8 @@ export const SCHEMA: string[] = [
     amount INTEGER NOT NULL,
     delay_months INTEGER NOT NULL,
     fixed_share INTEGER,
+    transport INTEGER,
+    penalty INTEGER,
     change_request_id TEXT,
     created_at TEXT NOT NULL,
     UNIQUE (event_id, effective_month)
@@ -96,6 +103,8 @@ export const SCHEMA: string[] = [
     amount INTEGER NOT NULL,
     delay_months INTEGER NOT NULL,
     fixed_share INTEGER,
+    transport INTEGER,
+    penalty INTEGER,
     reason TEXT,
     status TEXT NOT NULL CHECK (status IN ('PENDING','APPLIED','REJECTED')),
     created_at TEXT NOT NULL,
@@ -112,6 +121,8 @@ export const SCHEMA: string[] = [
     member_id TEXT NOT NULL REFERENCES member(id),
     event_date TEXT NOT NULL,
     delay_months INTEGER,
+    transport INTEGER,
+    penalty INTEGER,
     status TEXT NOT NULL CHECK (status IN ('PENDING','VALIDATED','PAID','REJECTED')),
     balance_at_submission INTEGER NOT NULL,
     validator_id TEXT REFERENCES member(id),
@@ -126,6 +137,10 @@ export const SCHEMA: string[] = [
     payout_end_month TEXT,
     payout_paid_at TEXT,
     payout_fixed_share INTEGER,
+    payout_transport INTEGER,
+    payout_penalty INTEGER,
+    attendance_by_id TEXT REFERENCES member(id),
+    attendance_at TEXT,
     created_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS withdrawal (

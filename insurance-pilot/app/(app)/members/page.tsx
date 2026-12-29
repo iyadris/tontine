@@ -99,6 +99,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5 font-semibold">
                           {m.name}
+                          {m.diaspora && <Badge>{d.members.diaspora}</Badge>}
                           {m.positions.map((p) => (
                             <Badge key={p.id} tone="primary">
                               {p.label}

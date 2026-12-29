@@ -2,7 +2,9 @@
 
 import { Save } from "lucide-react";
 import { useState } from "react";
+import type { CeilingVersion } from "@/insurance/domain/model";
 import { addMonths } from "@/insurance/domain/month";
+import { ceilingVersionAt } from "@/insurance/domain/rules";
 import type { Dict } from "@/i18n";
 import { fmt, money, monthLabel } from "@/i18n/format";
 import { cn, Field, Input } from "@/ui";
@@ -15,7 +17,7 @@ export interface CeilingFormProps {
   currentMonth: string;
   currentCeiling: number;
   /** Versions existantes du plafond (R5). */
-  versions: { effectiveMonth: string; amount: number }[];
+  versions: CeilingVersion[];
   /** Plafond et valeur assurable des 12 mois à partir du mois courant. */
   timeline: { month: string; ceiling: number; value: number }[];
   /** Aides encore dans leur délai : leur part baisse la valeur assurable jusqu'à leur fin (R1, R6). */
@@ -31,6 +33,9 @@ const toInt = (v: string) => Number(v.replace(/\D/g, "")) || 0;
 export function CeilingForm({ d, action, successHref, currentMonth, currentCeiling, versions, timeline, inProgress }: CeilingFormProps) {
   const [amount, setAmount] = useState(currentCeiling ? String(currentCeiling) : "");
   const [month, setMonth] = useState(currentMonth);
+  // R91 : tant qu'on n'y touche pas, ce sont les montants en vigueur au mois choisi.
+  const [extras, setExtras] = useState<{ transport?: string; penalty?: string }>({});
+  const inForce = ceilingVersionAt(versions, month);
   const x = toInt(amount);
 
   // Le nouveau plafond vaut à partir de `month`, jusqu'à la prochaine version déjà prévue.
@@ -48,6 +53,16 @@ export function CeilingForm({ d, action, successHref, currentMonth, currentCeili
       <Field label={d.ceiling.from} hint={d.ceiling.fromHint}>
         <Input id="effectiveMonth" name="effectiveMonth" type="month" min={currentMonth} value={month} onChange={(e) => setMonth(e.target.value)} required />
       </Field>
+
+      <fieldset className="flex flex-col gap-3 rounded-xl border border-line p-3">
+        <legend className="px-1 text-sm font-bold">{d.extras.title}</legend>
+        <p className="text-xs text-mute">{d.extras.hint}</p>
+        {(["transport", "penalty"] as const).map((k) => (
+          <Field key={k} label={d.extras[k]} hint={k === "transport" ? d.extras.transportHint : d.extras.penaltyHint}>
+            <AmountInput id={`ceiling-${k}`} name={k} value={extras[k] ?? String(inForce?.[k] ?? 0)} onChange={(e) => setExtras((v) => ({ ...v, [k]: e.target.value }))} />
+          </Field>
+        ))}
+      </fieldset>
 
       <div>
         <h3 className="mb-2 text-sm font-bold">{d.ceiling.inProgress}</h3>

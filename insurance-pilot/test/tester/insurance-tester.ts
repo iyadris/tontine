@@ -31,6 +31,8 @@ export interface EventSpec {
   delay: number;
   fixedShare?: number | null;
   activeFrom?: string | null;
+  transport?: number | null;
+  penalty?: number | null;
 }
 
 /**
@@ -72,8 +74,8 @@ export abstract class InsuranceTester {
   }
 
   // ----- Configuration -----
-  async ceiling(effectiveMonth: Month, amount: number) {
-    await this.apis.config.setCeiling({ effectiveMonth, amount });
+  async ceiling(effectiveMonth: Month, amount: number, extras: { transport?: number; penalty?: number } = {}) {
+    await this.apis.config.setCeiling({ effectiveMonth, amount, ...extras });
   }
 
   async fund(suggestedMonthly: number) {
@@ -105,7 +107,7 @@ export abstract class InsuranceTester {
 
   async member(
     name: string,
-    opts: { opening?: number; post?: string; openingFund?: number; joinedMonth?: Month; phone?: string | null; email?: string | null } = {},
+    opts: { opening?: number; diaspora?: boolean; post?: string; openingFund?: number; joinedMonth?: Month; phone?: string | null; email?: string | null } = {},
   ) {
     const m = await this.apis.members.register({
       ...InsuranceTester.split(name),
@@ -114,6 +116,7 @@ export abstract class InsuranceTester {
       joinedMonth: opts.joinedMonth ?? "2026-01",
       openingInsurance: opts.opening ?? 0,
       openingFund: opts.openingFund,
+      diaspora: opts.diaspora,
       positionId: opts.post ? this.postId(opts.post) : null,
     });
     this.names.set(m.name, m.id);
@@ -134,12 +137,13 @@ export abstract class InsuranceTester {
     for (const n of names) await this.member(n, { opening });
   }
 
-  async updateMember(name: string, patch: { name?: string; phone?: string | null; email?: string | null }) {
+  async updateMember(name: string, patch: { name?: string; phone?: string | null; email?: string | null; diaspora?: boolean }) {
     const current = (await this.apis.members.list()).find((m) => m.id === this.id(name))!;
     await this.apis.members.update(this.id(name), {
       ...InsuranceTester.split(patch.name ?? current.name),
       phone: patch.phone === undefined ? current.phone : patch.phone,
       email: patch.email === undefined ? current.email : patch.email,
+      diaspora: patch.diaspora,
     });
     if (patch.name) this.names.set(patch.name, this.id(name));
   }
@@ -225,6 +229,8 @@ export abstract class InsuranceTester {
       delayMonths: spec.delay,
       activeFrom: spec.activeFrom ?? null,
       fixedShare: spec.fixedShare ?? null,
+      transport: spec.transport,
+      penalty: spec.penalty,
     });
     this.labels.set(label, e.id);
     return e.id;
@@ -241,7 +247,7 @@ export abstract class InsuranceTester {
   }
 
   /** R35 : demande de modification des conditions, à partir d'un mois. */
-  async requestChange(label: string, effectiveMonth: Month, patch: Partial<Pick<EventSpec, "amount" | "delay" | "fixedShare">>, reason: string | null = null) {
+  async requestChange(label: string, effectiveMonth: Month, patch: Partial<Pick<EventSpec, "amount" | "delay" | "fixedShare" | "transport" | "penalty">>, reason: string | null = null) {
     const current = (await this.apis.events.list()).find((e) => e.id === this.eventId(label))!;
     const q = await this.apis.changes.create({
       eventId: current.id,
@@ -249,6 +255,8 @@ export abstract class InsuranceTester {
       amount: patch.amount ?? current.amount,
       delayMonths: patch.delay ?? current.delayMonths,
       fixedShare: patch.fixedShare === undefined ? current.fixedShare : patch.fixedShare,
+      transport: patch.transport === undefined ? current.transport : patch.transport,
+      penalty: patch.penalty === undefined ? current.penalty : patch.penalty,
       reason,
     });
     return q.id;
@@ -263,7 +271,7 @@ export abstract class InsuranceTester {
   }
 
   /** Demande + application en une fois. */
-  async changeEvent(label: string, effectiveMonth: Month, patch: Partial<Pick<EventSpec, "amount" | "delay" | "fixedShare">>, validator: string) {
+  async changeEvent(label: string, effectiveMonth: Month, patch: Partial<Pick<EventSpec, "amount" | "delay" | "fixedShare" | "transport" | "penalty">>, validator: string) {
     const id = await this.requestChange(label, effectiveMonth, patch);
     await this.applyChange(id, validator);
     return id;
@@ -345,13 +353,14 @@ export abstract class InsuranceTester {
   }
 
   // ----- Demandes d'aide -----
-  async requestAid(label: string, beneficiary: string, eventDate = this.isoToday(), delay?: { months: number; confirmed: boolean }) {
+  async requestAid(label: string, beneficiary: string, eventDate = this.isoToday(), delay?: { months: number; confirmed: boolean }, extras: { transport?: number; penalty?: number } = {}) {
     const aid = await this.apis.aids.create({
       eventId: this.eventId(label),
       memberId: this.id(beneficiary),
       eventDate,
       delayMonths: delay?.months,
       delayChangeConfirmed: delay?.confirmed,
+      ...extras,
     });
     return aid.id;
   }
@@ -366,6 +375,20 @@ export abstract class InsuranceTester {
 
   async payAid(aidId: Id) {
     await this.apis.aids.pay(aidId);
+  }
+
+  // ----- Absents (R92, R93) -----
+  /** Noms proposés absents (ou confirmés, une fois le pointage fait). */
+  async proposedAbsents(aidId: Id) {
+    return (await this.apis.aids.attendance(aidId)).rows.filter((r) => r.absent).map((r) => r.name);
+  }
+
+  async attendanceNames(aidId: Id) {
+    return (await this.apis.aids.attendance(aidId)).rows.map((r) => r.name);
+  }
+
+  async confirmAbsents(aidId: Id, names: string[], validator: string) {
+    await this.apis.aids.recordAttendance(aidId, { absentIds: names.map((n) => this.id(n)), validatorId: this.id(validator) });
   }
 
   /** R41 : aide en cours reprise d'avant l'application. */
@@ -384,8 +407,8 @@ export abstract class InsuranceTester {
   }
 
   /** Demande + validation + encaissement en une fois (pour préparer un GIVEN). */
-  async paidAid(label: string, beneficiary: string, validator: string) {
-    const id = await this.requestAid(label, beneficiary);
+  async paidAid(label: string, beneficiary: string, validator: string, eventDate?: string) {
+    const id = await this.requestAid(label, beneficiary, eventDate);
     await this.validateAid(id, validator);
     await this.payAid(id);
     return id;

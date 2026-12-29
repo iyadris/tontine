@@ -20,6 +20,7 @@ interface NewMember {
   joinedMonth: Month;
   openingInsurance: number;
   openingFund?: number;
+  diaspora?: boolean;
 }
 
 /**
@@ -33,7 +34,7 @@ async function createMember(ctx: WorkflowContext, r: Repositories, input: NewMem
   assertUnique(input.identity, await r.members.list());
   if ((input.openingFund ?? 0) > 0 && !(await r.fund.get())) fail("FUND_NOT_CREATED");
   const at = nowIso(ctx);
-  const member: Member = { id: ctx.ids.next(), ...input.identity, status: "ACTIVE", joinedMonth: input.joinedMonth, createdAt: at };
+  const member: Member = { id: ctx.ids.next(), ...input.identity, status: "ACTIVE", diaspora: input.diaspora ?? false, joinedMonth: input.joinedMonth, createdAt: at };
   await r.members.save(member);
   if (input.openingInsurance > 0)
     await r.insuranceMovements.add([
@@ -66,7 +67,7 @@ export function memberWorkflow(ctx: WorkflowContext): MemberApi {
     register: (input) =>
       ctx.uow.write(async (r) => {
         checkMonth(ctx, input.joinedMonth);
-        const member = await createMember(ctx, r, { identity: identityOf(input), joinedMonth: input.joinedMonth, openingInsurance: input.openingInsurance, openingFund: input.openingFund });
+        const member = await createMember(ctx, r, { identity: identityOf(input), joinedMonth: input.joinedMonth, openingInsurance: input.openingInsurance, openingFund: input.openingFund, diaspora: input.diaspora });
         // R86 : même transaction, donc jamais de membre créé sans le poste choisi.
         if (input.positionId) await assignPosition(ctx, r, { positionId: input.positionId, memberId: member.id, startDate: `${input.joinedMonth}-01` });
         return member;
@@ -97,7 +98,7 @@ export function memberWorkflow(ctx: WorkflowContext): MemberApi {
         const m = await mustGet(r.members.get(id), "member", id);
         const identity = identityOf(input);
         assertUnique(identity, await r.members.list(), id);
-        const updated = { ...m, ...identity };
+        const updated = { ...m, ...identity, diaspora: input.diaspora ?? m.diaspora };
         await r.members.save(updated);
         return updated;
       }),
@@ -145,6 +146,7 @@ async function deletionPreview(r: Repositories, id: string): Promise<DeletionPre
   const actedFor = (x: { memberId: string; validatorId: string | null; rejectedById: string | null }) => x.memberId !== id && (x.validatorId === id || x.rejectedById === id);
   const validated =
     aids.some(actedFor) ||
+    aids.some((a) => a.attendance?.validatorId === id) ||
     withdrawals.some(actedFor) ||
     changes.some((q) => q.validatorId === id || q.rejectedById === id) ||
     periods.some((p) => p.byId === id) ||

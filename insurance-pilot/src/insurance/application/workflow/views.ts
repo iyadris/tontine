@@ -1,9 +1,13 @@
 import type { AidRequest, FundMovement, InsuranceMovement, Member, OpeningWaiver, Position, PositionAssignment, Withdrawal } from "../../domain/model";
 import type { Month } from "../../domain/month";
 import {
+  activePenalties,
   assurableValueAt,
+  attendanceFrom,
+  attendanceState,
   ceilingAt,
   excessOf,
+  extrasFor,
   fundBalance,
   insuranceBalance,
   isAssurable,
@@ -81,26 +85,43 @@ export async function loadMemberViews(r: Repositories, month: Month, today: stri
 }
 
 export async function loadAidViews(r: Repositories, month: Month, today: string, aids?: AidRequest[]): Promise<AidView[]> {
-  const [list, events, terms, members] = await Promise.all([
+  const [list, events, terms, members, ceilings, movements] = await Promise.all([
     aids ?? r.aids.list(),
     r.events.list(),
     r.eventTerms.list(),
     loadMemberViews(r, month, today),
+    r.ceilings.list(),
+    r.insuranceMovements.list(),
   ]);
   const eventById = new Map(events.map((e) => [e.id, e]));
   const memberById = new Map(members.map((m) => [m.id, m]));
   return list
     .map((a) => {
       const event = eventById.get(a.eventId);
+      const eventMonth = a.eventDate.slice(0, 7);
+      const planned = event ? termsAt(event, terms, eventMonth) : null;
+      const usual = planned ? extrasFor(planned, ceilings, eventMonth) : { transport: 0, penalty: 0 };
+      // Une fois encaissée, la photo fait foi (R14).
+      const due = a.payout ?? (planned ? extrasFor(planned, ceilings, eventMonth, a) : usual);
+      const fixed = a.payout ? a.payout.fixedShare : planned?.fixedShare != null;
       return {
         ...a,
         eventLabel: event?.label ?? "?",
         // R38 : délai prévu par les conditions en vigueur au mois de l'événement.
-        plannedDelayMonths: event ? termsAt(event, terms, a.eventDate.slice(0, 7)).delayMonths : a.delayMonths,
+        plannedDelayMonths: planned?.delayMonths ?? a.delayMonths,
         memberName: memberById.get(a.memberId)?.name ?? "?",
         validatorName: a.validatorId ? memberById.get(a.validatorId)?.name ?? "?" : null,
         rejectedByName: a.rejectedById ? memberById.get(a.rejectedById)?.name ?? "?" : null,
         beneficiaryAssurableNow: memberById.get(a.memberId)?.assurable ?? false,
+        aidAmount: fixed ? null : a.payout ? a.payout.paidAmount - a.payout.transport : planned?.amount ?? 0,
+        transportDue: due.transport,
+        penaltyDue: due.penalty,
+        plannedTransport: usual.transport,
+        plannedPenalty: usual.penalty,
+        attendanceState: attendanceState(a, today),
+        attendanceFrom: attendanceFrom(a),
+        attendanceByName: a.attendance ? memberById.get(a.attendance.validatorId)?.name ?? "?" : null,
+        absents: activePenalties(a.id, movements).map((m) => memberById.get(m.memberId)?.name ?? "?").sort((x, y) => x.localeCompare(y)),
       };
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));

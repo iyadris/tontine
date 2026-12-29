@@ -22,9 +22,12 @@ import type {
 } from "../../domain/model";
 import type { Month } from "../../domain/month";
 import type { IdentityConflict } from "../../domain/identity";
-import type { PeriodState } from "../../domain/rules";
+import type { AttendanceState, PeriodState } from "../../domain/rules";
 
 export type { IdentityConflict };
+
+/** Conditions saisies : transport et sanction absents = montants de l'association (R91). */
+export type EventTermsInput = Omit<EventTerms, "transport" | "penalty"> & Partial<Pick<EventTerms, "transport" | "penalty">>;
 
 /** Ports entrants : ce que l'interface (BFF) a le droit de demander. */
 
@@ -34,6 +37,9 @@ export interface ConfigView {
   currentMonth: Month;
   ceilings: CeilingVersion[];
   currentCeiling: Amount;
+  /** R91 : montants de l'association ce mois-ci. */
+  currentTransport: Amount;
+  currentPenalty: Amount;
   assurableValue: Amount;
   fund: CashFund | null;
 }
@@ -43,6 +49,9 @@ export interface EventView extends InsurableEvent {
   usableToday: boolean;
   /** Montant versé si la part est fixe, avec les membres actifs d'aujourd'hui (R8). */
   fixedPayoutPreview: Amount | null;
+  /** R91 : transport et sanction appliqués ce mois-ci, tous niveaux compris. */
+  transportDue: Amount;
+  penaltyDue: Amount;
   /** Versions à venir (mois d'effet futur). */
   upcoming: (EventTerms & { effectiveMonth: Month })[];
   /** Historique complet : origine puis versions. */
@@ -157,6 +166,29 @@ export interface AidView extends AidRequest {
   rejectedByName: string | null;
   /** Le bénéficiaire est-il assurable maintenant ? (pour valider) */
   beneficiaryAssurableNow: boolean;
+  /** Montant de l'aide seule ; null en part fixe (R90). */
+  aidAmount: Amount | null;
+  /** R91 : montants retenus pour cette demande, et ceux qui étaient prévus sans elle. */
+  transportDue: Amount;
+  penaltyDue: Amount;
+  plannedTransport: Amount;
+  plannedPenalty: Amount;
+  /** R92 */
+  attendanceState: AttendanceState;
+  attendanceFrom: string;
+  attendanceByName: string | null;
+  absents: string[];
+}
+
+/** R92, R93 : la feuille des absents d'une aide encaissée. */
+export interface AttendanceSheet {
+  aidId: Id;
+  eventLabel: string;
+  beneficiaryName: string;
+  eventDate: string;
+  penalty: Amount;
+  /** Membres qui ont payé leur part, sauf le bénéficiaire. */
+  rows: { memberId: Id; name: string; diaspora: boolean; absent: boolean }[];
 }
 
 export interface TimelinePoint {
@@ -186,6 +218,8 @@ export interface DashboardView {
   validatedCount: number;
   openWithdrawals: number;
   pendingChanges: number;
+  /** R92 : aides dont les absents sont à confirmer. */
+  attendanceToConfirm: number;
   fundTotal: Amount;
   insuranceTotal: Amount;
   monthContributions: Amount;
@@ -205,6 +239,7 @@ export interface AssociationSummary {
   contributions12: Amount;
   deductions12: Amount;
   withdrawals12: Amount;
+  penalties12: Amount;
   /** Somme de tous les soldes, négatifs compris. */
   netBalance: Amount;
   negativeMembers: number;
@@ -222,6 +257,7 @@ export interface MemberMonthLine {
   fromFund: Amount;
   deductions: Amount;
   withdrawals: Amount;
+  penalties: Amount;
   balanceEnd: Amount;
   assurableValue: Amount;
   assurable: boolean;
@@ -266,6 +302,7 @@ export type JournalKind =
   | "DEDUCTION"
   | "FROM_FUND"
   | "WITHDRAWAL"
+  | "PENALTY"
   | "FUND_OPENING"
   | "FUND_IN"
   | "FUND_OUT"
@@ -316,6 +353,8 @@ export interface IdentityFields {
 }
 
 export interface RegisterMemberInput extends IdentityFields {
+  /** R93 ; non par défaut. */
+  diaspora?: boolean;
   joinedMonth: Month;
   openingInsurance: Amount;
   openingFund?: Amount;
@@ -323,12 +362,9 @@ export interface RegisterMemberInput extends IdentityFields {
   positionId?: Id | null;
 }
 
-export interface EventInput {
+export interface EventInput extends EventTermsInput {
   label: string;
-  amount: Amount;
-  delayMonths: number;
   activeFrom: Month | null;
-  fixedShare: Amount | null;
 }
 
 /** R39 : une ligne de reprise. */
@@ -372,7 +408,8 @@ export interface MonthEntry {
 
 export interface InsuranceConfigApi {
   get(): Promise<ConfigView>;
-  setCeiling(input: { effectiveMonth: Month; amount: Amount }): Promise<CeilingVersion>;
+  /** Transport et sanction absents = on garde ceux en vigueur (R91). */
+  setCeiling(input: { effectiveMonth: Month; amount: Amount; transport?: Amount; penalty?: Amount }): Promise<CeilingVersion>;
   setupFund(input: { suggestedMonthly: Amount }): Promise<CashFund>;
 }
 
@@ -387,7 +424,7 @@ export interface InsurableEventApi {
 /** R35 à R37 */
 export interface EventChangeApi {
   list(): Promise<ChangeRequestView[]>;
-  create(input: EventTerms & { eventId: Id; effectiveMonth: Month; reason: string | null }): Promise<EventChangeRequest>;
+  create(input: EventTermsInput & { eventId: Id; effectiveMonth: Month; reason: string | null }): Promise<EventChangeRequest>;
   apply(id: Id, validatorId: Id): Promise<EventChangeRequest>;
   reject(id: Id, input: { rejectedById: Id; reason: string }): Promise<EventChangeRequest>;
 }
@@ -399,7 +436,7 @@ export interface MemberApi {
   /** R49 à R53 */
   register(input: RegisterMemberInput): Promise<Member>;
   importMembers(input: { month: Month; rows: ImportRow[] }): Promise<Member[]>;
-  update(id: Id, input: IdentityFields): Promise<Member>;
+  update(id: Id, input: IdentityFields & { diaspora?: boolean }): Promise<Member>;
   setStatus(id: Id, status: MemberStatus): Promise<Member>;
   /** R71 : ce que la suppression définitive emporterait, et ce qui l'empêche. */
   deletionPreview(id: Id): Promise<DeletionPreview>;
@@ -464,11 +501,15 @@ export interface AidRequestApi {
    * `delayMonths` absent = délai prévu par l'événement. Un autre délai exige
    * `delayChangeConfirmed` (R11b).
    */
-  create(input: { eventId: Id; memberId: Id; eventDate: string; delayMonths?: number; delayChangeConfirmed?: boolean }): Promise<AidRequest>;
+  create(input: { eventId: Id; memberId: Id; eventDate: string; delayMonths?: number; delayChangeConfirmed?: boolean; transport?: Amount | null; penalty?: Amount | null }): Promise<AidRequest>;
   validate(id: Id, validatorId: Id): Promise<AidRequest>;
   reject(id: Id, input: { rejectedById: Id; reason: string }): Promise<AidRequest>;
   previewPayout(id: Id): Promise<Payout>;
   pay(id: Id): Promise<AidRequest>;
+  /** R92 : qui proposer absent, ou qui l'a été. */
+  attendance(id: Id): Promise<AttendanceSheet>;
+  /** R92 : la liste complète des absents ; la refaire corrige la précédente. */
+  recordAttendance(id: Id, input: { absentIds: Id[]; validatorId: Id }): Promise<AidRequest>;
   /** R41 */
   importInProgress(input: ImportedAidInput): Promise<AidRequest>;
 }

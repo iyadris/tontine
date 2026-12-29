@@ -49,7 +49,7 @@ export function MemberWizard({
 }) {
   const steps: Step[] = ["identity", "insurance", ...(suggestedFund !== null ? (["fund"] as const) : []), "review"];
   const [step, setStep] = useState<Step>("identity");
-  const [v, setV] = useState({ firstName: "", lastName: "", phone: "", email: "", joinedMonth: initialMonth, positionId: defaultPositionId ?? "", opening: "", openingFund: "" });
+  const [v, setV] = useState({ firstName: "", lastName: "", phone: "", email: "", joinedMonth: initialMonth, positionId: defaultPositionId ?? "", opening: "", openingFund: "", diaspora: "" });
   const [errors, setErrors] = useState<Partial<Record<IdentityKey, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [checking, startCheck] = useTransition();
@@ -144,6 +144,13 @@ export function MemberWizard({
                 </Select>
               </Field>
             )}
+            <label className="flex min-h-11 items-start gap-3 sm:col-span-2">
+              <input id="diaspora" type="checkbox" checked={v.diaspora === "1"} onChange={(e) => setV((x) => ({ ...x, diaspora: e.target.checked ? "1" : "" }))} className="mt-0.5 h-5 w-5 flex-none accent-[var(--p)]" />
+              <span>
+                <span className="block text-sm font-semibold">{d.members.diasporaLabel}</span>
+                <span className="block text-xs text-mute">{d.members.diasporaHint}</span>
+              </span>
+            </label>
           </div>
         )}
 
@@ -184,6 +191,7 @@ export function MemberWizard({
               <Item label={d.wizard.email} value={v.email || "—"} />
               <Item label={d.wizard.joinedMonth} value={monthLabel(d, v.joinedMonth)} />
               <Item label={d.wizard.position} value={position?.label ?? "—"} />
+              <Item label={d.members.diaspora} value={v.diaspora ? d.common.yes : d.common.no} />
               <Item label={d.wizard.opening} value={money(d, opening)} />
               {suggestedFund !== null ? <Item label={d.wizard.fundOpening} value={money(d, parse(v.openingFund))} /> : <Item label={d.wizard.steps.fund} value={d.wizard.fundSkipped} />}
             </dl>

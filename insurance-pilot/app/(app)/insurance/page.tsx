@@ -34,6 +34,9 @@ export default async function DashboardPage() {
         }
       />
       <Guide d={d} tips={setupTips(d, setup, ["ceiling", "members", "events", "validators"], "/insurance")} className="mb-5" />
+      {v.attendanceToConfirm > 0 && (
+        <Guide d={d} tips={[{ tone: "warn", text: fmt(d.attendance.todo, { n: v.attendanceToConfirm }), href: "/insurance/aids?tab=PAID", cta: d.attendance.cta }]} className="mb-5" />
+      )}
 
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

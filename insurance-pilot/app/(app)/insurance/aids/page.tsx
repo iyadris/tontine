@@ -1,4 +1,4 @@
-import { Banknote, HandCoins, History, Inbox, Plus } from "lucide-react";
+import { Banknote, CalendarClock, HandCoins, History, Inbox, Pencil, Plus, UserX } from "lucide-react";
 import { addMonths, isoDateOf } from "@/insurance/domain/month";
 import type { AidView } from "@/insurance/application/api";
 import type { Payout } from "@/insurance/domain/model";
@@ -9,7 +9,8 @@ import { ActionForm, SubmitButton } from "@/ui/client";
 import { Badge, ButtonLink, Card, CardTitle, EmptyState, PageHeader, pickTab, SlideOver, StatusTabs } from "@/ui";
 import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom, type Validator } from "@/ui/validators";
-import { payAid, rejectAid, validateAid } from "@app/actions";
+import { payAid, recordAttendance, rejectAid, validateAid } from "@app/actions";
+import { AttendancePicker } from "./attendance-picker";
 import { CreateAidForm } from "./create-aid-form";
 import { AssurableValue } from "@/ui/assurable-value";
 import { Guide } from "@/ui/guide";
@@ -20,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 const columns = ["PENDING", "VALIDATED", "PAID", "REJECTED"] as const;
 
-export default async function AidsPage({ searchParams }: { searchParams: Promise<{ tab?: string; new?: string }> }) {
+export default async function AidsPage({ searchParams }: { searchParams: Promise<{ tab?: string; new?: string; absents?: string }> }) {
   const sp = await searchParams;
   const tab = pickTab(sp.tab, columns);
   const d = await getDict();
@@ -29,6 +30,10 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
   const [aids, events, members, config] = await Promise.all([api.aids.list(), api.events.list(), api.members.list(), api.config.get()]);
   const active = members.filter((m) => m.status === "ACTIVE");
   const usable = events.filter((e) => e.status === "ACTIVE");
+  // R92 : la liste des absents d'une aide, si elle est ouverte ou déjà faite.
+  const toConfirm = aids.filter((a) => a.attendanceState === "OPEN").length;
+  const marked = aids.find((a) => a.id === sp.absents && (a.attendanceState === "OPEN" || a.attendanceState === "DONE"));
+  const sheet = marked && (await api.aids.attendance(marked.id));
   const previews = new Map<string, Payout | undefined>(
     await Promise.all(
       aids
@@ -51,6 +56,9 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
       />
       <AssurableValue d={d} config={config} />
       <Guide d={d} tips={setupTips(d, setup, ["members", "events", ...(tab === "PENDING" && aids.some((a) => a.status === "PENDING") ? [] : (["validators"] as const))], "/insurance/aids")} className="mb-5" />
+      {toConfirm > 0 && tab !== "PAID" && (
+        <Guide d={d} tips={[{ tone: "warn", text: fmt(d.attendance.todo, { n: toConfirm }), href: "/insurance/aids?tab=PAID", cta: d.attendance.cta }]} className="mb-5" />
+      )}
       <div>
 
         {aids.length === 0 ? (
@@ -92,10 +100,32 @@ export default async function AidsPage({ searchParams }: { searchParams: Promise
               successHref="/insurance/aids?tab=PENDING"
               d={d}
               today={isoDateOf(new Date())}
-              events={usable.map((e) => ({ id: e.id, label: e.label, amountLabel: money(d, e.fixedPayoutPreview ?? e.amount), delayMonths: e.delayMonths }))}
+              events={usable.map((e) => ({ id: e.id, label: e.label, amountLabel: money(d, e.fixedPayoutPreview ?? e.amount), history: e.history }))}
+              ceilings={config.ceilings}
               members={active.map((m) => ({ id: m.id, label: m.assurable ? m.name : `${m.name} · ${d.members.notAssurable}` }))}
             />
           )}
+        </SlideOver>
+      )}
+      {marked && sheet && (
+        <SlideOver
+          title={d.attendance.title}
+          subtitle={fmt(d.attendance.subtitle, { e: sheet.eventLabel, b: sheet.beneficiaryName, d: dateLabel(d, sheet.eventDate) })}
+          closeHref="/insurance/aids?tab=PAID"
+          closeLabel={d.lists.close}
+        >
+          {marked.attendanceState === "DONE" && <Guide d={d} tips={[{ tone: "info", text: d.attendance.correctHint }]} className="mb-4" />}
+          <ValidatorForm
+            d={d}
+            action={recordAttendance}
+            id={marked.id}
+            validators={validatorsFrom(active).filter((v) => v.id !== marked.memberId)}
+            confirmPrefix={d.attendance.confirm}
+            submitLabel={d.attendance.submit}
+            successHref="/insurance/aids?tab=PAID"
+          >
+            <AttendancePicker d={d} penalty={sheet.penalty} rows={sheet.rows} />
+          </ValidatorForm>
         </SlideOver>
       )}
     </>
@@ -126,6 +156,17 @@ function AidCard({ d, aid, validators, preview }: { d: Dict; aid: AidView; valid
           ? fmt(d.aids.delayRevised, { chosen: aid.delayMonths, planned: aid.plannedDelayMonths })
           : fmt(d.aids.delayLine, { n: aid.delayMonths })}
       </div>
+
+      {aid.aidAmount !== null && aid.origin === "REQUEST" && (
+        <div className="tabular mt-2 rounded-lg bg-primary-soft/50 px-3 py-2 text-xs">
+          <div className={aid.transportDue !== aid.plannedTransport && aid.status !== "PAID" ? "font-semibold text-warn" : "font-semibold"}>
+            {fmt(d.extras.breakdown, { a: money(d, aid.aidAmount), t: money(d, aid.transportDue), s: money(d, aid.aidAmount + aid.transportDue) })}
+          </div>
+          <div className={aid.penaltyDue !== aid.plannedPenalty && aid.status !== "PAID" ? "font-semibold text-warn" : "text-mute"}>
+            {d.extras.penalty} : {money(d, aid.penaltyDue)}
+          </div>
+        </div>
+      )}
 
       {aid.status === "PENDING" && (
         <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
@@ -180,6 +221,31 @@ function AidCard({ d, aid, validators, preview }: { d: Dict; aid: AidView; valid
             </span>
           )}
         </p>
+      )}
+
+      {aid.attendanceState === "SOON" && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-mute">
+          <CalendarClock className="h-3.5 w-3.5" />
+          {fmt(d.attendance.soon, { d: dateLabel(d, aid.attendanceFrom) })}
+        </p>
+      )}
+      {aid.attendanceState === "OPEN" && (
+        <ButtonLink href={`/insurance/aids?tab=PAID&absents=${aid.id}`} scroll={false} variant="soft" className="mt-3 w-full">
+          <UserX className="h-4 w-4" />
+          {d.attendance.open}
+        </ButtonLink>
+      )}
+      {aid.attendanceState === "DONE" && (
+        <div className="mt-2 flex items-start justify-between gap-2 text-xs">
+          <div>
+            <div>{aid.absents.length === 0 ? d.attendance.doneNone : fmt(d.attendance.done, { n: aid.absents.length, p: money(d, aid.penaltyDue), names: aid.absents.join(", ") })}</div>
+            <div className="text-mute">{fmt(d.attendance.by, { name: aid.attendanceByName ?? "?" })}</div>
+          </div>
+          <ButtonLink href={`/insurance/aids?tab=PAID&absents=${aid.id}`} scroll={false} variant="ghost" className="-my-1 min-h-9 px-2 text-xs">
+            <Pencil className="h-3.5 w-3.5" />
+            {d.attendance.correct}
+          </ButtonLink>
+        </div>
       )}
 
       {aid.status === "REJECTED" && (

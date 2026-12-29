@@ -7,7 +7,7 @@ import { DomainError } from "@/insurance/domain/errors";
 import type { EventStatus, Ledger, MemberStatus } from "@/insurance/domain/model";
 import type { HistoryRow, ImportRow } from "@/insurance/application/api";
 import { getDict, type Dict } from "@/i18n";
-import { fmt, money, monthLabel } from "@/i18n/format";
+import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { createSessionToken, passwordMatches, SESSION_COOKIE, SESSION_MAX_AGE } from "@/server/session";
 import type { ActionResult } from "@/ui/client";
@@ -20,6 +20,8 @@ const int = (fd: FormData, k: string) => {
   const raw = str(fd, k).replace(/[\s\u00a0\u202f]/g, "");
   return raw === "" ? 0 : Number(raw);
 };
+/** Champ laissé vide : null, pour reprendre le montant prévu (R91). */
+const intOrNull = (fd: FormData, k: string) => (str(fd, k) === "" ? null : int(fd, k));
 const ok = (message: string): ActionResult => ({ ok: true, message, at: Date.now() });
 
 /** Message traduit d'une erreur métier : montants formatés, noms de champs traduits. */
@@ -29,6 +31,7 @@ function errorMessage(d: Dict, error: DomainError): string {
       if (typeof v === "number") return [k, money(d, v)];
       if (k === "field") return [k, (d.fields as Record<string, string>)[v] ?? v];
       if (k === "month" && /^\d{4}-\d{2}$/.test(String(v))) return [k, monthLabel(d, String(v))];
+      if (k === "date") return [k, dateLabel(d, String(v))];
       return [k, v];
     }),
   );
@@ -89,6 +92,7 @@ const identityFrom = (fd: FormData) => ({
   lastName: str(fd, "lastName"),
   phone: str(fd, "phone") || null,
   email: str(fd, "email") || null,
+  diaspora: fd.get("diaspora") === "1",
 });
 
 export type IdentityCheck = { fields: Partial<Record<"firstName" | "lastName" | "phone" | "email", string>>; error: string | null };
@@ -207,7 +211,12 @@ export async function transferFund(_: ActionResult, fd: FormData) {
 
 export async function setCeiling(_: ActionResult, fd: FormData) {
   return run(async () => {
-    await (await insurance()).config.setCeiling({ effectiveMonth: str(fd, "effectiveMonth"), amount: int(fd, "amount") });
+    await (await insurance()).config.setCeiling({
+      effectiveMonth: str(fd, "effectiveMonth"),
+      amount: int(fd, "amount"),
+      transport: int(fd, "transport"),
+      penalty: int(fd, "penalty"),
+    });
     return (await getDict()).common.saved;
   });
 }
@@ -227,6 +236,8 @@ const eventInput = (fd: FormData) => ({
   delayMonths: int(fd, "delayMonths"),
   activeFrom: str(fd, "activeFrom") || null,
   fixedShare: fd.get("useFixed") ? int(fd, "fixedShare") : null,
+  transport: fd.get("useFixed") ? null : intOrNull(fd, "transport"),
+  penalty: fd.get("useFixed") ? null : intOrNull(fd, "penalty"),
 });
 
 export async function createEvent(_: ActionResult, fd: FormData) {
@@ -254,6 +265,8 @@ export async function createChange(_: ActionResult, fd: FormData) {
       amount: terms.amount,
       delayMonths: terms.delayMonths,
       fixedShare: terms.fixedShare,
+      transport: terms.transport,
+      penalty: terms.penalty,
       reason: str(fd, "reason") || null,
     });
     return (await getDict()).common.saved;
@@ -424,6 +437,8 @@ export async function createAid(_: ActionResult, fd: FormData) {
       eventDate: str(fd, "eventDate"),
       delayMonths: str(fd, "delayMonths") === "" ? undefined : Number(str(fd, "delayMonths")),
       delayChangeConfirmed: fd.get("delayChangeConfirmed") === "1",
+      transport: intOrNull(fd, "transport"),
+      penalty: intOrNull(fd, "penalty"),
     });
     return (await getDict()).common.saved;
   });
@@ -448,5 +463,14 @@ export async function payAid(_: ActionResult, fd: FormData) {
   return run(async () => {
     await (await insurance()).aids.pay(str(fd, "id"));
     return (await getDict()).common.saved;
+  });
+}
+
+/** R92 : la liste complète des absents ; la refaire corrige la précédente. */
+export async function recordAttendance(_: ActionResult, fd: FormData) {
+  if (!fd.get("confirm")) return { ok: false, message: (await getDict()).aids.confirmRequired, at: Date.now() };
+  return run(async () => {
+    await (await insurance()).aids.recordAttendance(str(fd, "id"), { absentIds: fd.getAll("absentId").map(String), validatorId: str(fd, "validatorId") });
+    return (await getDict()).attendance.saved;
   });
 }

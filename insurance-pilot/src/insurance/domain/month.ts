@@ -16,6 +16,12 @@ export function isoDateOf(date: Date): string {
   return `${monthOf(date)}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+/** La veille d'une date `YYYY-MM-DD`. */
+export function previousDay(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number) as [number, number, number];
+  return isoDateOf(new Date(y, m - 1, d - 1, 12));
+}
+
 export function monthOfIsoDate(isoDate: string): Month {
   return isoDate.slice(0, 7);
 }

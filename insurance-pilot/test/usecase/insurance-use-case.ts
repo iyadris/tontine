@@ -1051,5 +1051,150 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       expect((await tester.deletionPreview("Paul Tchoua")).blockedBy).toBe("VALIDATED_FOR_OTHERS");
       await tester.expectError("MEMBER_DELETE_BLOCKED", () => tester.deleteMember("Amina Ndiaye", "Clarisse Mbarga"));
     });
+
+    // ---------- Transport, sanctions et absents (R90 à R93) ----------
+
+    const team = ["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga", "Joseph Kamga"];
+    /** Quatre membres, un trésorier, et les montants de l'association : transport 15k, sanction 25k. */
+    const givenAssociation = async () => {
+      await tester.ceiling("2026-01", 500_000, { transport: 15_000, penalty: 25_000 });
+      await tester.members(team, 500_000);
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
+    };
+
+    it("INS-62 le transport s'ajoute à l'aide et tous les membres le remboursent (R90)", async () => {
+      // GIVEN une aide de 600 000 et un transport de 15 000 fixé par l'association
+      await givenAssociation();
+      await tester.event("Aide parent", { amount: 600_000, delay: 6 });
+
+      // WHEN
+      const aid = await tester.paidAid("Aide parent", "Amina Ndiaye", "Paul Tchoua");
+
+      // THEN 615 000 versés, part = 615 000 ÷ 4 arrondie au franc supérieur, qui baisse la valeur assurable
+      (await tester.result())
+        .payout(aid, { share: 153_750, paid: 615_000, activeMembers: 4 })
+        .balanceOf("Amina Ndiaye", 346_250)
+        .balanceOf("Joseph Kamga", 346_250)
+        .assurableValueIs(346_250);
+    });
+
+    it("INS-63 un événement à part fixe n'a ni transport ni sanction (R90)", async () => {
+      await givenAssociation();
+      await tester.event("Naissance", { amount: 0, delay: 1, fixedShare: 5_000, transport: 9_000, penalty: 9_000 });
+      const aid = await tester.paidAid("Naissance", "Amina Ndiaye", "Paul Tchoua");
+      (await tester.result()).payout(aid, { share: 5_000, paid: 20_000, activeMembers: 4 }).aidExtras(aid, { transport: 0, penalty: 0 }).attendance(aid, "NONE");
+      await tester.expectError("ATTENDANCE_NOT_APPLICABLE", () => tester.confirmAbsents(aid, ["Joseph Kamga"], "Paul Tchoua"));
+    });
+
+    it("INS-64 le montant le plus précis l'emporte : demande, puis événement, puis association (R91)", async () => {
+      await givenAssociation();
+      await tester.event("Aide parent", { amount: 600_000, delay: 6 });
+      await tester.event("Décès", { amount: 400_000, delay: 6, penalty: 40_000 });
+
+      const usual = await tester.requestAid("Aide parent", "Amina Ndiaye");
+      const byEvent = await tester.requestAid("Décès", "Amina Ndiaye");
+      const byRequest = await tester.requestAid("Décès", "Amina Ndiaye", undefined, undefined, { transport: 0, penalty: 10_000 });
+
+      (await tester.result())
+        .aidExtras(usual, { transport: 15_000, penalty: 25_000 })
+        .aidExtras(byEvent, { transport: 15_000, penalty: 40_000 })
+        .aidExtras(byRequest, { transport: 0, penalty: 10_000 });
+    });
+
+    it("INS-65 les montants de l'association changent à partir d'un mois ; ceux d'un événement aussi, par demande de modification (R91)", async () => {
+      // GIVEN
+      await givenAssociation();
+      await tester.event("Aide parent", { amount: 600_000, delay: 6 });
+      await tester.event("Décès", { amount: 400_000, delay: 6, penalty: 40_000 });
+
+      // WHEN l'association passe à 20k et 30k en mars, et la sanction de « Décès » à 50k en février
+      await tester.ceiling("2026-03", 500_000, { transport: 20_000, penalty: 30_000 });
+      await tester.changeEvent("Décès", "2026-02", { penalty: 50_000 }, "Paul Tchoua");
+
+      // THEN chaque aide suit le mois de son événement
+      const jan = await tester.requestAid("Aide parent", "Amina Ndiaye", "2026-01-31");
+      const mar = await tester.requestAid("Aide parent", "Amina Ndiaye", "2026-03-01");
+      const deathJan = await tester.requestAid("Décès", "Amina Ndiaye", "2026-01-31");
+      const deathFeb = await tester.requestAid("Décès", "Amina Ndiaye", "2026-02-07");
+      (await tester.result())
+        .aidExtras(jan, { transport: 15_000, penalty: 25_000 })
+        .aidExtras(mar, { transport: 20_000, penalty: 30_000 })
+        .aidExtras(deathJan, { transport: 15_000, penalty: 40_000 })
+        .aidExtras(deathFeb, { transport: 15_000, penalty: 50_000 });
+
+      // AND réévaluer le plafond seul garde les montants en vigueur
+      await tester.ceiling("2026-04", 600_000);
+      const apr = await tester.requestAid("Aide parent", "Amina Ndiaye", "2026-04-04");
+      (await tester.result()).aidExtras(apr, { transport: 20_000, penalty: 30_000 });
+    });
+
+    it("INS-66 les absents se confirment à partir de la veille ; la sanction sort de leur compte et reste à l'association (R92)", async () => {
+      // GIVEN une aide encaissée le jeudi 15, pour un événement le samedi 17
+      await givenAssociation();
+      await tester.event("Aide parent", { amount: 600_000, delay: 6 });
+      const aid = await tester.paidAid("Aide parent", "Amina Ndiaye", "Paul Tchoua", "2026-01-17");
+      (await tester.result()).attendance(aid, "SOON");
+      await tester.expectError("ATTENDANCE_TOO_EARLY", () => tester.confirmAbsents(aid, ["Joseph Kamga"], "Paul Tchoua"));
+
+      // WHEN le vendredi 16, le trésorier confirme un absent ; le bénéficiaire n'est jamais dans la liste
+      tester.today("2026-01-16");
+      (await tester.result()).attendance(aid, "OPEN");
+      expect(await tester.attendanceNames(aid)).toEqual(["Clarisse Mbarga", "Joseph Kamga", "Paul Tchoua"]);
+      await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.confirmAbsents(aid, ["Joseph Kamga"], "Clarisse Mbarga"));
+      await tester.confirmAbsents(aid, ["Joseph Kamga"], "Paul Tchoua");
+
+      // THEN seul Joseph paie 25 000 de plus ; l'aide versée, les parts et la valeur assurable ne bougent pas
+      (await tester.result())
+        .attendance(aid, "DONE", ["Joseph Kamga"])
+        .payout(aid, { share: 153_750, paid: 615_000, activeMembers: 4 })
+        .balanceOf("Joseph Kamga", 321_250)
+        .balanceOf("Clarisse Mbarga", 346_250)
+        .assurableValueIs(346_250)
+        .memberMonth("Joseph Kamga", "2026-01", { deductions: 153_750, penalties: 25_000, balanceEnd: 321_250 })
+        .report({ penalties12: 25_000 })
+        .journalTotal("PENALTY", 25_000);
+    });
+
+    it("INS-67 un membre de la diaspora est proposé absent, sauf indication contraire (R93)", async () => {
+      // GIVEN Clarisse vit à l'étranger, Joseph aussi mais il a prévenu qu'il venait
+      await givenAssociation();
+      await tester.updateMember("Clarisse Mbarga", { diaspora: true });
+      await tester.updateMember("Joseph Kamga", { diaspora: true });
+      await tester.event("Aide parent", { amount: 600_000, delay: 6 });
+      const aid = await tester.paidAid("Aide parent", "Amina Ndiaye", "Paul Tchoua");
+
+      // THEN les deux sont proposés, rien n'est encore retiré
+      expect(await tester.proposedAbsents(aid)).toEqual(["Clarisse Mbarga", "Joseph Kamga"]);
+      (await tester.result()).balanceOf("Clarisse Mbarga", 346_250);
+
+      // WHEN on ne garde que Clarisse
+      await tester.confirmAbsents(aid, ["Clarisse Mbarga"], "Paul Tchoua");
+      (await tester.result()).balanceOf("Clarisse Mbarga", 321_250).balanceOf("Joseph Kamga", 346_250);
+    });
+
+    it("INS-68 refaire la liste des absents corrige par une ligne inverse, sans rien effacer (R92)", async () => {
+      await givenAssociation();
+      await tester.event("Aide parent", { amount: 600_000, delay: 6 });
+      const aid = await tester.paidAid("Aide parent", "Amina Ndiaye", "Paul Tchoua");
+      await tester.confirmAbsents(aid, ["Joseph Kamga"], "Paul Tchoua");
+
+      // WHEN c'était Clarisse, pas Joseph
+      await tester.confirmAbsents(aid, ["Clarisse Mbarga"], "Paul Tchoua");
+      (await tester.result()).attendance(aid, "DONE", ["Clarisse Mbarga"]).balanceOf("Joseph Kamga", 346_250).balanceOf("Clarisse Mbarga", 321_250).report({ penalties12: 25_000 }).journalTotal("PENALTY", 25_000);
+
+      // THEN confirmer deux fois la même liste ne sanctionne pas deux fois, et Joseph peut redevenir absent
+      await tester.confirmAbsents(aid, ["Clarisse Mbarga"], "Paul Tchoua");
+      await tester.confirmAbsents(aid, ["Clarisse Mbarga", "Joseph Kamga"], "Paul Tchoua");
+      (await tester.result()).attendance(aid, "DONE", ["Clarisse Mbarga", "Joseph Kamga"]).balanceOf("Joseph Kamga", 321_250).balanceOf("Clarisse Mbarga", 321_250);
+    });
+
+    it("INS-69 une fois l'aide encaissée, sa sanction ne change plus (R14, R92)", async () => {
+      await givenAssociation();
+      await tester.event("Aide parent", { amount: 600_000, delay: 6 });
+      const aid = await tester.paidAid("Aide parent", "Amina Ndiaye", "Paul Tchoua");
+      await tester.ceiling("2026-01", 500_000, { transport: 50_000, penalty: 90_000 });
+      await tester.confirmAbsents(aid, ["Joseph Kamga"], "Paul Tchoua");
+      (await tester.result()).aidExtras(aid, { transport: 15_000, penalty: 25_000 }).balanceOf("Joseph Kamga", 321_250);
+    });
   });
 }

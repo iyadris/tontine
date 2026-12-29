@@ -15,12 +15,12 @@ import type {
   Position,
   PositionAssignment,
 } from "./model";
-import { addMonths, type Month, monthOfIsoDate } from "./month";
+import { addMonths, type Month, monthOfIsoDate, previousDay } from "./month";
 
 // ---------- Soldes ----------
 
 export const signedInsurance = (m: InsuranceMovement): Amount =>
-  m.type === "DEDUCTION" || m.type === "WITHDRAWAL" ? -m.amount : m.amount;
+  m.type === "DEDUCTION" || m.type === "WITHDRAWAL" || m.type === "PENALTY" ? -m.amount : m.amount;
 
 export const signedFund = (m: FundMovement): Amount => (m.type === "TO_INSURANCE" ? -m.amount : m.amount);
 
@@ -36,14 +36,17 @@ export function fundBalance(movements: FundMovement[], upTo?: Month): Amount {
 
 // ---------- Plafond et valeur assurable (R1 à R6) ----------
 
-/** Plafond en vigueur en `month` : dernière version dont le mois d'effet est ≤ `month`. */
-export function ceilingAt(versions: CeilingVersion[], month: Month): Amount {
+/** Dernière version dont le mois d'effet est ≤ `month`. */
+export function ceilingVersionAt(versions: CeilingVersion[], month: Month): CeilingVersion | undefined {
   let best: CeilingVersion | undefined;
   for (const v of versions) {
     if (v.effectiveMonth <= month && (!best || v.effectiveMonth > best.effectiveMonth)) best = v;
   }
-  return best?.amount ?? 0;
+  return best;
 }
+
+/** Plafond en vigueur en `month` ; 0 s'il n'a jamais été défini (R74). */
+export const ceilingAt = (versions: CeilingVersion[], month: Month): Amount => ceilingVersionAt(versions, month)?.amount ?? 0;
 
 /** Une aide encaissée au mois e avec un délai d compte pour les mois e … e+d−1. */
 export const aidReducesIn = (payout: Payout, month: Month): boolean =>
@@ -104,6 +107,14 @@ export const canValidateOn = (memberId: Id, assignments: PositionAssignment[], p
 export const isEventUsableOn = (event: InsurableEvent, isoDate: string): boolean =>
   event.status === "ACTIVE" && (event.activeFrom === null || monthOfIsoDate(isoDate) >= event.activeFrom);
 
+export const termsOf = (t: EventTerms): EventTerms => ({
+  amount: t.amount,
+  delayMonths: t.delayMonths,
+  fixedShare: t.fixedShare,
+  transport: t.transport,
+  penalty: t.penalty,
+});
+
 /** R37, R38 : conditions en vigueur en `month` (dernière version dont le mois d'effet est ≤ `month`, sinon celles d'origine). */
 export function termsAt(event: InsurableEvent, versions: EventTermsVersion[], month: Month): EventTerms {
   let best: EventTermsVersion | undefined;
@@ -111,11 +122,29 @@ export function termsAt(event: InsurableEvent, versions: EventTermsVersion[], mo
     if (v.eventId === event.id && v.effectiveMonth <= month && (!best || v.effectiveMonth > best.effectiveMonth)) best = v;
   }
   const t = best ?? event;
-  return { amount: t.amount, delayMonths: t.delayMonths, fixedShare: t.fixedShare };
+  return termsOf(t);
 }
 
 export const sameTerms = (a: EventTerms, b: EventTerms): boolean =>
-  a.amount === b.amount && a.delayMonths === b.delayMonths && a.fixedShare === b.fixedShare;
+  a.amount === b.amount && a.delayMonths === b.delayMonths && a.fixedShare === b.fixedShare && a.transport === b.transport && a.penalty === b.penalty;
+
+export interface Extras {
+  transport: Amount;
+  penalty: Amount;
+}
+
+/**
+ * R91 : le plus précis l'emporte : la demande, puis l'événement, puis l'association au mois de l'événement.
+ * R90 : un événement à part fixe n'a ni transport ni sanction.
+ */
+export function extrasFor(terms: EventTerms, versions: CeilingVersion[], month: Month, own?: { transport: Amount | null; penalty: Amount | null }): Extras {
+  if (terms.fixedShare !== null) return { transport: 0, penalty: 0 };
+  const common = ceilingVersionAt(versions, month);
+  return {
+    transport: own?.transport ?? terms.transport ?? common?.transport ?? 0,
+    penalty: own?.penalty ?? terms.penalty ?? common?.penalty ?? 0,
+  };
+}
 
 /** Montant que recevra le bénéficiaire avec une part fixe (R8). */
 export const fixedSharePayout = (share: Amount, activeMembers: number): Amount => share * activeMembers;
@@ -128,13 +157,16 @@ export function computePayout(
   paidMonth: Month,
   paidAt: string,
   delayMonths: number = terms.delayMonths,
+  extras: Extras = { transport: 0, penalty: 0 },
 ): Payout {
   const count = activeMembers.length;
   if (count === 0) fail("NO_ACTIVE_MEMBERS");
   const fixed = terms.fixedShare !== null;
+  // R90 : le transport s'ajoute à l'aide, et tous le remboursent avec elle.
+  const total = terms.amount + extras.transport;
   // Part arrondie au franc supérieur : la somme des parts couvre l'aide.
-  const sharePerMember = fixed ? terms.fixedShare! : Math.ceil(terms.amount / count);
-  const paidAmount = fixed ? fixedSharePayout(terms.fixedShare!, count) : terms.amount;
+  const sharePerMember = fixed ? terms.fixedShare! : Math.ceil(total / count);
+  const paidAmount = fixed ? fixedSharePayout(terms.fixedShare!, count) : total;
   return {
     sharePerMember,
     activeMembers: count,
@@ -143,7 +175,29 @@ export function computePayout(
     endMonth: addMonths(paidMonth, delayMonths),
     paidAt,
     fixedShare: fixed,
+    transport: fixed ? 0 : extras.transport,
+    penalty: fixed ? 0 : extras.penalty,
   };
+}
+
+// ---------- Absents (R92) ----------
+
+/** `NONE` : pas de sanction ; `SOON` : trop tôt ; `OPEN` : à confirmer ; `DONE` : confirmé. */
+export type AttendanceState = "NONE" | "SOON" | "OPEN" | "DONE";
+
+/** Les absents se connaissent la veille de l'événement. */
+export const attendanceFrom = (aid: AidRequest): string => previousDay(aid.eventDate);
+
+export function attendanceState(aid: AidRequest, today: string): AttendanceState {
+  if (!aid.payout || aid.origin === "IMPORTED" || aid.payout.penalty === 0) return "NONE";
+  if (aid.attendance) return "DONE";
+  return today >= attendanceFrom(aid) ? "OPEN" : "SOON";
+}
+
+/** Sanctions d'une aide encore dues (une sanction annulée par un correctif ne compte plus). */
+export function activePenalties(aidId: Id, movements: InsuranceMovement[]): InsuranceMovement[] {
+  const own = movements.filter((m) => m.type === "PENALTY" && m.aidId === aidId);
+  return own.filter((m) => !m.reversesId && remainingOf(m, own) > 0);
 }
 
 /** Les marches de la valeur assurable sur `count` mois à partir de `from`. */

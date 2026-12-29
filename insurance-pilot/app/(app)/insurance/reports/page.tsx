@@ -75,6 +75,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               [d.reports.contrib12, r.contributions12],
               [d.reports.deduct12, r.deductions12],
               [d.reports.withdrawals12, r.withdrawals12],
+              [d.reports.penalties12, r.penalties12],
             ].map(([l, v]) => (
               <div key={l as string}>
                 <div className="text-mute">{l}</div>

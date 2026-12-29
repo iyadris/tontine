@@ -55,6 +55,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-[26px] font-extrabold leading-tight tracking-tight sm:text-[30px]">{m.name}</h1>
             {m.status === "INACTIVE" ? <Badge>{d.common.inactive}</Badge> : <Badge tone="ok">{d.common.active}</Badge>}
+            {m.diaspora && <Badge>{d.members.diaspora}</Badge>}
             {m.positions.map((p) => (
               <Badge key={p.id} tone="primary">
                 {p.label}
@@ -140,7 +141,10 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
                       {l.opening > 0 && <div className="text-xs text-mute">{d.member.opening}</div>}
                       {l.fromFund > 0 && <div className="text-xs text-mute">{d.member.fromFund}</div>}
                     </td>
-                    <td className={`${td} tabular text-right text-bad`}>{dash(l.deductions, "−")}</td>
+                    <td className={`${td} tabular text-right text-bad`}>
+                      {dash(l.deductions + l.penalties, "−")}
+                      {l.penalties > 0 && <div className="text-xs text-mute">{fmt(d.member.penalty, { a: money(d, l.penalties) })}</div>}
+                    </td>
                     <td className={`${td} tabular text-right text-bad`}>{dash(l.withdrawals, "−")}</td>
                     <td className={`${td} tabular text-right font-semibold`}>
                       <span className={l.assurable ? "text-ok" : l.balanceEnd < 0 ? "text-bad" : "text-warn"}>{money(d, l.balanceEnd)}</span>
@@ -300,6 +304,13 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
             <Field label={`${d.wizard.email} (${d.common.optional})`}>
               <Input id="edit-email" name="email" type="email" defaultValue={m.email ?? ""} />
             </Field>
+            <label className="flex min-h-11 items-start gap-3 sm:col-span-2">
+              <input id="edit-diaspora" type="checkbox" name="diaspora" value="1" defaultChecked={m.diaspora} className="mt-0.5 h-5 w-5 flex-none accent-[var(--p)]" />
+              <span>
+                <span className="block text-sm font-semibold">{d.members.diasporaLabel}</span>
+                <span className="block text-xs text-mute">{d.members.diasporaHint}</span>
+              </span>
+            </label>
             <div className="sm:col-span-2">
               <SubmitButton>
                 <Save className="h-4 w-4" />

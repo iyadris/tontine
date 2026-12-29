@@ -2,19 +2,27 @@
 
 import { CalendarClock, Plus } from "lucide-react";
 import { useState } from "react";
+import type { CeilingVersion, EventTerms } from "@/insurance/domain/model";
+import { extrasFor } from "@/insurance/domain/rules";
 import type { Dict } from "@/i18n";
-import { fmt } from "@/i18n/format";
+import { fmt, money } from "@/i18n/format";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Field, Input, Select } from "@/ui";
 import { createAid } from "@app/actions";
+import { amountOr, ExtrasFields } from "@/ui/extras-fields";
 import { Validated } from "@/ui/validated";
 
 interface EventOption {
   id: string;
   label: string;
   amountLabel: string;
-  delayMonths: number;
+  /** Conditions d'origine (mois null) puis versions datées (R38). */
+  history: (EventTerms & { effectiveMonth: string | null })[];
 }
+
+/** Les conditions en vigueur au mois de l'événement. */
+const termsOn = (e: EventOption | undefined, month: string) =>
+  e?.history.filter((h) => h.effectiveMonth === null || h.effectiveMonth <= month).sort((a, b) => (a.effectiveMonth ?? "").localeCompare(b.effectiveMonth ?? "")).at(-1);
 
 /**
  * Nouvelle demande (R11, R11b) : le délai prévu par l'événement est proposé ;
@@ -24,21 +32,31 @@ export function CreateAidForm({
   d,
   events,
   members,
+  ceilings,
   today,
   successHref,
 }: {
   d: Dict;
   events: EventOption[];
   members: { id: string; label: string }[];
+  ceilings: CeilingVersion[];
   today: string;
   successHref?: string;
 }) {
   const [eventId, setEventId] = useState(events[0]?.id ?? "");
   const event = events.find((e) => e.id === eventId);
-  const planned = event?.delayMonths ?? 0;
-  const [delay, setDelay] = useState(String(planned));
+  const [date, setDate] = useState(today);
+  const month = date.slice(0, 7);
+  const terms = termsOn(event, month);
+  const planned = terms?.delayMonths ?? 0;
+  // Null : pas touché, donc le délai prévu, même si la date change.
+  const [ownDelay, setDelay] = useState<string | null>(null);
+  const delay = ownDelay ?? String(planned);
+  const [extras, setExtras] = useState({ transport: "", penalty: "" });
   const [confirmed, setConfirmed] = useState(false);
   const chosen = Number(delay);
+  const plannedExtras = terms ? extrasFor(terms, ceilings, month) : { transport: 0, penalty: 0 };
+  const transport = amountOr(extras.transport, plannedExtras.transport);
   const changed = delay !== "" && Number.isInteger(chosen) && chosen !== planned;
 
   return (
@@ -50,9 +68,9 @@ export function CreateAidForm({
           required
           value={eventId}
           onChange={(e) => {
-            const next = events.find((x) => x.id === e.target.value);
             setEventId(e.target.value);
-            setDelay(String(next?.delayMonths ?? 0));
+            setDelay(null);
+            setExtras({ transport: "", penalty: "" });
             setConfirmed(false);
           }}
         >
@@ -73,8 +91,17 @@ export function CreateAidForm({
         </Select>
       </Field>
       <Field label={d.aids.eventDate}>
-        <Input id="eventDate" name="eventDate" type="date" defaultValue={today} required />
+        <Input id="eventDate" name="eventDate" type="date" value={date} onChange={(e) => (setDate(e.target.value), setConfirmed(false))} required />
       </Field>
+      {terms?.fixedShare === null && (
+        <>
+          <ExtrasFields d={d} prefix="aid" planned={plannedExtras} hint={d.extras.planned} value={extras} onChange={setExtras} />
+          <p className="tabular rounded-xl border border-dashed border-primary/40 px-3 py-2 text-sm font-medium text-primary-strong">
+            <span className="block font-bold">{fmt(d.extras.breakdown, { a: money(d, terms.amount), t: money(d, transport), s: money(d, terms.amount + transport) })}</span>
+            {fmt(d.events.normalPreview, { s: money(d, Math.ceil((terms.amount + transport) / Math.max(members.length, 1))), a: money(d, terms.amount + transport), n: members.length })}
+          </p>
+        </>
+      )}
       <Field label={`${d.events.delay} (${d.common.months})`}>
         <Input
           id="delayMonths"

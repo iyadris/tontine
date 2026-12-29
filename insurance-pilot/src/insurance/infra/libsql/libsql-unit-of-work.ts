@@ -46,10 +46,10 @@ function repositories(db: Executor): Repositories {
       get: (id) => one("SELECT * FROM member WHERE id = ?", RowConverter.member, [id]),
       save: async (m) => {
         await db.execute({
-          sql: `INSERT INTO member (id, name, first_name, last_name, email, phone, status, joined_month, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          sql: `INSERT INTO member (id, name, first_name, last_name, email, phone, status, diaspora, joined_month, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET name = excluded.name, first_name = excluded.first_name, last_name = excluded.last_name,
-                  email = excluded.email, phone = excluded.phone, status = excluded.status`,
-          args: [m.id, m.name, m.firstName, m.lastName, m.email, m.phone, m.status, m.joinedMonth, m.createdAt],
+                  email = excluded.email, phone = excluded.phone, status = excluded.status, diaspora = excluded.diaspora`,
+          args: [m.id, m.name, m.firstName, m.lastName, m.email, m.phone, m.status, m.diaspora ? 1 : 0, m.joinedMonth, m.createdAt],
         });
       },
       purge: async (id) => {
@@ -86,9 +86,9 @@ function repositories(db: Executor): Repositories {
       list: () => all("SELECT * FROM ceiling_version", RowConverter.ceiling),
       save: async (v) => {
         await db.execute({
-          sql: `INSERT INTO ceiling_version (id, effective_month, amount, created_at) VALUES (?, ?, ?, ?)
-                ON CONFLICT(effective_month) DO UPDATE SET amount = excluded.amount, created_at = excluded.created_at`,
-          args: [v.id, v.effectiveMonth, v.amount, v.createdAt],
+          sql: `INSERT INTO ceiling_version (id, effective_month, amount, transport, penalty, created_at) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(effective_month) DO UPDATE SET amount = excluded.amount, transport = excluded.transport, penalty = excluded.penalty, created_at = excluded.created_at`,
+          args: [v.id, v.effectiveMonth, v.amount, v.transport, v.penalty, v.createdAt],
         });
       },
     },
@@ -98,11 +98,11 @@ function repositories(db: Executor): Repositories {
       findByLabel: (label) => one("SELECT * FROM insurable_event WHERE lower(label) = lower(?)", RowConverter.event, [label]),
       save: async (e) => {
         await db.execute({
-          sql: `INSERT INTO insurable_event (id, label, amount, delay_months, active_from, status, fixed_share, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          sql: `INSERT INTO insurable_event (id, label, amount, delay_months, active_from, status, fixed_share, transport, penalty, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET label = excluded.label, amount = excluded.amount, delay_months = excluded.delay_months,
-                  active_from = excluded.active_from, status = excluded.status, fixed_share = excluded.fixed_share`,
-          args: [e.id, e.label, e.amount, e.delayMonths, e.activeFrom, e.status, e.fixedShare, e.createdAt],
+                  active_from = excluded.active_from, status = excluded.status, fixed_share = excluded.fixed_share, transport = excluded.transport, penalty = excluded.penalty`,
+          args: [e.id, e.label, e.amount, e.delayMonths, e.activeFrom, e.status, e.fixedShare, e.transport, e.penalty, e.createdAt],
         });
       },
     },
@@ -110,11 +110,11 @@ function repositories(db: Executor): Repositories {
       list: () => all("SELECT * FROM event_terms", RowConverter.eventTerms),
       save: async (v) => {
         await db.execute({
-          sql: `INSERT INTO event_terms (id, event_id, effective_month, amount, delay_months, fixed_share, change_request_id, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          sql: `INSERT INTO event_terms (id, event_id, effective_month, amount, delay_months, fixed_share, transport, penalty, change_request_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(event_id, effective_month) DO UPDATE SET amount = excluded.amount, delay_months = excluded.delay_months,
-                  fixed_share = excluded.fixed_share, change_request_id = excluded.change_request_id, created_at = excluded.created_at`,
-          args: [v.id, v.eventId, v.effectiveMonth, v.amount, v.delayMonths, v.fixedShare, v.changeRequestId, v.createdAt],
+                  fixed_share = excluded.fixed_share, transport = excluded.transport, penalty = excluded.penalty, change_request_id = excluded.change_request_id, created_at = excluded.created_at`,
+          args: [v.id, v.eventId, v.effectiveMonth, v.amount, v.delayMonths, v.fixedShare, v.transport, v.penalty, v.changeRequestId, v.createdAt],
         });
       },
     },
@@ -123,13 +123,13 @@ function repositories(db: Executor): Repositories {
       get: (id) => one("SELECT * FROM event_change_request WHERE id = ?", RowConverter.changeRequest, [id]),
       save: async (q) => {
         await db.execute({
-          sql: `INSERT INTO event_change_request (id, event_id, effective_month, amount, delay_months, fixed_share, reason, status, created_at,
+          sql: `INSERT INTO event_change_request (id, event_id, effective_month, amount, delay_months, fixed_share, transport, penalty, reason, status, created_at,
                   validator_id, applied_at, rejected_by_id, rejection_reason, rejected_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET status = excluded.status, validator_id = excluded.validator_id, applied_at = excluded.applied_at,
                   rejected_by_id = excluded.rejected_by_id, rejection_reason = excluded.rejection_reason, rejected_at = excluded.rejected_at`,
           args: [
-            q.id, q.eventId, q.effectiveMonth, q.amount, q.delayMonths, q.fixedShare, q.reason, q.status, q.createdAt,
+            q.id, q.eventId, q.effectiveMonth, q.amount, q.delayMonths, q.fixedShare, q.transport, q.penalty, q.reason, q.status, q.createdAt,
             q.validatorId, q.appliedAt, q.rejectedById, q.rejectionReason, q.rejectedAt,
           ],
         });
@@ -174,22 +174,25 @@ function repositories(db: Executor): Repositories {
       save: async (a) => {
         const p = a.payout;
         await db.execute({
-          sql: `INSERT INTO aid_request (id, origin, event_id, member_id, event_date, delay_months, status, balance_at_submission, validator_id, validated_at,
+          sql: `INSERT INTO aid_request (id, origin, event_id, member_id, event_date, delay_months, transport, penalty, status, balance_at_submission, validator_id, validated_at,
                   rejected_by_id, rejection_reason, rejected_at, payout_share, payout_active_members, payout_paid_amount,
-                  payout_paid_month, payout_end_month, payout_paid_at, payout_fixed_share, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  payout_paid_month, payout_end_month, payout_paid_at, payout_fixed_share,
+                  payout_transport, payout_penalty, attendance_by_id, attendance_at, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET status = excluded.status, validator_id = excluded.validator_id,
                   validated_at = excluded.validated_at, rejected_by_id = excluded.rejected_by_id,
                   rejection_reason = excluded.rejection_reason, rejected_at = excluded.rejected_at,
                   payout_share = excluded.payout_share, payout_active_members = excluded.payout_active_members,
                   payout_paid_amount = excluded.payout_paid_amount, payout_paid_month = excluded.payout_paid_month,
                   payout_end_month = excluded.payout_end_month, payout_paid_at = excluded.payout_paid_at,
-                  payout_fixed_share = excluded.payout_fixed_share`,
+                  payout_fixed_share = excluded.payout_fixed_share, payout_transport = excluded.payout_transport,
+                  payout_penalty = excluded.payout_penalty, attendance_by_id = excluded.attendance_by_id, attendance_at = excluded.attendance_at`,
           args: [
-            a.id, a.origin, a.eventId, a.memberId, a.eventDate, a.delayMonths, a.status, a.balanceAtSubmission, a.validatorId, a.validatedAt,
+            a.id, a.origin, a.eventId, a.memberId, a.eventDate, a.delayMonths, a.transport, a.penalty, a.status, a.balanceAtSubmission, a.validatorId, a.validatedAt,
             a.rejectedById, a.rejectionReason, a.rejectedAt, p?.sharePerMember ?? null, p?.activeMembers ?? null,
             p?.paidAmount ?? null, p?.paidMonth ?? null, p?.endMonth ?? null, p?.paidAt ?? null,
-            p ? (p.fixedShare ? 1 : 0) : null, a.createdAt,
+            p ? (p.fixedShare ? 1 : 0) : null, p?.transport ?? null, p?.penalty ?? null,
+            a.attendance?.validatorId ?? null, a.attendance?.at ?? null, a.createdAt,
           ],
         });
       },
@@ -325,10 +328,37 @@ async function openLegacyPeriod(client: Client) {
   });
 }
 
+/** R90 à R93 : colonnes ajoutées aux tables existantes. */
+const ADDED_COLUMNS: Record<string, [name: string, type: string][]> = {
+  member: [["diaspora", "INTEGER NOT NULL DEFAULT 0"]],
+  ceiling_version: [["transport", "INTEGER NOT NULL DEFAULT 0"], ["penalty", "INTEGER NOT NULL DEFAULT 0"]],
+  insurable_event: [["transport", "INTEGER"], ["penalty", "INTEGER"]],
+  event_terms: [["transport", "INTEGER"], ["penalty", "INTEGER"]],
+  event_change_request: [["transport", "INTEGER"], ["penalty", "INTEGER"]],
+  aid_request: [
+    ["transport", "INTEGER"],
+    ["penalty", "INTEGER"],
+    ["payout_transport", "INTEGER"],
+    ["payout_penalty", "INTEGER"],
+    ["attendance_by_id", "TEXT REFERENCES member(id)"],
+    ["attendance_at", "TEXT"],
+  ],
+};
+
+async function addColumns(client: Client) {
+  const tables = Object.entries(ADDED_COLUMNS);
+  const existing = await Promise.all(tables.map(([table]) => columnsOf(client, table)));
+  const statements = tables.flatMap(([table, columns], i) =>
+    columns.filter(([name]) => !existing[i]!.includes(name)).map(([name, type]) => `ALTER TABLE ${table} ADD COLUMN ${name} ${type}`),
+  );
+  if (statements.length) await client.batch(statements, "write");
+}
+
 export async function migrate(client: Client): Promise<void> {
   // Colonnes ajoutées au membre avant le schéma (il pourrait un jour s'en servir dans un index).
   if ((await tableSql(client, "member")) !== "") await splitLegacyNames(client);
   await client.batch(SCHEMA, "write");
+  await addColumns(client);
   // Demandes créées avant le délai par demande : on reprend le délai de leur événement.
   const aidColumns = await columnsOf(client, "aid_request");
   if (!aidColumns.includes("delay_months")) await client.execute("ALTER TABLE aid_request ADD COLUMN delay_months INTEGER");
@@ -337,8 +367,15 @@ export async function migrate(client: Client): Promise<void> {
     "UPDATE aid_request SET delay_months = (SELECT delay_months FROM insurable_event e WHERE e.id = aid_request.event_id) WHERE delay_months IS NULL",
   );
   // Nouveaux types de mouvement (retrait R33, ouverture du fonds R39) et correctifs en ligne négative (R62).
-  if (!(await tableSql(client, "insurance_movement")).includes("reverses_id"))
-    await rebuild(client, "insurance_movement", insuranceMovementTable, INSURANCE_MOVEMENT_INDEX, "id, member_id, month, at, type, amount, aid_id, fund_movement_id, note");
+  const movementSql = await tableSql(client, "insurance_movement");
+  if (!movementSql.includes("PENALTY"))
+    await rebuild(
+      client,
+      "insurance_movement",
+      insuranceMovementTable,
+      INSURANCE_MOVEMENT_INDEX,
+      `id, member_id, month, at, type, amount, aid_id, fund_movement_id, note${movementSql.includes("reverses_id") ? ", reverses_id" : ""}`,
+    );
   if (!(await tableSql(client, "fund_movement")).includes("reverses_id"))
     await rebuild(client, "fund_movement", fundMovementTable, FUND_MOVEMENT_INDEX, "id, member_id, month, at, type, amount, note");
   await convertLegacyRoles(client);

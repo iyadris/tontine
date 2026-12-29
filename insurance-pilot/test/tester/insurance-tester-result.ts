@@ -229,6 +229,20 @@ export class InsuranceTesterResult {
     return this;
   }
 
+  /** R91 : transport et sanction retenus pour une demande. */
+  aidExtras(aidId: Id, expected: { transport: number; penalty: number }) {
+    const a = this.s.aids.find((x) => x.id === aidId);
+    expect({ transport: a?.transportDue, penalty: a?.penaltyDue }).toEqual(expected);
+    return this;
+  }
+
+  /** R92 */
+  attendance(aidId: Id, state: string, absents: string[] = []) {
+    const a = this.s.aids.find((x) => x.id === aidId);
+    expect({ state: a?.attendanceState, absents: a?.absents }).toEqual({ state, absents });
+    return this;
+  }
+
   aidDelay(aidId: Id, chosen: number, planned: number) {
     const a = this.s.aids.find((x) => x.id === aidId);
     expect({ chosen: a?.delayMonths, planned: a?.plannedDelayMonths }).toEqual({ chosen, planned });
@@ -240,7 +254,7 @@ export class InsuranceTesterResult {
     return this;
   }
 
-  report(expected: Partial<Pick<AssociationSummary, "withdrawals12" | "netBalance" | "negativeMembers" | "monthDeductions" | "deductions12" | "paidAmount12" | "paidCount12" | "assurableMembers" | "activeMembers" | "monthContributions" | "assurabilityRate">>) {
+  report(expected: Partial<Pick<AssociationSummary, "withdrawals12" | "penalties12" | "netBalance" | "negativeMembers" | "monthDeductions" | "deductions12" | "paidAmount12" | "paidCount12" | "assurableMembers" | "activeMembers" | "monthContributions" | "assurabilityRate">>) {
     const picked = Object.fromEntries(Object.keys(expected).map((k) => [k, this.s.association[k as keyof AssociationSummary]]));
     expect(picked).toEqual(expected);
     return this;
@@ -251,7 +265,7 @@ export class InsuranceTesterResult {
     return this;
   }
 
-  memberMonth(name: string, month: Month, expected: Partial<{ contributions: number; deductions: number; withdrawals: number; balanceEnd: number; assurable: boolean; fundIn: number; fundBalanceEnd: number; opening: number }>) {
+  memberMonth(name: string, month: Month, expected: Partial<{ contributions: number; deductions: number; withdrawals: number; penalties: number; balanceEnd: number; assurable: boolean; fundIn: number; fundBalanceEnd: number; opening: number }>) {
     const line = this.s.memberSummaries.get(name)?.lines.find((l) => l.month === month);
     expect(line, `${name} ${month}`).toBeDefined();
     const picked = Object.fromEntries(Object.keys(expected).map((k) => [k, line![k as keyof typeof line]]));

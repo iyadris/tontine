@@ -15,6 +15,8 @@ export interface Member {
   phone: string | null;
   email: string | null;
   status: MemberStatus;
+  /** R93 : vit loin ; proposé absent aux événements, sauf indication contraire. */
+  diaspora: boolean;
   joinedMonth: Month;
   createdAt: string;
 }
@@ -55,11 +57,15 @@ export interface PositionAssignment {
   createdAt: string;
 }
 
-/** Une version du plafond d'assurance, en vigueur à partir de `effectiveMonth`. */
+/** Une version du plafond d'assurance, en vigueur à partir de `effectiveMonth`, avec les montants de l'association (R91). */
 export interface CeilingVersion {
   id: Id;
   effectiveMonth: Month;
   amount: Amount;
+  /** Transport des accompagnants, ajouté à chaque aide au bénéficiaire. */
+  transport: Amount;
+  /** Sanction d'un membre absent à un événement. */
+  penalty: Amount;
   createdAt: string;
 }
 
@@ -70,8 +76,11 @@ export interface EventTerms {
   /** Montant de l'aide (mode normal). */
   amount: Amount;
   delayMonths: number;
-  /** Part fixe par membre (R8). Null = mode normal. */
+  /** Part fixe par membre (R8). Null = aide au bénéficiaire (R90). */
   fixedShare: Amount | null;
+  /** Transport et sanction propres à l'événement (R91). Null = montants de l'association. */
+  transport: Amount | null;
+  penalty: Amount | null;
 }
 
 /** Les champs financiers sont les conditions d'origine ; les versions suivantes sont dans EventTermsVersion. */
@@ -122,6 +131,16 @@ export interface Payout {
   endMonth: Month;
   paidAt: string;
   fixedShare: boolean;
+  /** Transport compris dans `paidAmount` (R90). */
+  transport: Amount;
+  /** Sanction due par chaque absent (R92) ; 0 = pas de pointage. */
+  penalty: Amount;
+}
+
+/** R92 : les absents ont été confirmés par un valideur. Les sanctions sont dans le journal assurance. */
+export interface Attendance {
+  validatorId: Id;
+  at: string;
 }
 
 /** `IMPORTED` : aide en cours reprise d'avant l'application, sans déduction (R41). */
@@ -135,6 +154,9 @@ export interface AidRequest {
   eventDate: string;
   /** Délai retenu pour cette aide : celui de l'événement, ou un autre confirmé à la création. */
   delayMonths: number;
+  /** Transport et sanction propres à cette demande (R91). Null = ceux de l'événement. */
+  transport: Amount | null;
+  penalty: Amount | null;
   status: AidStatus;
   balanceAtSubmission: Amount;
   validatorId: Id | null;
@@ -143,10 +165,11 @@ export interface AidRequest {
   rejectionReason: string | null;
   rejectedAt: string | null;
   payout: Payout | null;
+  attendance: Attendance | null;
   createdAt: string;
 }
 
-export type InsuranceMovementType = "OPENING" | "CONTRIBUTION" | "DEDUCTION" | "FROM_FUND" | "WITHDRAWAL";
+export type InsuranceMovementType = "OPENING" | "CONTRIBUTION" | "DEDUCTION" | "FROM_FUND" | "WITHDRAWAL" | "PENALTY";
 
 export interface InsuranceMovement {
   id: Id;

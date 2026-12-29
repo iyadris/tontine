@@ -1,6 +1,6 @@
 import { fail } from "../../domain/errors";
 import type { EventChangeRequest, EventTerms, EventTermsVersion, InsurableEvent } from "../../domain/model";
-import { fixedSharePayout, isEventUsableOn, sameTerms, termsAt } from "../../domain/rules";
+import { extrasFor, fixedSharePayout, isEventUsableOn, sameTerms, termsAt, termsOf } from "../../domain/rules";
 import { InsuranceValidator } from "../../domain/validator";
 import type { ChangeRequestView, EventChangeApi, EventInput, InsurableEventApi } from "../api";
 import type { Repositories } from "../spi";
@@ -11,24 +11,25 @@ async function assertLabelFree(r: Repositories, label: string, selfId?: string) 
   if (other && other.id !== selfId) fail("EVENT_LABEL_TAKEN", { label });
 }
 
-const termsOf = (t: EventTerms): EventTerms => ({ amount: t.amount, delayMonths: t.delayMonths, fixedShare: t.fixedShare });
-
 export function insurableEventWorkflow(ctx: WorkflowContext): InsurableEventApi {
   return {
     list: () =>
       ctx.uow.read(async (r) => {
-        const [events, versions, requests, active] = await Promise.all([r.events.list(), r.eventTerms.list(), r.changeRequests.list(), activeMembers(r)]);
+        const [events, versions, requests, active, ceilings] = await Promise.all([r.events.list(), r.eventTerms.list(), r.changeRequests.list(), activeMembers(r), r.ceilings.list()]);
         const month = currentMonth(ctx);
         return events
           .sort((a, b) => a.label.localeCompare(b.label))
           .map((e) => {
             const current = termsAt(e, versions, month);
+            const extras = extrasFor(current, ceilings, month);
             const own = versions.filter((v) => v.eventId === e.id).sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth));
             return {
               ...e,
               ...current,
               usableToday: isEventUsableOn(e, today(ctx)),
               fixedPayoutPreview: current.fixedShare !== null ? fixedSharePayout(current.fixedShare, active.length) : null,
+              transportDue: extras.transport,
+              penaltyDue: extras.penalty,
               upcoming: own.filter((v) => v.effectiveMonth > month).map((v) => ({ ...termsOf(v), effectiveMonth: v.effectiveMonth })),
               history: [{ ...termsOf(e), effectiveMonth: null }, ...own.map((v) => ({ ...termsOf(v), effectiveMonth: v.effectiveMonth }))],
               pendingChangeId: requests.find((q) => q.eventId === e.id && q.status === "PENDING")?.id ?? null,

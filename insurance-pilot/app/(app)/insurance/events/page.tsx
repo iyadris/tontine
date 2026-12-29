@@ -1,6 +1,5 @@
 import { ArrowRight, CalendarClock, Check, Clock, FilePenLine, Pencil, Plus, ShieldCheck, ShieldOff, TriangleAlert } from "lucide-react";
 import type { ChangeRequestView, EventView } from "@/insurance/application/api";
-import type { EventTerms } from "@/insurance/domain/model";
 import { monthOf } from "@/insurance/domain/month";
 import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
@@ -10,17 +9,13 @@ import { RejectForm, ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom } from "@/ui/validators";
 import { applyChange, createChange, createEvent, rejectChange, setEventStatus, updateEvent } from "@app/actions";
 import { ChangeRequestForm, CreateEventForm, EditEventForm } from "./event-form";
+import { termsText } from "./terms-text";
 import { AssurableValue } from "@/ui/assurable-value";
 import { Guide } from "@/ui/guide";
 import { safeFrom, withParams } from "@/ui/return-to";
 import { setupTips } from "@/ui/setup-tips";
 
 export const dynamic = "force-dynamic";
-
-const termsText = (d: Dict, t: EventTerms) =>
-  t.fixedShare !== null
-    ? fmt(d.changes.fixedLine, { s: money(d, t.fixedShare), n: t.delayMonths })
-    : fmt(d.changes.termsLine, { a: money(d, t.amount), n: t.delayMonths });
 
 type Sp = { view?: string; new?: string; change?: string; edit?: string; handle?: string; from?: string };
 
@@ -142,7 +137,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
 
       {sp.new === "1" && (
         <SlideOver title={d.events.create} subtitle={d.events.termsHint} closeHref={from ?? base} closeLabel={d.lists.close}>
-          <CreateEventForm d={d} action={createEvent} activeMembers={active.length} successHref={withParams(from ?? base, { flash: "event" })} />
+          <CreateEventForm d={d} action={createEvent} activeMembers={active.length} ceilings={config.ceilings} month={config.currentMonth} successHref={withParams(from ?? base, { flash: "event" })} />
         </SlideOver>
       )}
 
@@ -153,9 +148,10 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             d={d}
             action={createChange}
             activeMembers={active.length}
+            ceilings={config.ceilings}
             month={monthOf(new Date())}
             initialEventId={sp.change}
-            events={events.map((e) => ({ id: e.id, label: e.label, amount: e.amount, delayMonths: e.delayMonths, fixedShare: e.fixedShare, pending: e.pendingChangeId !== null }))}
+            events={events.map((e) => ({ id: e.id, label: e.label, amount: e.amount, delayMonths: e.delayMonths, fixedShare: e.fixedShare, transport: e.transport, penalty: e.penalty, pending: e.pendingChangeId !== null }))}
           />
         </SlideOver>
       )}
@@ -269,6 +265,7 @@ function EventRow({
               {money(d, e.fixedShare!)} × {activeMembers} = {money(d, e.fixedPayoutPreview)}
             </div>
           )}
+          {e.fixedShare === null && <div className="tabular text-xs text-mute">{fmt(d.extras.line, { t: money(d, e.transportDue), p: money(d, e.penaltyDue) })}</div>}
           {e.upcoming.map((u) => (
             <div key={u.effectiveMonth} className="text-xs text-warn">
               {d.events.upcoming} · {fmt(d.events.fromMonth, { m: monthLabel(d, u.effectiveMonth) })} : {termsText(d, u)}

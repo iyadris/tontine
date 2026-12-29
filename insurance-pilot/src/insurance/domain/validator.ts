@@ -31,11 +31,22 @@ export const InsuranceValidator = {
   },
 
   /** R7, R8 : en part fixe, le montant versé se calcule à l'encaissement ; seule la part est exigée. */
-  terms(t: EventTerms): EventTerms {
+  terms(t: Omit<EventTerms, "transport" | "penalty"> & Partial<Pick<EventTerms, "transport" | "penalty">>): EventTerms {
     if (t.fixedShare !== null) InsuranceValidator.amount(t.fixedShare, "fixedShare");
     InsuranceValidator.amount(t.amount, "amount", { allowZero: t.fixedShare !== null });
     InsuranceValidator.delay(t.delayMonths);
-    return { amount: t.fixedShare !== null ? 0 : t.amount, delayMonths: t.delayMonths, fixedShare: t.fixedShare };
+    const fixed = t.fixedShare !== null;
+    return { amount: fixed ? 0 : t.amount, delayMonths: t.delayMonths, fixedShare: t.fixedShare, ...InsuranceValidator.extras(t, fixed) };
+  },
+
+  /** R90, R91 : transport et sanction, facultatifs ; sans objet en part fixe. */
+  extras(t: { transport?: Amount | null; penalty?: Amount | null }, fixed: boolean): { transport: Amount | null; penalty: Amount | null } {
+    if (fixed) return { transport: null, penalty: null };
+    const transport = t.transport ?? null;
+    const penalty = t.penalty ?? null;
+    if (transport !== null) InsuranceValidator.amount(transport, "transport", { allowZero: true });
+    if (penalty !== null) InsuranceValidator.amount(penalty, "penalty", { allowZero: true });
+    return { transport, penalty };
   },
 
   /** Période d'affectation : fin incluse, jamais avant le début. */

@@ -49,6 +49,35 @@ export default async function CeilingPage({ searchParams }: { searchParams: Prom
         />
       </div>
 
+      {config.ceilings.length > 0 && (
+        <Card className="mb-4">
+          <CardTitle
+            hint={d.extras.hint}
+            right={
+              <ButtonLink href="/insurance/ceiling?new=1" variant="ghost" scroll={false} className="-mr-2 min-h-9 px-2 text-sm">
+                {d.common.edit}
+              </ButtonLink>
+            }
+          >
+            {d.extras.title}
+          </CardTitle>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            {(
+              [
+                [d.extras.transport, config.currentTransport, d.extras.transportHint],
+                [d.extras.penalty, config.currentPenalty, d.extras.penaltyHint],
+              ] as const
+            ).map(([label, amount, hint]) => (
+              <div key={label}>
+                <dt className="text-sm font-semibold text-mute">{label}</dt>
+                <dd className="tabular text-lg font-bold">{money(d, amount)}</dd>
+                <dd className="text-xs text-mute">{hint}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      )}
+
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardTitle hint={d.ceiling.inProgressHint}>{d.ceiling.inProgress}</CardTitle>
@@ -90,6 +119,7 @@ export default async function CeilingPage({ searchParams }: { searchParams: Prom
                       <span className="text-sm text-mute">{monthLabel(d, v.effectiveMonth)}</span>
                       <Badge tone={state === "current" ? "primary" : state === "upcoming" ? "warn" : "neutral"}>{d.settings[state]}</Badge>
                     </div>
+                    <div className="tabular text-xs text-mute">{fmt(d.extras.line, { t: money(d, v.transport), p: money(d, v.penalty) })}</div>
                   </li>
                 );
               })}
@@ -106,7 +136,7 @@ export default async function CeilingPage({ searchParams }: { searchParams: Prom
             successHref={withParams(from ?? "/insurance/ceiling", { flash: "ceiling" })}
             currentMonth={config.currentMonth}
             currentCeiling={config.currentCeiling}
-            versions={config.ceilings.map((v) => ({ effectiveMonth: v.effectiveMonth, amount: v.amount }))}
+            versions={config.ceilings}
             timeline={dash.timeline}
             inProgress={dash.inProgress}
           />
