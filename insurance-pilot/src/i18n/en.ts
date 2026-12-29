@@ -258,6 +258,7 @@ export const en: Dict = {
   entries: {
     balance: "Insurance balance",
     monthInsurance: "Entered this month",
+    upToDate: "up to date",
     missing: "missing {a}",
     balanceLegend: "Balance compared with the current insurable value ({v}):",
     covered: "insured",

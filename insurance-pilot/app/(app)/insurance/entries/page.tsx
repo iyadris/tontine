@@ -297,7 +297,7 @@ function MemberGroup({ d, g, hasFund, canEdit, base }: { d: Dict; g: Group; hasF
       <div className="min-w-24 text-right" title={g.missing > 0 ? fmt(d.entries.missing, { a: money(d, g.missing) }) : d.entries.covered}>
         <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">{d.entries.balance}</div>
         <div className={`font-bold ${g.missing > 0 ? "text-bad" : "text-ok"}`}>{money(d, g.balance)}</div>
-        {g.missing > 0 && <div className="text-[11px] font-medium text-bad">{fmt(d.entries.missing, { a: money(d, g.missing) })}</div>}
+        <div className={`text-[11px] font-medium ${g.missing > 0 ? "text-bad" : "text-ok"}`}>{g.missing > 0 ? fmt(d.entries.missing, { a: money(d, g.missing) }) : d.entries.upToDate}</div>
       </div>
       <Amount label={d.entries.monthInsurance} value={g.lines.some((l) => l.ledger === "INSURANCE") ? money(d, g.insurance) : "—"} />
       {hasFund && <Amount label={d.entries.ledger.FUND} value={g.lines.some((l) => l.ledger === "FUND") ? money(d, g.fund) : "—"} />}

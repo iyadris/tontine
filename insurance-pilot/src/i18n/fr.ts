@@ -256,6 +256,7 @@ export const fr = {
   entries: {
     balance: "Solde assurance",
     monthInsurance: "Saisi ce mois",
+    upToDate: "à jour",
     missing: "manque {a}",
     balanceLegend: "Solde comparé à la valeur assurable en cours ({v}) :",
     covered: "assuré",

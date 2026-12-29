@@ -327,7 +327,7 @@ L'application prépare le terrain d'une plateforme d'association : les membres n
   - Le formulaire de réévaluation montre les aides en cours, avec leur part et leur dernier mois, ainsi que la valeur assurable mois par mois, avant et après. Les parts des aides en cours restent figées (R6).
   - L'écran a son entrée dans le module Assurance. Avant l'activation, le plafond se définit depuis Configuration › Module Assurance.
 - **R68.** Ordre du menu Assurance : Tableau de bord · Plafond d'assurance · Événements assurables · Saisie du mois · Retraits d'excédent · Demandes d'aide · Historique · Rapports.
-- **R69.** Dans la Saisie du mois, chaque membre affiche son **solde assurance** : **vert** s'il atteint la valeur assurable en cours, **rouge** sinon, avec le manque. Le montant saisi dans le mois reste affiché à côté, sans couleur.
+- **R69.** Dans la Saisie du mois, chaque membre affiche son **solde assurance** : **vert** avec la mention « à jour » s'il atteint la valeur assurable en cours, **rouge** sinon, avec le manque. Le montant saisi dans le mois reste affiché à côté, sans couleur.
 - **R70.** La grille de l'Historique montre une **fenêtre de 6 mois**. Par défaut, elle se termine au mois ouvert. Les flèches la décalent d'un mois.
 
 
