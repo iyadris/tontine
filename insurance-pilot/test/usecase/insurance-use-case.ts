@@ -853,6 +853,23 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       expect((await tester.positions()).map((p) => p.label)).toEqual(["Doyen"]);
     });
 
+    it("INS-61 un membre tient dès son mois d'entrée le poste choisi à l'enregistrement (R86)", async () => {
+      // GIVEN un poste ordinaire et un poste qui valide
+      await tester.post("Membre");
+      await tester.post("Trésorier", true);
+
+      // WHEN on enregistre un membre dans chacun
+      await tester.member("Amina Ndiaye", { post: "Membre" });
+      await tester.member("Paul Tchoua", { post: "Trésorier", joinedMonth: "2025-11" });
+
+      // THEN chacun tient son poste, et le trésorier peut valider tout de suite
+      expect((await tester.positions()).map((p) => [p.label, p.holders.map((h) => [h.memberName, h.startDate])])).toEqual([
+        ["Trésorier", [["Paul Tchoua", "2025-11-01"]]],
+        ["Membre", [["Amina Ndiaye", "2026-01-01"]]],
+      ]);
+      (await tester.result()).setupIs({ members: 2, validators: 1 });
+    });
+
     // ---------- Module Assurance sans activation (R72 à R75) ----------
 
     it("INS-51 l'état des lieux suit ce qui est en place, sans rien exiger (R73)", async () => {

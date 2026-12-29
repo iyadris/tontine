@@ -7,6 +7,7 @@ import { fmt, money, monthLabel } from "@/i18n/format";
 import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { Field, Input, Select, cn } from "@/ui";
 import { Guide } from "@/ui/guide";
+import { FieldError } from "@/ui/validated";
 import { checkMemberIdentity, registerMember, type IdentityCheck } from "@app/actions";
 
 type Step = "identity" | "insurance" | "fund" | "review";
@@ -24,6 +25,8 @@ export function MemberWizard({
   minMonth,
   initialMonth,
   from,
+  positions,
+  defaultPositionId,
   ceiling,
   required,
   suggestedFund,
@@ -34,6 +37,9 @@ export function MemberWizard({
   initialMonth: string;
   /** Écran où revenir après l'enregistrement (R79) ; sinon, la fiche du membre. */
   from?: string;
+  positions: { id: string; label: string; canValidate: boolean }[];
+  /** Poste « Membre » (R86) ; null si l'association ne l'a pas. */
+  defaultPositionId: string | null;
   /** Plafond en vigueur ; 0 : jamais défini (R74). */
   ceiling: number;
   /** Valeur assurable par mois d'entrée, pour l'avertissement (R75). */
@@ -43,7 +49,7 @@ export function MemberWizard({
 }) {
   const steps: Step[] = ["identity", "insurance", ...(suggestedFund !== null ? (["fund"] as const) : []), "review"];
   const [step, setStep] = useState<Step>("identity");
-  const [v, setV] = useState({ firstName: "", lastName: "", phone: "", email: "", joinedMonth: initialMonth, opening: "", openingFund: "" });
+  const [v, setV] = useState({ firstName: "", lastName: "", phone: "", email: "", joinedMonth: initialMonth, positionId: defaultPositionId ?? "", opening: "", openingFund: "" });
   const [errors, setErrors] = useState<Partial<Record<IdentityKey, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [checking, startCheck] = useTransition();
@@ -57,6 +63,8 @@ export function MemberWizard({
   const opening = parse(v.opening);
   // R75 : sous la valeur assurable, on prévient sans bloquer.
   const below = opening < need;
+
+  const position = positions.find((p) => p.id === v.positionId);
 
   const next = () => setStep(steps[index + 1]!);
   const back = () => setStep(steps[index - 1]!);
@@ -124,6 +132,18 @@ export function MemberWizard({
             <Field label={d.wizard.joinedMonth}>
               <Input id="joinedMonth" type="month" value={v.joinedMonth} min={minMonth} max={currentMonth} onChange={set("joinedMonth")} required />
             </Field>
+            {positions.length > 0 && (
+              <Field label={d.wizard.position} hint={position?.canValidate ? d.wizard.positionValidates : undefined}>
+                <Select id="positionId" value={v.positionId} onChange={set("positionId")}>
+                  {!defaultPositionId && <option value="">{d.wizard.noPosition}</option>}
+                  {positions.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
           </div>
         )}
 
@@ -163,6 +183,7 @@ export function MemberWizard({
               <Item label={d.wizard.phone} value={v.phone || "—"} />
               <Item label={d.wizard.email} value={v.email || "—"} />
               <Item label={d.wizard.joinedMonth} value={monthLabel(d, v.joinedMonth)} />
+              <Item label={d.wizard.position} value={position?.label ?? "—"} />
               <Item label={d.wizard.opening} value={money(d, opening)} />
               {suggestedFund !== null ? <Item label={d.wizard.fundOpening} value={money(d, parse(v.openingFund))} /> : <Item label={d.wizard.steps.fund} value={d.wizard.fundSkipped} />}
             </dl>
@@ -208,10 +229,10 @@ export function MemberWizard({
 
 function WizardField({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-1.5">
+    <label className="flex flex-col gap-1.5 [&_[aria-invalid=true]]:border-bad">
       <span className="text-sm font-semibold">{label}</span>
       {children}
-      {error ? <span className="text-xs font-semibold text-bad">{error}</span> : hint ? <span className="text-xs text-mute">{hint}</span> : null}
+      {error ? <FieldError>{error}</FieldError> : hint ? <span className="text-xs text-mute">{hint}</span> : null}
     </label>
   );
 }

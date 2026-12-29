@@ -105,7 +105,7 @@ export abstract class InsuranceTester {
 
   async member(
     name: string,
-    opts: { opening?: number; openingFund?: number; joinedMonth?: Month; phone?: string | null; email?: string | null } = {},
+    opts: { opening?: number; post?: string; openingFund?: number; joinedMonth?: Month; phone?: string | null; email?: string | null } = {},
   ) {
     const m = await this.apis.members.register({
       ...InsuranceTester.split(name),
@@ -114,6 +114,7 @@ export abstract class InsuranceTester {
       joinedMonth: opts.joinedMonth ?? "2026-01",
       openingInsurance: opts.opening ?? 0,
       openingFund: opts.openingFund,
+      positionId: opts.post ? this.postId(opts.post) : null,
     });
     this.names.set(m.name, m.id);
     if (m.name !== name) this.names.set(name, m.id);

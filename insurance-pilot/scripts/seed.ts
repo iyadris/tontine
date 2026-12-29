@@ -46,15 +46,16 @@ async function main() {
     auditor: post("Commissaire aux comptes"),
     secretary: post("Secrétaire"),
     censor: post("Censeur"),
+    member: post("Membre"),
   };
   const people = [
     ["Amina Ndiaye", "699 000 101", 60_000, 3_000, posts.president],
     ["Paul Tchoua", "699 000 102", 45_000, 2_000, posts.treasurer],
     ["Clarisse Mbarga", "699 000 103", 62_000, 4_000, posts.auditor],
-    ["Joseph Kamga", "699 000 104", 30_000, 0, null],
+    ["Joseph Kamga", "699 000 104", 30_000, 0, posts.member],
     ["Mireille Fotso", "699 000 105", 58_000, 1_000, posts.secretary],
     ["Ibrahim Bello", "699 000 106", 61_000, 2_000, posts.censor],
-    ["Sandrine Ewane", "699 000 107", 55_000, 0, null],
+    ["Sandrine Ewane", "699 000 107", 55_000, 0, posts.member],
     ["Éric Nana", "699 000 108", 78_000, 5_000, posts.treasurer],
   ] as const;
   const members = await apis.members.importMembers({

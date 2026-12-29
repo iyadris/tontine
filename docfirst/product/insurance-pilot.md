@@ -374,3 +374,4 @@ Retour du testeur : la liste d'activation bloquait l'accès à l'Assurance et im
 - **R83.** Un événement assurable est « **Actif à partir de** » un **mois**, plus un jour : il est utilisable dès le 1er de ce mois. Une date déjà enregistrée compte pour son mois.
 - **R84.** Le conseil sur la validation dit d'**affecter un membre à un poste qui a le droit de valider**. Un seul valideur suffit : plus aucun conseil ensuite. Il apparaît une seule fois par demande en attente, et pas en plus en haut de l'écran.
 - **R85.** Tant que le plafond n'est pas défini, le panneau « Nouvelle saisie » le signale aussi, sans bloquer. Le lien ramène à cette saisie.
+- **R86.** À l'**enregistrement d'un membre**, on choisit aussi son **poste**, avec « **Membre** » par défaut. Il le tient dès le 1er de son mois d'entrée ; l'écran signale si ce poste peut valider les demandes. Si l'association n'a pas de poste « Membre », le choix par défaut est « Aucun poste ».

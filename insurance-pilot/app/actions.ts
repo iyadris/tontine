@@ -129,6 +129,7 @@ export async function registerMember(_: ActionResult, fd: FormData) {
       joinedMonth: str(fd, "joinedMonth"),
       openingInsurance: int(fd, "opening"),
       openingFund: int(fd, "openingFund"),
+      positionId: str(fd, "positionId") || null,
     });
     id = member.id;
     return (await getDict()).wizard.created;

@@ -319,6 +319,8 @@ export interface RegisterMemberInput extends IdentityFields {
   joinedMonth: Month;
   openingInsurance: Amount;
   openingFund?: Amount;
+  /** R86 : poste tenu dès le 1er du mois d'entrée. */
+  positionId?: Id | null;
 }
 
 export interface EventInput {

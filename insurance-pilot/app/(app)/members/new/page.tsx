@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { addMonths, monthOf } from "@/insurance/domain/month";
+import { MEMBER_POSITION } from "@/insurance/domain/positions";
 import { getDict } from "@/i18n";
 import { insurance } from "@/server/container";
 import { ButtonLink, PageHeader } from "@/ui";
@@ -15,7 +16,7 @@ export default async function NewMemberPage({ searchParams }: { searchParams: Pr
   const back = safeFrom(sp.from);
   const d = await getDict();
   const api = await insurance();
-  const config = await api.config.get();
+  const [config, positions] = await Promise.all([api.config.get(), api.positions.list()]);
   const current = monthOf(new Date());
   // R75 : valeur assurable selon le mois d'entrée (les 24 derniers mois au plus), pour prévenir.
   const from = addMonths(current, -23);
@@ -40,6 +41,8 @@ export default async function NewMemberPage({ searchParams }: { searchParams: Pr
         minMonth={from}
         initialMonth={joined >= from ? joined : current}
         from={back}
+        positions={positions.map((p) => ({ id: p.id, label: p.label, canValidate: p.canValidate }))}
+        defaultPositionId={positions.find((p) => p.label === MEMBER_POSITION)?.id ?? null}
         ceiling={config.currentCeiling}
         required={Object.fromEntries(values.map((v) => [v.month, v.value]))}
         suggestedFund={config.fund?.suggestedMonthly ?? null}

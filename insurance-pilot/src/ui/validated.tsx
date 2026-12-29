@@ -19,6 +19,16 @@ function messageFor(el: Control, t: ErrorTexts): string {
   return t.invalid;
 }
 
+/** Le message d'erreur d'un champ : le même partout (R82). */
+export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <span id={id} role="alert" className="flex items-start gap-1.5 text-[13px] font-medium text-bad">
+      <CircleAlert className="mt-0.5 h-3.5 w-3.5 flex-none" />
+      {children}
+    </span>
+  );
+}
+
 /**
  * R82 : l'erreur de saisie s'écrit sous le champ, au style de l'application, à la place de la bulle
  * du navigateur. Elle remplace l'aide du champ et disparaît dès que la saisie est bonne.
@@ -81,10 +91,7 @@ export function Validated({ children, hint, className }: { children: ReactNode; 
     >
       {children}
       {error ? (
-        <span id={errorId} role="alert" className="flex items-start gap-1.5 text-[13px] font-medium text-bad">
-          <CircleAlert className="mt-0.5 h-3.5 w-3.5 flex-none" />
-          {error}
-        </span>
+        <FieldError id={errorId}>{error}</FieldError>
       ) : (
         hint && <span className="text-xs text-mute">{hint}</span>
       )}

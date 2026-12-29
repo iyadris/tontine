@@ -23,7 +23,7 @@ interface NewMember {
 }
 
 /**
- * R16, R39, R51, R52 : un membre (jamais de poste à l'ajout) et ses soldes d'ouverture,
+ * R16, R39, R51, R52 : un membre et ses soldes d'ouverture,
  * en mouvements OPENING datés de son mois d'entrée. Un solde sous la valeur assurable
  * ne bloque pas : l'écran l'annonce (R75).
  */
@@ -66,7 +66,10 @@ export function memberWorkflow(ctx: WorkflowContext): MemberApi {
     register: (input) =>
       ctx.uow.write(async (r) => {
         checkMonth(ctx, input.joinedMonth);
-        return createMember(ctx, r, { identity: identityOf(input), joinedMonth: input.joinedMonth, openingInsurance: input.openingInsurance, openingFund: input.openingFund });
+        const member = await createMember(ctx, r, { identity: identityOf(input), joinedMonth: input.joinedMonth, openingInsurance: input.openingInsurance, openingFund: input.openingFund });
+        // R86 : même transaction, donc jamais de membre créé sans le poste choisi.
+        if (input.positionId) await assignPosition(ctx, r, { positionId: input.positionId, memberId: member.id, startDate: `${input.joinedMonth}-01` });
+        return member;
       }),
 
     // R39 : reprise d'une association existante, tout ou rien.
