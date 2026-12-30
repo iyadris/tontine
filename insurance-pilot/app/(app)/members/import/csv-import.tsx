@@ -138,7 +138,7 @@ export function MembersImport({ d, month, posts }: { d: Dict; month: string; pos
                 rows.map((r, i) => (
                   <tr key={i}>
                     <td className={`${td} font-semibold`}>
-                      {r.firstName} {r.lastName}
+                      {r.lastName} {r.firstName}
                       {r.email && <div className="text-xs font-normal text-mute">{r.email}</div>}
                     </td>
                     <td className={`${td} text-mute`}>{r.phone ?? "—"}</td>
@@ -168,12 +168,12 @@ export function MembersImport({ d, month, posts }: { d: Dict; month: string; pos
 }
 
 /** R40 : nom ; mois ; assurance ; fonds. */
-export function HistoryImport({ d, members }: { d: Dict; members: { id: string; name: string }[] }) {
+export function HistoryImport({ d, members }: { d: Dict; members: { id: string; name: string; firstName: string; lastName: string }[] }) {
   const [text, setText] = useState("");
   const { rows, problems } = useMemo(() => {
     const rows: (HistoryRow & { name: string })[] = [];
     const problems: string[] = [];
-    const byName = new Map(members.map((m) => [norm(m.name), m]));
+    const byName = new Map(members.flatMap((m) => [[norm(m.name), m], [norm(`${m.firstName} ${m.lastName}`), m]] as const));
     for (const { n, cells } of rowsOf(text, (c) => !/^\d{4}-\d{2}$/.test(c[1] ?? ""))) {
       const [name = "", month = "", ins = "", fund = ""] = cells;
       const member = byName.get(norm(name));
@@ -199,7 +199,7 @@ export function HistoryImport({ d, members }: { d: Dict; members: { id: string; 
   return (
     <ActionForm action={importHistory} className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
-        <CsvSource d={d} text={text} setText={setText} hint={d.import.historyHint} placeholder={`${members[0]?.name ?? "Amina Ndiaye"};2025-10;5000;2000\n${members[0]?.name ?? "Amina Ndiaye"};2025-11;5000;2000`} />
+        <CsvSource d={d} text={text} setText={setText} hint={d.import.historyHint} placeholder={`${members[0]?.name ?? "Ndiaye Amina"};2025-10;5000;2000\n${members[0]?.name ?? "Ndiaye Amina"};2025-11;5000;2000`} />
         <input type="hidden" name="rows" value={JSON.stringify(rows.map(({ name: _, ...r }) => r))} />
         <SubmitButton>
           <Upload className="h-4 w-4" />

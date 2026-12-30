@@ -53,7 +53,7 @@ export default async function TakeoverPage({ searchParams }: { searchParams: Pro
 
       {tab === "history" && (
         <Card>
-          <HistoryImport d={d} members={members.map((m) => ({ id: m.id, name: m.name }))} />
+          <HistoryImport d={d} members={members.map((m) => ({ id: m.id, name: m.name, firstName: m.firstName, lastName: m.lastName }))} />
         </Card>
       )}
 

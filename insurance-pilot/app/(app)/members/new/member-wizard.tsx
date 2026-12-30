@@ -117,11 +117,11 @@ export function MemberWizard({
 
         {step === "identity" && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <WizardField label={d.wizard.firstName} error={errors.firstName}>
-              <Input id="firstName" value={v.firstName} onChange={set("firstName")} autoComplete="given-name" aria-invalid={!!errors.firstName} autoFocus />
-            </WizardField>
             <WizardField label={d.wizard.lastName} error={errors.lastName}>
-              <Input id="lastName" value={v.lastName} onChange={set("lastName")} autoComplete="family-name" aria-invalid={!!errors.lastName} />
+              <Input id="lastName" value={v.lastName} onChange={set("lastName")} autoComplete="family-name" aria-invalid={!!errors.lastName} autoFocus />
+            </WizardField>
+            <WizardField label={d.wizard.firstName} error={errors.firstName}>
+              <Input id="firstName" value={v.firstName} onChange={set("firstName")} autoComplete="given-name" aria-invalid={!!errors.firstName} />
             </WizardField>
             <WizardField label={`${d.wizard.phone} (${d.common.optional})`} hint={d.wizard.phoneHint} error={errors.phone}>
               <Input id="phone" type="tel" value={v.phone} onChange={set("phone")} autoComplete="tel" aria-invalid={!!errors.phone} />
@@ -185,8 +185,8 @@ export function MemberWizard({
             {from && <input type="hidden" name="from" value={from} />}
             <p className="-mt-2 text-sm text-mute">{d.wizard.reviewHint}</p>
             <dl className="grid gap-x-8 gap-y-4 rounded-xl border border-line p-4 sm:grid-cols-2">
-              <Item label={d.wizard.firstName} value={v.firstName} />
               <Item label={d.wizard.lastName} value={v.lastName} />
+              <Item label={d.wizard.firstName} value={v.firstName} />
               <Item label={d.wizard.phone} value={v.phone || "—"} />
               <Item label={d.wizard.email} value={v.email || "—"} />
               <Item label={d.wizard.joinedMonth} value={monthLabel(d, v.joinedMonth)} />

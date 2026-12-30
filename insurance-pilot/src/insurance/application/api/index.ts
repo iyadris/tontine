@@ -283,6 +283,8 @@ export interface GridCell {
   month: Month;
   insurance: Amount;
   fund: Amount;
+  /** Cumul du fonds en fin de mois (R95). */
+  fundBalance: Amount;
   deductions: Amount;
   balance: Amount;
   assurable: boolean;

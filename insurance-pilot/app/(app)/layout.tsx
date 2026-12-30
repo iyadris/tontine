@@ -1,4 +1,4 @@
-import { Building2, Languages, LogOut, Monitor, Moon, Settings, ShieldCheck, Sun, Users } from "lucide-react";
+import { Building2, Languages, LogOut, Monitor, Moon, Settings, ShieldCheck, Sun, Users, NotebookPen, PiggyBank } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -26,6 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const icon = "h-5 w-5";
   const modules = [
     { key: "members" as const, href: "/members", title: d.modules.members.title, desc: d.modules.members.desc, icon: <Users className={icon} /> },
+    { key: "entries" as const, href: "/entries", title: d.modules.entries.title, desc: d.modules.entries.desc, icon: <NotebookPen className={icon} /> },
     {
       key: "insurance" as const,
       href: "/insurance",
@@ -33,6 +34,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       desc: d.modules.insurance.desc,
       icon: <ShieldCheck className={icon} />,
     },
+    { key: "fund" as const, href: "/fund", title: d.modules.fund.title, desc: d.modules.fund.desc, icon: <PiggyBank className={icon} /> },
     { key: "settings" as const, href: "/settings", title: d.modules.settings.title, desc: d.modules.settings.desc, icon: <Settings className={icon} /> },
   ];
   const barButton = "flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2.5 text-bar-ink transition-colors hover:bg-white/10";

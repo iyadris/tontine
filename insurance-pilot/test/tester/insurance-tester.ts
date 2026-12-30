@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { shown } from "./names";
 import type { InsuranceApis } from "@/insurance/application/api";
 import type { Clock } from "@/insurance/application/spi";
 import { DomainError, type DomainErrorCode } from "@/insurance/domain/errors";
@@ -140,7 +141,7 @@ export abstract class InsuranceTester {
   async updateMember(name: string, patch: { name?: string; phone?: string | null; email?: string | null; diaspora?: boolean }) {
     const current = (await this.apis.members.list()).find((m) => m.id === this.id(name))!;
     await this.apis.members.update(this.id(name), {
-      ...InsuranceTester.split(patch.name ?? current.name),
+      ...(patch.name ? InsuranceTester.split(patch.name) : { firstName: current.firstName, lastName: current.lastName }),
       phone: patch.phone === undefined ? current.phone : patch.phone,
       email: patch.email === undefined ? current.email : patch.email,
       diaspora: patch.diaspora,
@@ -160,7 +161,7 @@ export abstract class InsuranceTester {
         position: r.post ? { positionId: this.postId(r.post), startDate: r.since ?? `${month}-01` } : null,
       })),
     });
-    for (const m of created) this.names.set(m.name, m.id);
+    for (const m of created) this.names.set(`${m.firstName} ${m.lastName}`.trim(), m.id);
   }
 
   // ----- Postes (R24 à R26) -----
@@ -182,6 +183,10 @@ export abstract class InsuranceTester {
 
   async installDefaultEvents() {
     await this.apis.events.installDefaults();
+  }
+
+  async memberNames() {
+    return (await this.apis.members.list()).map((m) => m.name);
   }
 
   async events() {
@@ -217,7 +222,7 @@ export abstract class InsuranceTester {
   }
 
   /** R71 : suppression définitive, nom tapé (par défaut le bon) et valideur. */
-  async deleteMember(name: string, validator: string, confirmName = name) {
+  async deleteMember(name: string, validator: string, confirmName = shown(name)) {
     await this.apis.members.remove(this.id(name), { validatorId: this.id(validator), confirmName });
   }
 

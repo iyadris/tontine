@@ -204,6 +204,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
                   month,
                   insurance: ofType(ins, "CONTRIBUTION", month) + ofType(ins, "FROM_FUND", month) + ofType(ins, "OPENING", month),
                   fund: fundIn(fund, month),
+                  fundBalance: fundBalance(fund, month),
                   deductions: ofType(ins, "DEDUCTION", month) + ofType(ins, "WITHDRAWAL", month) + ofType(ins, "PENALTY", month),
                   balance,
                   assurable: isAssurable(balance, value),

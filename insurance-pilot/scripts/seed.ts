@@ -70,7 +70,7 @@ async function main() {
       position: positionId ? { positionId, startDate: `${start}-01` } : null,
     })),
   });
-  const id = (name: string) => members.find((m) => m.name.startsWith(name))!.id;
+  const id = (name: string) => members.find((m) => m.firstName.startsWith(name))!.id;
 
   // R93 : Joseph vit à l'étranger, il sera proposé absent.
   await apis.members.update(id("Joseph"), { firstName: "Joseph", lastName: "Kamga", phone: people[3][1], email: "joseph@exemple.cm", diaspora: true });
@@ -126,7 +126,7 @@ async function main() {
   if (line) await apis.contributions.reverse({ ledger: "INSURANCE", movementId: line.movementId, amount: 1_000, reason: "Reçu de 5 000 F, saisi 6 000 F" });
 
   // R32 : Éric a un excédent ; un retrait est en attente de validation.
-  const eric = (await apis.members.list()).find((m) => m.name.startsWith("Éric"))!;
+  const eric = (await apis.members.list()).find((m) => m.firstName.startsWith("Éric"))!;
   if (eric.excess > 0) await apis.withdrawals.create({ memberId: eric.id, amount: Math.min(eric.excess, 5_000), note: "Frais de scolarité" });
 
   // R35 : la part du mariage passe à 30 000 le mois prochain, en attente de validation.

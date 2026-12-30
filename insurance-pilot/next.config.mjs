@@ -9,11 +9,12 @@ const nextConfig = {
       "/aids": "/insurance/aids",
       "/withdrawals": "/insurance/withdrawals",
       "/changes": "/insurance/changes",
-      "/entries": "/insurance/entries",
+      "/insurance/entries": "/entries",
       "/history": "/insurance/history",
       "/reports": "/insurance/reports",
       "/positions": "/members/positions",
-      "/fund": "/members/fund",
+      "/members/fund": "/fund",
+      "/settings/fund": "/fund/settings",
       "/events": "/settings/events",
     };
     return Object.entries(moved).map(([source, destination]) => ({ source, destination, permanent: false }));

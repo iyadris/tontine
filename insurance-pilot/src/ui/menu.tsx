@@ -65,7 +65,7 @@ export function Dropdown({
 }
 
 export interface ModuleEntry {
-  key: "members" | "insurance" | "settings";
+  key: "members" | "entries" | "insurance" | "fund" | "settings";
   href: string;
   title: string;
   desc: string;

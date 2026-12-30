@@ -26,6 +26,10 @@ interface Group {
   /** Solde assurance aujourd'hui, et ce qui manque pour atteindre la valeur assurable en cours (R4). */
   balance: number;
   missing: number;
+  /** Au-dessus du plafond, donc retirable (R31). 0 tant qu'aucun plafond n'est défini. */
+  excess: number;
+  /** Cumul du fonds : versements moins transferts (R95). */
+  fundBalance: number;
 }
 
 /** R56 à R58, R62 : la saisie du mois, regroupée par membre ; nouvelle saisie et correctifs en panneau. */
@@ -54,12 +58,12 @@ export default async function EntriesPage({
     .map((m) => {
       const own = lines.filter((l) => l.memberId === m.id);
       const sum = (ledger: EntryLine["ledger"]) => own.filter((l) => l.ledger === ledger).reduce((s, l) => s + l.amount, 0);
-      return { memberId: m.id, name: m.name, lines: own, insurance: sum("INSURANCE"), fund: sum("FUND"), balance: m.balance, missing: m.missing };
+      return { memberId: m.id, name: m.name, lines: own, insurance: sum("INSURANCE"), fund: sum("FUND"), balance: m.balance, missing: m.missing, excess: config.currentCeiling > 0 ? m.excess : 0, fundBalance: m.fundBalance };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
   const paid = groups.filter((g) => g.lines.length > 0);
   const shown = filter === "paid" ? paid : filter === "unpaid" ? groups.filter((g) => g.lines.length === 0) : groups;
-  const base = `/insurance/entries?month=${month}${filter !== "all" ? `&filter=${filter}` : ""}`;
+  const base = `/entries?month=${month}${filter !== "all" ? `&filter=${filter}` : ""}`;
   const total = (ledger: EntryLine["ledger"]) => lines.filter((l) => l.ledger === ledger).reduce((s, l) => s + l.amount, 0);
 
   const newFor = isOpen && sp.member ? groups.find((g) => g.memberId === sp.member) : undefined;
@@ -72,13 +76,13 @@ export default async function EntriesPage({
   const newMember = `/members/new?${new URLSearchParams({ from: base, joined: month })}`;
   // R78 : un seul sujet à la fois. Hors du mois ouvert, dire où l'on saisit suffit.
   const tips: Tip[] = !isOpen
-    ? [{ tone: "lock", text: fmt(d.entries.readOnly, { month: monthLabel(d, periods.open) }), href: "/insurance/entries", cta: d.entries.goOpen }]
+    ? [{ tone: "lock", text: fmt(d.entries.readOnly, { month: monthLabel(d, periods.open) }), href: "/entries", cta: d.entries.goOpen }]
     : members.length === 0
       ? []
       : [
           ...setupTips(d, setup, ["members", "ceiling", "fund"], base).map((t) => (t.href?.startsWith("/members/new") ? { ...t, href: newMember } : t)),
           ...(periods.first
-            ? [{ tone: "info" as const, text: fmt(d.entries.startEarlier, { month: monthLabel(d, periods.open) }), href: withParams("/settings/periods", { from: "/insurance/entries" }), cta: d.entries.startEarlierCta }]
+            ? [{ tone: "info" as const, text: fmt(d.entries.startEarlier, { month: monthLabel(d, periods.open) }), href: withParams("/settings/periods", { from: "/entries" }), cta: d.entries.startEarlierCta }]
             : []),
         ];
 
@@ -90,13 +94,13 @@ export default async function EntriesPage({
         actions={
           <div className="flex flex-wrap items-center gap-3">
             {isOpen && paid.length > 0 && month <= periods.currentMonth && (
-              <ButtonLink href={withParams("/settings/periods", { close: "1", from: "/insurance/entries" })} variant="ghost" className="text-sm">
+              <ButtonLink href={withParams("/settings/periods", { close: "1", from: "/entries" })} variant="ghost" className="text-sm">
                 <Lock className="h-4 w-4" />
                 {d.entries.close}
               </ButtonLink>
             )}
             <PeriodBadge d={d} open={isOpen} closed={isClosed} />
-            <MonthPicker d={d} month={month} min={min} max={max} base="/insurance/entries" extra={filter !== "all" ? { filter } : {}} />
+            <MonthPicker d={d} month={month} min={min} max={max} base="/entries" extra={filter !== "all" ? { filter } : {}} />
           </div>
         }
       />
@@ -133,7 +137,7 @@ export default async function EntriesPage({
         <>
           <div className="mb-5 grid gap-3 sm:grid-cols-3">
             <Total label={d.entries.insurance} value={money(d, total("INSURANCE"))} />
-            <Total label={d.entries.fund} value={fund ? money(d, total("FUND")) : "—"} />
+            <Total label={d.entries.fund} value={fund ? money(d, total("FUND")) : "—"} detail={fund ? fmt(d.entries.cumulative, { a: money(d, members.reduce((s, m) => s + m.fundBalance, 0)) }) : undefined} />
             <Total label={d.entries.totalMonth} value={fmt(d.entries.paidCount, { n: paid.length, t: groups.length })} />
           </div>
           <p className="-mt-2 mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-mute">
@@ -146,11 +150,12 @@ export default async function EntriesPage({
               <span className="h-2.5 w-2.5 rounded-full bg-bad" />
               {d.entries.notCovered}
             </span>
+            <span>{d.entries.excessLegend}</span>
           </p>
           <Toolbar right={fmt(d.lists.count, { n: shown.length })}>
             <Segmented
               items={FILTERS.map((f) => ({
-                href: `/insurance/entries?month=${month}${f !== "all" ? `&filter=${f}` : ""}`,
+                href: `/entries?month=${month}${f !== "all" ? `&filter=${f}` : ""}`,
                 label: d.entries.filter[f],
                 active: f === filter,
               }))}
@@ -190,16 +195,30 @@ export default async function EntriesPage({
       )}
 
       {newFor && (
-        <SlideOver title={d.entries.newEntry} subtitle={`${newFor.name} · ${monthLabel(d, month)}`} closeHref={base} closeLabel={d.lists.close}>
+        <SlideOver title={newFor.name} subtitle={`${d.entries.newEntry} · ${monthLabel(d, month)}`} closeHref={base} closeLabel={d.lists.close}>
           <ActionForm action={recordMonth} successHref={base} className="flex flex-col gap-4">
             <input type="hidden" name="month" value={month} />
             <input type="hidden" name="memberId" value={newFor.memberId} />
             {/* R74 : sans plafond, prévenir avant la saisie ; le lien ramène à ce panneau. */}
             <Guide d={d} tips={setupTips(d, setup, ["ceiling"], `${base}&member=${newFor.memberId}`)} />
+            <dl className="grid gap-3 rounded-xl border border-line px-4 py-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-semibold text-mute">{d.entries.balance}</dt>
+                <dd className={`tabular font-bold ${newFor.missing > 0 ? "text-bad" : "text-ok"}`}>{money(d, newFor.balance)}</dd>
+                <dd className="text-xs text-mute">{balanceNote(d, newFor)}</dd>
+              </div>
+              {fund && (
+                <div>
+                  <dt className="text-xs font-semibold text-mute">{d.entries.fund}</dt>
+                  <dd className="tabular font-bold">{money(d, newFor.fundBalance)}</dd>
+                  <dd className="text-xs text-mute">{d.entries.cumulativeLabel}</dd>
+                </div>
+              )}
+            </dl>
             <p className="text-sm text-mute">{d.entries.newEntryHint}</p>
             {newFor.lines.length > 0 && (
               <p className="rounded-xl bg-primary-soft/60 px-3 py-2 text-sm">
-                {d.entries.insurance} <strong className="tabular">{money(d, newFor.insurance)}</strong>
+                {d.entries.monthInsurance} : {d.entries.insurance} <strong className="tabular">{money(d, newFor.insurance)}</strong>
                 {fund && (
                   <>
                     {" · "}
@@ -273,11 +292,16 @@ function PeriodBadge({ d, open, closed }: { d: Dict; open: boolean; closed: bool
   );
 }
 
-function Total({ label, value }: { label: string; value: string }) {
+/** Ce qui manque, l'excédent retirable, ou « à jour ». */
+const balanceNote = (d: Dict, g: Pick<Group, "missing" | "excess">) =>
+  g.missing > 0 ? fmt(d.entries.missing, { a: money(d, g.missing) }) : g.excess > 0 ? fmt(d.members.excess, { a: money(d, g.excess) }) : d.entries.upToDate;
+
+function Total({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="rounded-2xl border border-line bg-card px-4 py-3">
       <div className="text-xs font-semibold text-mute">{label}</div>
       <div className="tabular mt-0.5 text-lg font-bold">{value}</div>
+      {detail && <div className="tabular text-xs text-mute">{detail}</div>}
     </div>
   );
 }
@@ -299,10 +323,10 @@ function MemberGroup({ d, g, hasFund, canEdit, base }: { d: Dict; g: Group; hasF
       <div className="min-w-24 text-right" title={g.missing > 0 ? fmt(d.entries.missing, { a: money(d, g.missing) }) : d.entries.covered}>
         <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">{d.entries.balance}</div>
         <div className={`font-bold ${g.missing > 0 ? "text-bad" : "text-ok"}`}>{money(d, g.balance)}</div>
-        <div className={`text-[11px] font-medium ${g.missing > 0 ? "text-bad" : "text-ok"}`}>{g.missing > 0 ? fmt(d.entries.missing, { a: money(d, g.missing) }) : d.entries.upToDate}</div>
+        <div className={`text-[11px] font-medium ${g.missing > 0 ? "text-bad" : "text-ok"}`}>{balanceNote(d, g)}</div>
       </div>
       <Amount label={d.entries.monthInsurance} value={g.lines.some((l) => l.ledger === "INSURANCE") ? money(d, g.insurance) : "—"} />
-      {hasFund && <Amount label={d.entries.ledger.FUND} value={g.lines.some((l) => l.ledger === "FUND") ? money(d, g.fund) : "—"} />}
+      {hasFund && <Amount label={d.entries.ledger.FUND} value={g.lines.some((l) => l.ledger === "FUND") ? money(d, g.fund) : "—"} detail={fmt(d.entries.cumulative, { a: money(d, g.fundBalance) })} />}
     </div>
   );
   const add = canEdit && (
@@ -356,11 +380,12 @@ function MemberGroup({ d, g, hasFund, canEdit, base }: { d: Dict; g: Group; hasF
   );
 }
 
-function Amount({ label, value }: { label: string; value: string }) {
+function Amount({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="min-w-20 text-right">
       <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">{label}</div>
       <div className="font-semibold">{value}</div>
+      {detail && <div className="text-[11px] font-medium text-mute">{detail}</div>}
     </div>
   );
 }

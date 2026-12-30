@@ -1,4 +1,4 @@
-import { Save, Settings, ShieldCheck, Users } from "lucide-react";
+import { NotebookPen, PiggyBank, Save, Settings, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { getDict } from "@/i18n";
 import { money } from "@/i18n/format";
@@ -43,12 +43,26 @@ export default async function AssociationPage() {
               </span>
               <Badge tone="ok">{d.association.alwaysOn}</Badge>
             </div>
+            <Link href="/entries" className={`${row} transition-colors hover:border-primary/40`}>
+              <span className="flex items-center gap-3 font-semibold">
+                <NotebookPen className="h-5 w-5 text-primary" />
+                {d.modules.entries.title}
+              </span>
+              <Badge tone="ok">{d.association.alwaysOn}</Badge>
+            </Link>
             <Link href="/insurance/ceiling" className={`${row} transition-colors hover:border-primary/40`}>
               <span className="flex items-center gap-3 font-semibold">
                 <ShieldCheck className="h-5 w-5 text-primary" />
                 {d.modules.insurance.title}
               </span>
               <Badge tone={setup.ceiling === 0 ? "warn" : "ok"}>{setup.ceiling === 0 ? d.home.noCeiling : money(d, setup.ceiling)}</Badge>
+            </Link>
+            <Link href="/fund/settings" className={`${row} transition-colors hover:border-primary/40`}>
+              <span className="flex items-center gap-3 font-semibold">
+                <PiggyBank className="h-5 w-5 text-primary" />
+                {d.modules.fund.title}
+              </span>
+              <Badge tone={setup.fund ? "ok" : "warn"}>{setup.fund ? d.common.active : d.fund.notCreated}</Badge>
             </Link>
             <div className={row}>
               <span className="flex items-center gap-3 font-semibold">

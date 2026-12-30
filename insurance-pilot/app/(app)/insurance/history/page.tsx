@@ -79,7 +79,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                     c.member ? (
                       <td key={c.month} className={`${td} text-center`}>
                         <div className="tabular text-xs text-mute">
-                          {k(c.insurance)} · {k(c.fund)}
+                          {k(c.insurance)}
                         </div>
                         <div
                           className={`tabular mt-1 inline-block rounded-md px-1.5 py-0.5 text-[13px] font-semibold ${
@@ -106,11 +106,15 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
 
   async function Journal({ month }: { month: string }) {
     const j = await api.reports.journal(month);
-    const kinds = Object.keys(j.totals) as (keyof typeof j.totals)[];
+    // R97 : le fonds a son propre historique ; ici, seulement les comptes assurance.
+    const isFund = (kind: string) => kind.startsWith("FUND_");
+    const kinds = (Object.keys(j.totals) as (keyof typeof j.totals)[]).filter((kind) => !isFund(kind));
+    const entries = j.entries.filter((e) => !isFund(e.kind));
+    const corrections = j.corrections.filter((c) => c.ledger === "INSURANCE");
     return (
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="overflow-x-auto rounded-2xl border border-line bg-card">
-          {j.entries.length === 0 ? (
+          {entries.length === 0 ? (
             <p className="p-8 text-center text-mute">{d.history.journalEmpty}</p>
           ) : (
             <table className="w-full text-[15px]">
@@ -123,7 +127,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                 </tr>
               </thead>
               <tbody>
-                {j.entries.map((e, i) => (
+                {entries.map((e, i) => (
                   <tr key={i}>
                     <td className={`${td} whitespace-nowrap text-mute`}>{dateLabel(d, e.at)}</td>
                     <td className={`${td} font-semibold`}>{e.memberName}</td>
@@ -155,11 +159,11 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
               </div>
             ))}
           </dl>
-                  {j.corrections.length > 0 && (
+                  {corrections.length > 0 && (
             <>
               <h3 className="mb-2 mt-5 text-sm font-bold">{d.history.corrections}</h3>
               <ul className="flex flex-col gap-2 text-xs">
-                {j.corrections.map((c) => (
+                {corrections.map((c) => (
                   <li key={c.id} className="rounded-lg bg-primary-soft/50 px-2 py-1.5">
                     <span className="font-semibold">{c.memberName}</span> · {d.entries.ledger[c.ledger]} :{" "}
                     <span className="tabular">

@@ -61,7 +61,7 @@ export default async function PeriodsPage({ searchParams }: { searchParams: Prom
               </Badge>
             </div>
             <div className="flex flex-wrap gap-2">
-              <ButtonLink href={`/insurance/entries?month=${state.open}`} variant="soft">
+              <ButtonLink href={`/entries?month=${state.open}`} variant="soft">
                 {d.periods.goEntries}
                 <ArrowRight className="h-4 w-4" />
               </ButtonLink>

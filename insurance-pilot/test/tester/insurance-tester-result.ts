@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { shown } from "./names";
 import type {
   AidView,
   AssociationSummary,
@@ -40,7 +41,7 @@ export class InsuranceTesterResult {
   constructor(private readonly s: Snapshot) {}
 
   private member(name: string): MemberView {
-    const m = this.s.members.find((x) => x.name === name);
+    const m = this.s.members.find((x) => x.name === shown(name));
     expect(m, `membre ${name}`).toBeDefined();
     return m!;
   }
@@ -126,7 +127,7 @@ export class InsuranceTesterResult {
   holdersOf(post: string, names: string[]) {
     const p = this.s.positions.find((x) => x.label === post);
     expect(p, `poste ${post}`).toBeDefined();
-    expect(p!.holders.map((h) => h.memberName).sort()).toEqual([...names].sort());
+    expect(p!.holders.map((h) => h.memberName).sort()).toEqual(names.map(shown).sort());
     return this;
   }
 
@@ -146,7 +147,7 @@ export class InsuranceTesterResult {
   }
 
   withdrawalValidator(id: Id, name: string) {
-    expect(this.s.withdrawals.find((w) => w.id === id)?.validatorName).toBe(name);
+    expect(this.s.withdrawals.find((w) => w.id === id)?.validatorName).toBe(shown(name));
     return this;
   }
 
@@ -239,7 +240,7 @@ export class InsuranceTesterResult {
   /** R92 */
   attendance(aidId: Id, state: string, absents: string[] = []) {
     const a = this.s.aids.find((x) => x.id === aidId);
-    expect({ state: a?.attendanceState, absents: a?.absents }).toEqual({ state, absents });
+    expect({ state: a?.attendanceState, absents: a?.absents }).toEqual({ state, absents: absents.map(shown) });
     return this;
   }
 
@@ -250,7 +251,7 @@ export class InsuranceTesterResult {
   }
 
   validatorOf(aidId: Id, name: string) {
-    expect(this.s.aids.find((a) => a.id === aidId)?.validatorName).toBe(name);
+    expect(this.s.aids.find((a) => a.id === aidId)?.validatorName).toBe(shown(name));
     return this;
   }
 
@@ -266,15 +267,15 @@ export class InsuranceTesterResult {
   }
 
   memberMonth(name: string, month: Month, expected: Partial<{ contributions: number; deductions: number; withdrawals: number; penalties: number; balanceEnd: number; assurable: boolean; fundIn: number; fundBalanceEnd: number; opening: number }>) {
-    const line = this.s.memberSummaries.get(name)?.lines.find((l) => l.month === month);
+    const line = this.s.memberSummaries.get(shown(name))?.lines.find((l) => l.month === month);
     expect(line, `${name} ${month}`).toBeDefined();
     const picked = Object.fromEntries(Object.keys(expected).map((k) => [k, line![k as keyof typeof line]]));
     expect(picked).toEqual(expected);
     return this;
   }
 
-  gridCell(name: string, month: Month, expected: Partial<{ insurance: number; fund: number; balance: number; assurable: boolean; member: boolean }>) {
-    const row = this.s.grid.rows.find((r) => r.member.name === name);
+  gridCell(name: string, month: Month, expected: Partial<{ insurance: number; fund: number; fundBalance: number; balance: number; assurable: boolean; member: boolean }>) {
+    const row = this.s.grid.rows.find((r) => r.member.name === shown(name));
     const cell = row?.cells.find((c) => c.month === month);
     expect(cell, `grille ${name} ${month}`).toBeDefined();
     const picked = Object.fromEntries(Object.keys(expected).map((k) => [k, cell![k as keyof typeof cell]]));

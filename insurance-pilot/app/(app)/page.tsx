@@ -1,8 +1,8 @@
-import { ArrowRight, FilePenLine, HandCoins, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
+import { ArrowRight, FilePenLine, HandCoins, NotebookPen, PiggyBank, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getDict } from "@/i18n";
-import { fmt, money } from "@/i18n/format";
+import { fmt, money, monthLabel } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { cn } from "@/ui";
 import { Guide } from "@/ui/guide";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   const d = await getDict();
   const api = await insurance();
-  const [settings, setup, dashboard] = await Promise.all([api.association.get(), api.association.setup(), api.reports.dashboard()]);
+  const [settings, setup, dashboard, periods] = await Promise.all([api.association.get(), api.association.setup(), api.reports.dashboard(), api.periods.state()]);
   // R73 : les premiers pas, dans l'ordre où on les fait ; chacun disparaît une fois réglé.
   const tips = setupTips(d, setup, ["members", "ceiling", "events", "validators"], "/");
   const todo = [
@@ -32,7 +32,7 @@ export default async function HomePage() {
         <Guide d={d} tips={tips} className="mt-4" />
       </header>
 
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <ModuleCard
           href="/members"
           icon={<Users className="h-6 w-6" />}
@@ -40,6 +40,14 @@ export default async function HomePage() {
           desc={d.modules.members.desc}
           cta={d.home.open}
           lines={[fmt(d.home.activeMembers, { n: setup.members }), fmt(d.home.validators, { n: setup.validators })]}
+        />
+        <ModuleCard
+          href="/entries"
+          icon={<NotebookPen className="h-6 w-6" />}
+          title={d.modules.entries.title}
+          desc={d.modules.entries.desc}
+          cta={d.home.open}
+          lines={[fmt(d.home.openMonth, { m: monthLabel(d, periods.open) })]}
         />
         <ModuleCard
           href="/insurance"
@@ -51,6 +59,14 @@ export default async function HomePage() {
             setup.ceiling === 0 ? d.home.noCeiling : fmt(d.home.value, { a: money(d, dashboard.assurableValue) }),
             fmt(d.home.pending, { n: dashboard.pendingCount + dashboard.validatedCount + dashboard.openWithdrawals + dashboard.pendingChanges }),
           ]}
+        />
+        <ModuleCard
+          href="/fund"
+          icon={<PiggyBank className="h-6 w-6" />}
+          title={d.modules.fund.title}
+          desc={d.modules.fund.desc}
+          cta={d.home.open}
+          lines={setup.fund ? [fmt(d.home.fundTotal, { a: money(d, dashboard.fundTotal) }), fmt(d.home.fundMonth, { a: money(d, dashboard.monthFund) })] : [d.fund.notCreated]}
         />
         <ModuleCard href="/settings" icon={<Settings className="h-6 w-6" />} title={d.modules.settings.title} desc={d.modules.settings.desc} cta={d.home.open} lines={[d.home.settingsHint]} />
       </div>

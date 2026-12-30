@@ -1,4 +1,5 @@
 import type { Row } from "@libsql/client";
+import { displayName } from "../../domain/identity";
 import type {
   AidRequest,
   AssociationSettings,
@@ -44,7 +45,8 @@ export const RowConverter = {
     id: s(r.id),
     firstName: s(r.first_name),
     lastName: s(r.last_name),
-    name: s(r.name),
+    // R95 : calculé à la lecture, pour que les membres déjà enregistrés suivent aussi.
+    name: displayName(s(r.first_name), s(r.last_name)),
     phone: ns(r.phone),
     email: ns(r.email),
     status: s(r.status) as Member["status"],

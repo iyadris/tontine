@@ -1,4 +1,4 @@
-import { HandCoins, PiggyBank, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
+import { HandCoins, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
 import { addMonths } from "@/insurance/domain/month";
 import { getDict } from "@/i18n";
 import { fmt, money, monthLabel } from "@/i18n/format";
@@ -22,7 +22,7 @@ export default async function DashboardPage() {
         subtitle={monthLabel(d, v.month)}
         actions={
           <>
-            <ButtonLink href="/insurance/entries" variant="soft">
+            <ButtonLink href="/entries" variant="soft">
               <WalletCards className="h-4 w-4" />
               {d.nav.entries}
             </ButtonLink>
@@ -39,7 +39,7 @@ export default async function DashboardPage() {
       )}
 
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-3">
         <Stat
           tone="hero"
           icon={<ShieldCheck className="h-4 w-4" />}
@@ -63,12 +63,6 @@ export default async function DashboardPage() {
               {v.openWithdrawals + v.pendingChanges > 0 && <span className="block">{fmt(d.dashboard.otherRequests, { w: v.openWithdrawals, c: v.pendingChanges })}</span>}
             </>
           }
-        />
-        <Stat
-          icon={<PiggyBank className="h-4 w-4" />}
-          label={d.dashboard.fund}
-          value={money(d, v.fundTotal)}
-          detail={`${d.dashboard.thisMonth} : +${money(d, v.monthFund)}`}
         />
       </div>
 
@@ -123,14 +117,10 @@ export default async function DashboardPage() {
               ))}
             </ul>
           )}
-          <div className="mt-6 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm">
+          <div className="mt-6 border-t border-line pt-4 text-sm">
             <div>
               <div className="text-mute">{d.dashboard.contributions}</div>
               <div className="tabular text-lg font-bold">{money(d, v.monthContributions)}</div>
-            </div>
-            <div>
-              <div className="text-mute">{d.dashboard.fundIn}</div>
-              <div className="tabular text-lg font-bold">{money(d, v.monthFund)}</div>
             </div>
           </div>
         </Card>

@@ -21,7 +21,7 @@ export function setupTips(d: Dict, s: SetupView, topics: TipTopic[], at?: string
     if (topic === "ceiling" && s.ceiling === 0) add("warn", g.ceilingUnset, "/insurance/ceiling?new=1", g.ceilingCta);
     if (topic === "events" && s.events === 0) add("info", g.noEvent, "/insurance/events?new=1", g.eventCta);
     if (topic === "validators" && s.validators === 0) add("info", g.noValidator, "/members/positions", g.validatorCta);
-    if (topic === "fund" && !s.fund) add("info", g.noFund, "/settings/fund", g.fundCta);
+    if (topic === "fund" && !s.fund) add("info", g.noFund, "/fund/settings", g.fundCta);
   }
   return tips;
 }

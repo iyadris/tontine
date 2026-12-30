@@ -43,13 +43,13 @@ describe("MigrationIT", () => {
 
     const positions = await apis.positions.list();
     expect(positions.map((p) => [p.label, p.canValidate, p.history.map((h) => `${h.memberName}@${h.startDate}`)])).toEqual([
-      ["Commissaire aux comptes", true, ["Joseph Kamga@2025-12-01"]],
-      ["Trésorier", true, ["Amina Ndiaye@2025-11-01"]],
+      ["Commissaire aux comptes", true, ["Kamga Joseph@2025-12-01"]],
+      ["Trésorier", true, ["Ndiaye Amina@2025-11-01"]],
     ]);
     const members = await apis.members.list();
     expect(members.map((m) => [m.firstName, m.lastName, m.balance, m.fundBalance, m.canValidate])).toEqual([
-      ["Amina", "Ndiaye", 30_000, 2_000, true],
       ["Joseph", "Kamga", 0, 0, true],
+      ["Amina", "Ndiaye", 30_000, 2_000, true],
       ["Paul", "Tchoua", 5_000, 0, false],
       ["Yves", "", 0, 0, false],
     ]);
@@ -77,7 +77,7 @@ describe("MigrationIT", () => {
     });
     expect((await apis.members.list()).find((m) => m.id === "m1")!.balance).toBe(25_000);
     expect((await apis.members.list()).find((m) => m.id === "m2")!.balance).toBe(4_000);
-    expect((await apis.members.list()).find((m) => m.name === "Clarisse Mbarga")!.fundBalance).toBe(1_000);
+    expect((await apis.members.list()).find((m) => m.name === "Mbarga Clarisse")!.fundBalance).toBe(1_000);
     // R90 à R93 : nouvelles colonnes et nouveau type de mouvement sur une ancienne base.
     expect((await apis.members.list()).every((m) => m.diaspora === false)).toBe(true);
     expect((await apis.config.get()).currentPenalty).toBe(0);

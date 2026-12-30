@@ -37,7 +37,8 @@ export function normalizePhone(raw: string): string | null {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export const displayName = (firstName: string, lastName: string) => spaces(`${firstName} ${lastName}`);
+/** R95 : « Nom Prénom », pour que l'ordre alphabétique suive le nom de famille. */
+export const displayName = (firstName: string, lastName: string) => spaces(`${lastName} ${firstName}`);
 
 /** Valide et normalise une identité. Le téléphone est facultatif (R76). */
 export function identityOf(input: IdentityInput): Identity {

@@ -386,3 +386,13 @@ Retour du testeur : la liste d'activation bloquait l'accès à l'Assurance et im
 - **R92.** Pour une aide encaissée, un valideur autre que le bénéficiaire **confirme les absents à partir de la veille** de l'événement (le vendredi pour un samedi). La sanction sort du compte assurance de chaque absent et reste à **l'association** : ni l'aide versée, ni la part des autres, ni la valeur assurable ne changent. La liste peut être refaite : une sanction en trop est annulée par une ligne inverse, rien n'est effacé. Le bénéficiaire n'est jamais dans la liste. Le total des sanctions figure dans les rapports.
 - **R93.** Un membre peut être marqué **diaspora** (non par défaut), à l'enregistrement ou sur sa fiche. Il est alors **proposé absent** ; on le décoche s'il était présent. Rien n'est retiré tant que la liste n'est pas confirmée.
 - **R94.** Les **événements usuels existent d'office**, avec un délai de trois mois : Naissance (5 000 F), Anniversaire (10 000 F) et Mariage (25 000 F) en part fixe par membre, et Aide au Parent (600 000 F) en aide au bénéficiaire, avec le transport et la sanction de l'association. Ils sont créés au démarrage seulement si l'association n'a aucun événement ; ils se modifient ensuite comme les autres (R35).
+
+## 21. Fiche de saisie et fonds de caisse à part (décidée le 2026-12-30)
+
+Retours du testeur, puis proposition acceptée.
+
+- **R95.** Sur la saisie, on voit pour chaque membre **ce qui manque ou l'excédent**. L'excédent est la même notion que pour les retraits (R31) : ce qui dépasse le plafond. On voit aussi le **cumul** de son fonds de caisse : tout ce qu'il a versé, moins les transferts vers son assurance. Les membres s'affichent « **Nom Prénom** » et se rangent par nom de famille, partout ; les membres déjà enregistrés suivent sans reprise. L'import de l'historique accepte les deux ordres.
+- **R96.** La **fiche de saisie** est un module à part, commun à tous les autres. Elle réunit, pour chaque membre et chaque mois, ce qu'il verse à chaque module : aujourd'hui l'assurance et le fonds de caisse. Chaque nouveau module (tontine, banque…) y ajoutera sa rubrique. Les règles des périodes (R56 à R61) ne changent pas.
+- **R97.** Le **fonds de caisse** est un module à part : vue d'ensemble, historique mensuel avec cumul, réglages. Il n'apparaît plus dans le tableau de bord ni dans l'historique de l'assurance. Le transfert pour force majeure reste sur la fiche du membre. Les anciennes adresses mènent aux nouvelles.
+
+**Plus tard, pas construit** : fiche remplie par le membre lui-même sur mobile ; fiche remplie à la main puis scannée.

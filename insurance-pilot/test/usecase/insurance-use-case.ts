@@ -579,7 +579,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
       // THEN les déductions ne sont pas proposées ; l'ouverture se corrige
       const lines = await tester.entryLines("2026-01");
-      expect(lines.map((l) => `${l.memberName}:${l.type}`)).toEqual(["Amina Ndiaye:OPENING", "Amina Ndiaye:CONTRIBUTION", "Paul Tchoua:OPENING"]);
+      expect(lines.map((l) => `${l.memberName}:${l.type}`)).toEqual(["Ndiaye Amina:OPENING", "Ndiaye Amina:CONTRIBUTION", "Tchoua Paul:OPENING"]);
       await tester.reverse("Amina Ndiaye", "2026-01", "INSURANCE", 2_000, "solde de départ revu", "OPENING");
       (await tester.result()).balanceOf("Amina Ndiaye", 9_000);
 
@@ -864,8 +864,8 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
 
       // THEN chacun tient son poste, et le trésorier peut valider tout de suite
       expect((await tester.positions()).map((p) => [p.label, p.holders.map((h) => [h.memberName, h.startDate])])).toEqual([
-        ["Trésorier", [["Paul Tchoua", "2025-11-01"]]],
-        ["Membre", [["Amina Ndiaye", "2026-01-01"]]],
+        ["Trésorier", [["Tchoua Paul", "2025-11-01"]]],
+        ["Membre", [["Ndiaye Amina", "2026-01-01"]]],
       ]);
       (await tester.result()).setupIs({ members: 2, validators: 1 });
     });
@@ -998,7 +998,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
         fund: 1_000,
         lines: 4,
         members: 3,
-        missing: [{ memberId: expect.any(String), name: "Clarisse Mbarga" }],
+        missing: [{ memberId: expect.any(String), name: "Mbarga Clarisse" }],
       });
 
       // WHEN seul un valideur clôture
@@ -1015,7 +1015,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.closePeriod("2026-01", "Paul Tchoua");
       (await tester.result())
         .periods({ open: "2026-02", closed: ["2026-01"], started: false })
-        .periodTrail("2026-01", ["OPEN", "CLOSE Paul Tchoua", "REOPEN Paul Tchoua Clarisse a payé en retard", "CLOSE Paul Tchoua"]);
+        .periodTrail("2026-01", ["OPEN", "CLOSE Tchoua Paul", "REOPEN Tchoua Paul Clarisse a payé en retard", "CLOSE Tchoua Paul"]);
       tester.today("2026-02-05");
       await tester.contribute("2026-02", "Amina Ndiaye", { insurance: 1_000 });
       await tester.expectError("PERIOD_ALREADY_OPEN", () => tester.reopenPeriod("2026-01", "Paul Tchoua"));
@@ -1041,7 +1041,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.deleteMember("Joseph Kamga", "Amina Ndiaye"));
 
       // WHEN Clarisse confirme (accents et espaces ignorés)
-      await tester.deleteMember("Joseph Kamga", "Clarisse Mbarga", "  joseph   KAMGA ");
+      await tester.deleteMember("Joseph Kamga", "Clarisse Mbarga", "  kamga   JOSEPH ");
       const after = await tester.result();
       after.memberCount(3);
       expect(after.aidsCount()).toBe(1);
@@ -1139,7 +1139,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       // WHEN le vendredi 16, le trésorier confirme un absent ; le bénéficiaire n'est jamais dans la liste
       tester.today("2026-01-16");
       (await tester.result()).attendance(aid, "OPEN");
-      expect(await tester.attendanceNames(aid)).toEqual(["Clarisse Mbarga", "Joseph Kamga", "Paul Tchoua"]);
+      expect(await tester.attendanceNames(aid)).toEqual(["Kamga Joseph", "Mbarga Clarisse", "Tchoua Paul"]);
       await tester.expectError("VALIDATOR_ROLE_NOT_ALLOWED", () => tester.confirmAbsents(aid, ["Joseph Kamga"], "Clarisse Mbarga"));
       await tester.confirmAbsents(aid, ["Joseph Kamga"], "Paul Tchoua");
 
@@ -1164,7 +1164,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       const aid = await tester.paidAid("Aide parent", "Amina Ndiaye", "Paul Tchoua");
 
       // THEN les deux sont proposés, rien n'est encore retiré
-      expect(await tester.proposedAbsents(aid)).toEqual(["Clarisse Mbarga", "Joseph Kamga"]);
+      expect(await tester.proposedAbsents(aid)).toEqual(["Kamga Joseph", "Mbarga Clarisse"]);
       (await tester.result()).balanceOf("Clarisse Mbarga", 346_250);
 
       // WHEN on ne garde que Clarisse
@@ -1185,7 +1185,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       // THEN confirmer deux fois la même liste ne sanctionne pas deux fois, et Joseph peut redevenir absent
       await tester.confirmAbsents(aid, ["Clarisse Mbarga"], "Paul Tchoua");
       await tester.confirmAbsents(aid, ["Clarisse Mbarga", "Joseph Kamga"], "Paul Tchoua");
-      (await tester.result()).attendance(aid, "DONE", ["Clarisse Mbarga", "Joseph Kamga"]).balanceOf("Joseph Kamga", 321_250).balanceOf("Clarisse Mbarga", 321_250);
+      (await tester.result()).attendance(aid, "DONE", ["Joseph Kamga", "Clarisse Mbarga"]).balanceOf("Joseph Kamga", 321_250).balanceOf("Clarisse Mbarga", 321_250);
     });
 
     it("INS-69 une fois l'aide encaissée, sa sanction ne change plus (R14, R92)", async () => {
@@ -1213,6 +1213,31 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.event("Décès", { amount: 400_000, delay: 6 });
       await tester.installDefaultEvents();
       expect((await tester.events()).map((e) => e.label)).toEqual(["Décès"]);
+    });
+
+    // ---------- Retours du testeur : noms, excédents, cumul du fonds (R95) ----------
+
+    it("INS-72 les membres s'affichent « Nom Prénom » et se rangent par nom de famille (R95)", async () => {
+      await tester.members(["Amina Tchoua", "Zoé Bello", "Paul Kamga", "Aline Kamga"]);
+      expect((await tester.memberNames())).toEqual(["Bello Zoé", "Kamga Aline", "Kamga Paul", "Tchoua Amina"]);
+    });
+
+    it("INS-73 le fonds se cumule mois après mois, transferts déduits (R95)", async () => {
+      // GIVEN 2 000 à l'ouverture en janvier, puis 1 000 en janvier et 3 000 en février
+      await tester.fund(1_000);
+      await tester.member("Amina Ndiaye", { openingFund: 2_000 });
+      await tester.member("Paul Tchoua");
+      await tester.roles({ "Paul Tchoua": "TREASURER" });
+      await tester.openPeriod("2026-01");
+      await tester.contribute("2026-01", "Amina Ndiaye", { fund: 1_000 });
+      tester.today("2026-02-10");
+      await tester.closePeriod("2026-01", "Paul Tchoua");
+      await tester.contribute("2026-02", "Amina Ndiaye", { fund: 3_000 });
+      (await tester.result("2026-02")).gridCell("Amina Ndiaye", "2026-01", { fundBalance: 3_000 }).gridCell("Amina Ndiaye", "2026-02", { fund: 3_000, fundBalance: 6_000 });
+
+      // WHEN 2 500 passent à l'assurance
+      await tester.transferFund("Amina Ndiaye", 2_500);
+      (await tester.result("2026-02")).gridCell("Amina Ndiaye", "2026-01", { fundBalance: 3_000 }).gridCell("Amina Ndiaye", "2026-02", { fund: 3_000, fundBalance: 3_500 });
     });
   });
 }

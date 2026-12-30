@@ -292,11 +292,11 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
           <CardTitle>{d.member.editInfo}</CardTitle>
           <ActionForm action={updateMember} className="grid gap-4 sm:grid-cols-2" resetOnSuccess={false}>
             <input type="hidden" name="id" value={m.id} />
-            <Field label={d.wizard.firstName}>
-              <Input id="edit-firstName" name="firstName" defaultValue={m.firstName} required />
-            </Field>
             <Field label={d.wizard.lastName}>
               <Input id="edit-lastName" name="lastName" defaultValue={m.lastName} required />
+            </Field>
+            <Field label={d.wizard.firstName}>
+              <Input id="edit-firstName" name="firstName" defaultValue={m.firstName} required />
             </Field>
             <Field label={d.wizard.phone} hint={d.wizard.phoneHint}>
               <Input id="edit-phone" name="phone" type="tel" defaultValue={phoneLabel(m.phone)} />

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PiggyBank, Settings } from "lucide-react";
+import { NotebookPen, PiggyBank, Settings } from "lucide-react";
 import { monthOf } from "@/insurance/domain/month";
 import { getDict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
@@ -27,13 +27,13 @@ export default async function FundPage() {
     return (
       <>
         <PageHeader title={d.fund.title} subtitle={d.fund.subtitle} />
-        <Guide d={d} tips={setupTips(d, setup, ["fund"], "/members/fund")} className="mb-5" />
+        <Guide d={d} tips={setupTips(d, setup, ["fund"], "/fund")} className="mb-5" />
         <EmptyState
           icon={<PiggyBank className="h-6 w-6" />}
           title={d.fund.notCreated}
           hint={d.fund.suggestedHint}
           action={
-            <ButtonLink href="/settings/fund" className="mt-2">
+            <ButtonLink href="/fund/settings" className="mt-2">
               <Settings className="h-4 w-4" />
               {d.fund.create}
             </ButtonLink>
@@ -48,9 +48,9 @@ export default async function FundPage() {
         title={d.fund.title}
         subtitle={d.fund.subtitle}
         actions={
-          <ButtonLink href="/settings/fund" variant="ghost" className="border border-line">
-            <Settings className="h-4 w-4" />
-            {d.fund.suggested}
+          <ButtonLink href="/entries">
+            <NotebookPen className="h-4 w-4" />
+            {d.nav.entries}
           </ButtonLink>
         }
       />
@@ -76,7 +76,7 @@ export default async function FundPage() {
                 return (
                   <tr key={m.id}>
                     <td className={td}>
-                      <Link href={`/members/${m.id}`} className="flex items-center gap-3 font-semibold hover:text-primary">
+                      <Link href={`/members/${m.id}?tab=fund`} className="flex items-center gap-3 font-semibold hover:text-primary">
                         <Avatar name={m.name} />
                         {m.name}
                       </Link>
@@ -95,7 +95,9 @@ export default async function FundPage() {
               })}
             </tbody>
           </Table>
-          <p className="mt-3 text-sm text-mute">{d.fund.transferHint}</p>
+          <p className="mt-3 text-sm text-mute">
+            {d.fund.balanceHint} {d.fund.transferHint}
+          </p>
         </div>
       </div>
     </>
