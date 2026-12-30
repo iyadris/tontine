@@ -1239,5 +1239,35 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.transferFund("Amina Ndiaye", 2_500);
       (await tester.result("2026-02")).gridCell("Amina Ndiaye", "2026-01", { fundBalance: 3_000 }).gridCell("Amina Ndiaye", "2026-02", { fund: 3_000, fundBalance: 3_500 });
     });
+
+    // ---------- Fiches (R98, R99) ----------
+
+    it("INS-74 la situation d'un mois suit le plafond de ce mois-là, pas celui d'aujourd'hui (R99)", async () => {
+      // GIVEN un plafond de 100 000 en janvier, porté à 150 000 en février
+      await tester.ceiling("2026-01", 100_000);
+      await tester.ceiling("2026-02", 150_000);
+      await tester.member("Amina Ndiaye", { opening: 120_000 });
+      await tester.member("Paul Tchoua", { opening: 100_000 });
+
+      // THEN Amina passe d'un excédent à un manque, Paul d'à jour à un manque
+      tester.today("2026-02-10");
+      (await tester.result("2026-02"))
+        .gridCell("Amina Ndiaye", "2026-01", { situation: { kind: "EXCESS", amount: 20_000 } })
+        .gridCell("Amina Ndiaye", "2026-02", { situation: { kind: "MISSING", amount: 30_000 } })
+        .gridCell("Paul Tchoua", "2026-01", { situation: { kind: "OK", amount: 0 } })
+        .gridCell("Paul Tchoua", "2026-02", { situation: { kind: "MISSING", amount: 50_000 } });
+    });
+
+    it("INS-75 sans plafond, ni à jour ni excédent (R99)", async () => {
+      await tester.member("Amina Ndiaye", { opening: 5_000 });
+      (await tester.result("2026-01")).gridCell("Amina Ndiaye", "2026-01", { situation: { kind: "NONE", amount: 0 } });
+    });
+
+    it("INS-76 un transfert se lit des deux côtés de la fiche : sorti du fonds, entré à l'assurance (R98)", async () => {
+      await tester.fund(1_000);
+      await tester.member("Amina Ndiaye", { openingFund: 4_000 });
+      await tester.transferFund("Amina Ndiaye", 2_500);
+      (await tester.result("2026-01")).gridCell("Amina Ndiaye", "2026-01", { insurance: 2_500, balance: 2_500, fund: 4_000, fundOut: 2_500, fundBalance: 1_500 });
+    });
   });
 }

@@ -22,9 +22,9 @@ import type {
 } from "../../domain/model";
 import type { Month } from "../../domain/month";
 import type { IdentityConflict } from "../../domain/identity";
-import type { AttendanceState, PeriodState } from "../../domain/rules";
+import type { AttendanceState, PeriodState, Situation, SituationKind } from "../../domain/rules";
 
-export type { IdentityConflict };
+export type { IdentityConflict, Situation, SituationKind };
 
 /** Conditions saisies : transport et sanction absents = montants de l'association (R91). */
 export type EventTermsInput = Omit<EventTerms, "transport" | "penalty"> & Partial<Pick<EventTerms, "transport" | "penalty">>;
@@ -285,9 +285,16 @@ export interface GridCell {
   fund: Amount;
   /** Cumul du fonds en fin de mois (R95). */
   fundBalance: Amount;
+  /** Passé du fonds à l'assurance ce mois-là. */
+  fundOut: Amount;
+  /** Tout ce qui sort du compte assurance, retraits et sanctions compris. */
   deductions: Amount;
+  withdrawals: Amount;
+  penalties: Amount;
   balance: Amount;
   assurable: boolean;
+  /** R99 : avec la valeur assurable et le plafond de ce mois-là. */
+  situation: Situation;
   member: boolean;
 }
 
@@ -313,6 +320,7 @@ export type JournalKind =
 export interface JournalEntry {
   at: string;
   kind: JournalKind;
+  memberId: Id;
   memberName: string;
   amount: Amount;
   note: string | null;

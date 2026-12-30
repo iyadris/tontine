@@ -76,6 +76,21 @@ export function fundNeverNegative(movements: FundMovement[]): boolean {
 /** R31 : ce qui dépasse le plafond du mois. */
 export const excessOf = (balance: Amount, ceiling: Amount): Amount => Math.max(0, balance - ceiling);
 
+export type SituationKind = "EXCESS" | "OK" | "MISSING" | "NEGATIVE" | "NONE";
+export interface Situation {
+  kind: SituationKind;
+  /** Excédent ou manque ; 0 sinon. */
+  amount: Amount;
+}
+
+/** R99 : où en est un solde, avec la valeur assurable et le plafond du même mois. */
+export function situationOf(balance: Amount, assurableValue: Amount, ceiling: Amount): Situation {
+  if (!isAssurable(balance, assurableValue)) return { kind: balance < 0 ? "NEGATIVE" : "MISSING", amount: missingToBeAssurable(balance, assurableValue) };
+  if (ceiling <= 0) return { kind: "NONE", amount: 0 };
+  const excess = excessOf(balance, ceiling);
+  return excess > 0 ? { kind: "EXCESS", amount: excess } : { kind: "OK", amount: 0 };
+}
+
 // ---------- Postes (R25, R26) ----------
 
 /** Dates `YYYY-MM-DD` : la comparaison de chaînes suit l'ordre des jours. */

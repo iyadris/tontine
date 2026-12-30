@@ -5,16 +5,20 @@ import type { Dict } from "@/i18n";
 import { monthLabel } from "@/i18n/format";
 
 /** Navigation mois par mois via `?month=` (les autres paramètres sont conservés). */
-export function MonthPicker({ d, month, min, max, base, extra = {}, label }: { d: Dict; month: Month; min?: Month; max?: Month; base: string; extra?: Record<string, string>; label?: string }) {
+export function MonthPicker({ d, month, min, max, base, extra = {}, label, step = 1 }: { d: Dict; month: Month; min?: Month; max?: Month; base: string; extra?: Record<string, string>; label?: string; /** 12 : d'année en année, sans sortir des bornes. */ step?: 1 | 12 }) {
   const href = (m: Month) => `${base}?${new URLSearchParams({ ...extra, month: m }).toString()}`;
-  const next = addMonths(month, 1);
-  const canPrevious = !min || month > min;
-  const canNext = !max || next <= max;
+  const key = (m: Month) => (step === 12 ? m.slice(0, 4) : m);
+  const canPrevious = !min || key(month) > key(min);
+  const canNext = !max || key(month) < key(max);
+  const back = addMonths(month, -step);
+  const forward = addMonths(month, step);
+  const previous = min && back < min ? min : back;
+  const next = max && forward > max ? max : forward;
   const btn = "grid h-11 w-11 place-items-center rounded-xl border border-line bg-card text-ink hover:bg-primary-soft";
   return (
     <div className="flex items-center gap-2">
       {canPrevious ? (
-        <Link href={href(addMonths(month, -1))} className={btn} aria-label={d.common.previous}>
+        <Link href={href(previous)} className={btn} aria-label={d.common.previous}>
           <ChevronLeft className="h-4 w-4" />
         </Link>
       ) : (

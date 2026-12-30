@@ -24,7 +24,7 @@ export function Flash({ texts }: { texts: Dict["flash"] }) {
     return () => clearTimeout(t);
   }, [message]);
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 z-[80] flex justify-center px-4">
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 z-[80] flex justify-center px-4 print:hidden">
       {message && (
         <p className="flex items-center gap-2 rounded-xl bg-bar px-4 py-3 text-sm font-semibold text-bar-ink shadow-[0_12px_32px_rgba(8,26,46,.3)]">
           <CheckCircle2 className="h-4 w-4 flex-none" />

@@ -396,3 +396,9 @@ Retours du testeur, puis proposition acceptée.
 - **R97.** Le **fonds de caisse** est un module à part : vue d'ensemble, historique mensuel avec cumul, réglages. Il n'apparaît plus dans le tableau de bord ni dans l'historique de l'assurance. Le transfert pour force majeure reste sur la fiche du membre. Les anciennes adresses mènent aux nouvelles.
 
 **Plus tard, pas construit** : fiche remplie par le membre lui-même sur mobile ; fiche remplie à la main puis scannée.
+
+## 22. Fiches à consulter et à imprimer (décidée le 2026-12-30)
+
+- **R98.** Chaque module a un menu **Fiches**, qui remplace son historique : tous les membres, **au mois** (versé, prélevé, solde, situation) ou **à l'année** (janvier à décembre, un seul chiffre par case). Un clic sur un mois ouvre son détail. Le journal de l'assurance reste la troisième vue. La fiche d'un **membre** réunit tous les modules, au mois avec le détail des opérations, ou à l'année.
+- **R99.** La **situation** d'un mois se calcule avec la valeur assurable et le plafond **de ce mois-là** : excédent (au-dessus du plafond, bleu), à jour (vert), manque (orange), solde négatif (rouge, avec ce qui manque). Sans plafond ce mois-là, pas de situation, sauf solde négatif. La couleur n'est jamais seule : mention au mois, signe et légende à l'année. Le fonds de caisse n'a pas de situation : versé, transféré, cumul.
+- **R100.** Toute fiche **s'imprime** en A4 (ou s'enregistre en PDF depuis la fenêtre d'impression), sans les menus, avec l'association, la période et la date : portrait au mois, paysage à l'année. Les fiches de tous les membres s'impriment d'un coup, une page par membre.

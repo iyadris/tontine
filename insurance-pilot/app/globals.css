@@ -131,6 +131,34 @@
   }
 }
 
+/* R100 : sur papier, toujours la palette claire sur fond blanc, avec les couleurs. */
+@media print {
+  :root:root:root {
+    color-scheme: light;
+    --p: #0b7bea;
+    --p7: #0760b8;
+    --p50: #e5f2ff;
+    --p100: #cfe6ff;
+    --acc: #7cc4ff;
+    --bg: #ffffff;
+    --card: #ffffff;
+    --line: #dce8f6;
+    --side: #e5f2ff;
+    --side-ink: #24476b;
+    --ink: #0e2238;
+    --mute: #5c7590;
+    --ok: #16a34a;
+    --warn: #c2410c;
+    --tip: #fff6d6;
+    --bad: #e5484d;
+    --on-p: #ffffff;
+  }
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

@@ -163,7 +163,7 @@ export default async function EntriesPage({
           </Toolbar>
           <Card className="divide-y divide-line/70 p-0">
             {shown.map((g) => (
-              <MemberGroup key={g.memberId} d={d} g={g} hasFund={!!fund} canEdit={isOpen} base={base} />
+              <MemberGroup key={g.memberId} d={d} g={g} hasFund={!!fund} canEdit={isOpen} base={base} month={month} />
             ))}
             {isOpen && (
               <Link href={newMember} className="flex min-h-12 items-center gap-2 px-4 text-sm font-semibold text-primary hover:bg-primary-soft/30">
@@ -317,7 +317,7 @@ function LineBadges({ d, l }: { d: Dict; l: EntryLine }) {
 }
 
 /** Une ligne par membre ; déroulée, ses saisies du mois, chaque correctif sous la ligne qu'il corrige. */
-function MemberGroup({ d, g, hasFund, canEdit, base }: { d: Dict; g: Group; hasFund: boolean; canEdit: boolean; base: string }) {
+function MemberGroup({ d, g, hasFund, canEdit, base, month }: { d: Dict; g: Group; hasFund: boolean; canEdit: boolean; base: string; month: string }) {
   const amounts = (
     <div className="tabular ml-8 flex flex-1 flex-wrap items-center gap-x-5 gap-y-2 text-sm sm:ml-0 sm:flex-none sm:flex-nowrap sm:gap-8">
       <div className="min-w-24 text-right" title={g.missing > 0 ? fmt(d.entries.missing, { a: money(d, g.missing) }) : d.entries.covered}>
@@ -339,7 +339,9 @@ function MemberGroup({ d, g, hasFund, canEdit, base }: { d: Dict; g: Group; hasF
     <div className="flex min-w-0 basis-[calc(100%-2rem)] items-center gap-3 sm:flex-1 sm:basis-auto">
       <Avatar name={g.name} />
       <div className="min-w-0">
-        <div className="truncate font-semibold">{g.name}</div>
+        <Link href={`/members/${g.memberId}?tab=sheet&month=${month}`} title={d.sheets.open} className="block truncate font-semibold hover:text-primary hover:underline">
+          {g.name}
+        </Link>
         <div className="text-xs text-mute">{g.lines.length ? fmt(d.entries.linesCount, { n: g.lines.length }) : d.entries.noLines}</div>
       </div>
     </div>

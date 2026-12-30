@@ -1,4 +1,4 @@
-import { Briefcase, DatabaseBackup, Users } from "lucide-react";
+import { Briefcase, DatabaseBackup, FileText, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { getDict } from "@/i18n";
 import { ModuleShell } from "@/ui/module-shell";
@@ -12,7 +12,8 @@ export default async function MembersLayout({ children }: { children: ReactNode 
       title={d.modules.members.title}
       icon={<Users className="h-4 w-4" />}
       items={[
-        { href: "/members", label: d.nav.members, icon: <Users className={i} />, exclude: ["/members/positions", "/members/import"] },
+        { href: "/members", label: d.nav.members, icon: <Users className={i} />, exclude: ["/members/positions", "/members/import", "/members/sheets"] },
+        { href: "/members/sheets", label: d.nav.sheets, icon: <FileText className={i} /> },
         { href: "/members/positions", label: d.nav.positions, icon: <Briefcase className={i} /> },
         { href: "/members/import", label: d.nav.takeover, icon: <DatabaseBackup className={i} /> },
       ]}

@@ -10,6 +10,7 @@ import {
   insuranceBalance,
   isAssurable,
   signedInsurance,
+  situationOf,
 } from "../../domain/rules";
 import type {
   AssociationSummary,
@@ -198,16 +199,20 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
             const fund = fundBy.get(member.id) ?? [];
             return {
               member,
-              cells: values.map(({ month, value }) => {
+              cells: values.map(({ month, value, ceiling }) => {
                 const balance = insuranceBalance(ins, month);
                 return {
                   month,
                   insurance: ofType(ins, "CONTRIBUTION", month) + ofType(ins, "FROM_FUND", month) + ofType(ins, "OPENING", month),
                   fund: fundIn(fund, month),
                   fundBalance: fundBalance(fund, month),
+                  fundOut: fundOfType(fund, "TO_INSURANCE", month),
                   deductions: ofType(ins, "DEDUCTION", month) + ofType(ins, "WITHDRAWAL", month) + ofType(ins, "PENALTY", month),
+                  withdrawals: ofType(ins, "WITHDRAWAL", month),
+                  penalties: ofType(ins, "PENALTY", month),
                   balance,
                   assurable: isAssurable(balance, value),
+                  situation: situationOf(balance, value, ceiling),
                   member: month >= member.joinedMonth,
                 };
               }),
@@ -227,6 +232,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
             .map((m) => ({
               at: m.at,
               kind: m.type as JournalKind,
+              memberId: m.memberId,
               memberName: name.get(m.memberId) ?? "?",
               amount: signedInsurance(m),
               note: m.note,
@@ -236,6 +242,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
             .map((m) => ({
               at: m.at,
               kind: (m.type === "CONTRIBUTION" ? "FUND_IN" : m.type === "OPENING" ? "FUND_OPENING" : "FUND_OUT") as JournalKind,
+              memberId: m.memberId,
               memberName: name.get(m.memberId) ?? "?",
               amount: m.type === "TO_INSURANCE" ? -m.amount : m.amount,
               note: m.note,
@@ -245,6 +252,7 @@ export function insuranceReportWorkflow(ctx: WorkflowContext): InsuranceReportAp
             .map((a) => ({
               at: a.payout!.paidAt,
               kind: "AID_PAID" as JournalKind,
+              memberId: a.memberId,
               memberName: name.get(a.memberId) ?? "?",
               amount: a.payout!.paidAmount,
               note: label.get(a.eventId) ?? null,

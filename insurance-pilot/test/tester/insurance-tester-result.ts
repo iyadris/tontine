@@ -274,7 +274,7 @@ export class InsuranceTesterResult {
     return this;
   }
 
-  gridCell(name: string, month: Month, expected: Partial<{ insurance: number; fund: number; fundBalance: number; balance: number; assurable: boolean; member: boolean }>) {
+  gridCell(name: string, month: Month, expected: Partial<{ insurance: number; fund: number; fundBalance: number; fundOut: number; deductions: number; balance: number; assurable: boolean; member: boolean; situation: { kind: string; amount: number } }>) {
     const row = this.s.grid.rows.find((r) => r.member.name === shown(name));
     const cell = row?.cells.find((c) => c.month === month);
     expect(cell, `grille ${name} ${month}`).toBeDefined();

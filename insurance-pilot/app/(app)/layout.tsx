@@ -60,7 +60,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-40 bg-bar text-bar-ink shadow-[0_1px_0_rgba(0,0,0,.25)]">
+      <header className="sticky top-0 z-40 bg-bar text-bar-ink shadow-[0_1px_0_rgba(0,0,0,.25)] print:hidden">
         <div className="flex h-16 items-center gap-1 px-3 sm:gap-2 sm:px-5">
           <Link href="/" className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 hover:bg-white/10" aria-label={d.modules.home}>
             <Logo className="h-9 w-9" hat={isChristmasSeason(new Date())} />

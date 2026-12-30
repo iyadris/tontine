@@ -8,15 +8,18 @@ import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton, AmountInput } from "@/ui/client";
 import { Avatar, Badge, Button, ButtonLink, Card, CardTitle, Field, Input, Stat, Table, Tabs, pickTab, td, th } from "@/ui";
 import { deleteMember, setMemberStatus, transferFund, updateMember } from "@app/actions";
+import { MemberSheet, SheetHeader, sheetPeriod } from "@/ui/sheets";
 import { ValidatorForm } from "@/ui/validator-form";
 import { validatorsFrom } from "@/ui/validators";
+
+const VIEWS = ["month", "year"] as const;
 
 export const dynamic = "force-dynamic";
 
 const statusTone = { PENDING: "warn", VALIDATED: "primary", PAID: "ok", REJECTED: "bad" } as const;
 
 /** R44 : la fiche d'un membre, en onglets. */
-export default async function MemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; created?: string }> }) {
+export default async function MemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; created?: string; view?: string; month?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const d = await getDict();
@@ -29,13 +32,13 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
     api.config.get(),
   ]);
   const m = s.member;
-  const tabs = ["insurance", ...(config.fund ? (["fund"] as const) : []), "positions", "identity"] as const;
+  const tabs = ["insurance", ...(config.fund ? (["fund"] as const) : []), "sheet", "positions", "identity"] as const;
   const tab = pickTab(sp.tab, tabs);
   const dash = (n: number, sign = "") => (n ? `${sign}${money(d, n)}` : "—");
 
   return (
     <>
-      <div className="mb-3">
+      <div className="mb-3 print:hidden">
         <ButtonLink href="/members" variant="ghost" className="-ml-3">
           <ArrowLeft className="h-4 w-4" />
           {d.nav.members}
@@ -49,7 +52,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
         </p>
       )}
 
-      <header className="mb-6 flex flex-wrap items-start gap-4">
+      <header className={`mb-6 flex flex-wrap items-start gap-4 ${tab === "sheet" ? "print:hidden" : ""}`}>
         <Avatar name={m.name} className="h-14 w-14 text-base" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -87,7 +90,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
         </form>
       </header>
 
-      {m.waiver && (
+      {m.waiver && tab !== "sheet" && (
         <div className="mb-6 flex items-start gap-3 rounded-xl bg-tip px-4 py-3 text-sm">
           <ShieldAlert className="mt-0.5 h-5 w-5 flex-none text-warn" />
           <div>
@@ -98,7 +101,11 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
         </div>
       )}
 
-      <Tabs label={m.name} items={tabs.map((t) => ({ href: `/members/${m.id}?tab=${t}`, label: d.memberTabs[t], active: t === tab }))} />
+      <div className="print:hidden">
+        <Tabs label={m.name} items={tabs.map((t) => ({ href: `/members/${m.id}?tab=${t}`, label: d.memberTabs[t], active: t === tab }))} />
+      </div>
+
+      {tab === "sheet" && <SheetTab />}
 
       {tab === "insurance" && (
         <div className="flex flex-col gap-6">
@@ -324,6 +331,19 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
       {tab === "identity" && <DangerZone id={m.id} />}
     </>
   );
+
+  /** R98 : tous les modules du membre, au mois ou à l'année, à imprimer. */
+  async function SheetTab() {
+    const view = pickTab(sp.view, VIEWS);
+    const period = await sheetPeriod(sp.month, view);
+    const [g, journal] = await Promise.all([api.reports.grid({ from: period.from, to: period.to }), view === "month" ? api.reports.journal(period.month) : null]);
+    return (
+      <>
+        <SheetHeader compact d={d} title={m.name} module={m.name} view={view} period={period} base={`/members/${m.id}`} extra={{ tab: "sheet" }} landscape={view === "year"} />
+        <MemberSheet d={d} g={g} row={g.rows.find((r) => r.member.id === m.id)!} view={view} hasFund={!!config.fund} entries={(journal?.entries ?? []).filter((e) => e.memberId === m.id)} />
+      </>
+    );
+  }
 
   /** R71 : suppression définitive, après avoir vu ce qu'elle emporte ; nom tapé et valideur. */
   async function DangerZone({ id }: { id: string }) {
