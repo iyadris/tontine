@@ -641,7 +641,7 @@ export const fr = {
     amounts: "Affichage des montants",
     amountsHint: "Seul l'affichage change : les montants enregistrés restent exacts.",
     shortAmounts: "Raccourcir les grands montants",
-    shortAmountsHint: "À partir de 10 000 F : 10 000 F devient 10k F, 74 500 F devient 74,5k F, 1 500 000 F devient 1,5M F. Jamais d'arrondi : un montant comme 12 345 F reste en entier.",
+    shortAmountsHint: "1 000 F devient 1k F, 12 345 F devient 12,345k F, 1 500 000 F devient 1,5M F. Sous 1 000 F, rien ne change. Jamais d'arrondi. Modifiable à tout moment.",
   },
   wizard: {
     title: "Nouveau membre",

@@ -5,18 +5,18 @@ export function fmt(template: string, params: Record<string, string | number> = 
   return template.replace(/\{(\w+)\}/g, (_, k: string) => (k in params ? String(params[k]) : `{${k}}`));
 }
 
-/** R101 : à partir de 10 000, en milliers (k) ou en millions (M), seulement si deux décimales suffisent : jamais d'arrondi. */
+/** R101 : à partir de 1 000, en milliers (k), ou en millions (M) si trois décimales suffisent : jamais d'arrondi. */
 function shorten(amount: number): { value: number; unit: string } {
   const abs = Math.abs(amount);
-  if (abs >= 1_000_000 && abs % 10_000 === 0) return { value: amount / 1_000_000, unit: "M" };
-  if (abs >= 10_000 && abs % 10 === 0) return { value: amount / 1_000, unit: "k" };
+  if (abs >= 1_000_000 && abs % 1_000 === 0) return { value: amount / 1_000_000, unit: "M" };
+  if (abs >= 1_000) return { value: amount / 1_000, unit: "k" };
   return { value: amount, unit: "" };
 }
 
 export function money(d: Dict, amount: number): string {
   const { value, unit } = d.shortAmounts ? shorten(amount) : { value: amount, unit: "" };
   // Espaces insécables partout : un montant ne se coupe jamais sur deux lignes.
-  const n = new Intl.NumberFormat(d.locale, { maximumFractionDigits: unit ? 2 : 0 }).format(value).replace(/[\s\u202f]/g, "\u00a0");
+  const n = new Intl.NumberFormat(d.locale, { maximumFractionDigits: unit ? 3 : 0 }).format(value).replace(/[\s\u202f]/g, "\u00a0");
   return `${n}${unit}\u00a0${d.common.currency}`;
 }
 

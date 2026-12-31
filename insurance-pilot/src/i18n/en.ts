@@ -643,7 +643,7 @@ export const en: Dict = {
     amounts: "Amount display",
     amountsHint: "Only the display changes: recorded amounts stay exact.",
     shortAmounts: "Shorten large amounts",
-    shortAmountsHint: "From 10,000 F: 10,000 F becomes 10k F, 74,500 F becomes 74.5k F, 1,500,000 F becomes 1.5M F. Never rounded: an amount such as 12,345 F stays in full.",
+    shortAmountsHint: "1,000 F becomes 1k F, 12,345 F becomes 12.345k F, 1,500,000 F becomes 1.5M F. Below 1,000 F nothing changes. Never rounded. Can be changed at any time.",
   },
   wizard: {
     title: "New member",

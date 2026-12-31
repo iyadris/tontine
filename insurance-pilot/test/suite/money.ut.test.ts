@@ -8,17 +8,19 @@ const plain = (s: string) => s.replace(/\u00a0/g, " ");
 describe("Montants courts (R101)", () => {
   it.each([
     [0, "0 F"],
-    [7_000, "7 000 F"],
-    [9_999, "9 999 F"],
+    [100, "100 F"],
+    [999, "999 F"],
+    [1_000, "1k F"],
+    [7_000, "7k F"],
     [10_000, "10k F"],
+    [12_345, "12,345k F"],
     [74_500, "74,5k F"],
     [346_250, "346,25k F"],
     [-15_500, "-15,5k F"],
-    [12_345, "12 345 F"],
     [1_000_000, "1M F"],
     [1_250_000, "1,25M F"],
     [1_234_500, "1 234,5k F"],
-    [1_234_567, "1 234 567 F"],
+    [1_234_567, "1 234,567k F"],
   ])("%i s'affiche %s, sans jamais arrondir", (amount, expected) => {
     expect(plain(money({ ...fr, shortAmounts: true }, amount))).toBe(expected);
   });
