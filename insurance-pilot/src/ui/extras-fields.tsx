@@ -42,14 +42,27 @@ export function ExtrasFields({
   );
 }
 
-/** R102 : ce que chaque membre actif devra payer, en rouge et bien visible avant de valider. */
-export function ShareNotice({ d, share, members }: { d: Dict; share: number; members: number }) {
+/** R102 : ce que paiera chaque membre actif, et chaque absent (part + sanction), en rouge et bien visible avant de valider. */
+export function ShareNotice({ d, share, penalty, members }: { d: Dict; share: number; penalty: number; members: number }) {
   if (share <= 0 || members <= 0) return null;
+  const amount = "tabular whitespace-nowrap text-lg font-extrabold leading-tight";
+  const row = "flex items-center justify-between gap-3";
   return (
-    <p className="flex flex-wrap items-baseline justify-between gap-x-2 rounded-xl border-2 border-bad bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] px-3 py-2.5 text-sm font-bold text-bad">
-      <span>{fmt(d.extras.eachPays, { n: members })}</span>
-      <span className="tabular whitespace-nowrap text-lg font-extrabold leading-tight">{money(d, share)}</span>
-    </p>
+    <div className="flex flex-col gap-2 rounded-xl border-2 border-bad bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] px-3 py-2.5 text-sm font-bold text-bad">
+      <p className={row}>
+        <span>{fmt(penalty > 0 ? d.extras.eachPaysAtLeast : d.extras.eachPays, { n: members })}</span>
+        <span className={amount}>{money(d, share)}</span>
+      </p>
+      {penalty > 0 && (
+        <p className={`${row} border-t border-bad/30 pt-2`}>
+          <span>
+            {d.extras.absentPays}
+            <span className="block text-xs font-medium">{fmt(d.extras.absentDetail, { s: money(d, share), p: money(d, penalty) })}</span>
+          </span>
+          <span className={amount}>{money(d, share + penalty)}</span>
+        </p>
+      )}
+    </div>
   );
 }
 

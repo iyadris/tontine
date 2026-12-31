@@ -72,7 +72,7 @@ export function TermsFields({ d, prefix, activeMembers, association, defaults }:
         {!useFixed && transport > 0 && <span className="block font-bold">{fmt(d.extras.breakdown, { a: money(d, toInt(amount)), t: money(d, transport), s: money(d, total) })}</span>}
         {preview}
       </p>
-      <ShareNotice d={d} share={useFixed ? toInt(share) : toInt(amount) ? Math.ceil(total / n) : 0} members={activeMembers} />
+      <ShareNotice d={d} share={useFixed ? toInt(share) : toInt(amount) ? Math.ceil(total / n) : 0} penalty={useFixed ? 0 : amountOr(extras.penalty, association.penalty)} members={activeMembers} />
       <Field label={`${d.events.delay} (${d.common.months})`} hint={d.events.delayHint}>
         <Input id={`${prefix}-delay`} name="delayMonths" type="number" min={0} step={1} defaultValue={defaults?.delayMonths ?? 6} required />
       </Field>

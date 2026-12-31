@@ -102,7 +102,7 @@ export function CreateAidForm({
           </p>
         </>
       )}
-      {terms && <ShareNotice d={d} share={terms.fixedShare ?? Math.ceil((terms.amount + transport) / Math.max(members.length, 1))} members={members.length} />}
+      {terms && <ShareNotice d={d} share={terms.fixedShare ?? Math.ceil((terms.amount + transport) / Math.max(members.length, 1))} penalty={terms.fixedShare === null ? amountOr(extras.penalty, plannedExtras.penalty) : 0} members={members.length} />}
       <Field label={`${d.events.delay} (${d.common.months})`}>
         <Input
           id="delayMonths"

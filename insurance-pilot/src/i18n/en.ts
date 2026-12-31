@@ -43,6 +43,9 @@ export const en: Dict = {
     transportHint: "Added to the aid; every member repays it.",
     penaltyHint: "Taken from an absent member's account; kept by the association.",
     eachPays: "Each of the {n} members active today will pay",
+    eachPaysAtLeast: "Each of the {n} members active today will pay at least",
+    absentPays: "Each absent member will pay",
+    absentDetail: "share {s} + penalty {p}",
     breakdown: "Aid {a} + transport {t} = {s}",
   },
   attendance: {

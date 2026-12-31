@@ -41,6 +41,9 @@ export const fr = {
     transportHint: "S'ajoute à l'aide ; tous les membres le remboursent.",
     penaltyHint: "Retirée du compte d'un membre absent ; gardée par l'association.",
     eachPays: "Chacun des {n} membres actifs à ce jour paiera",
+    eachPaysAtLeast: "Chacun des {n} membres actifs à ce jour paiera au moins",
+    absentPays: "Chaque membre absent paiera",
+    absentDetail: "part {s} + sanction {p}",
     breakdown: "Aide {a} + transport {t} = {s}",
   },
   attendance: {
