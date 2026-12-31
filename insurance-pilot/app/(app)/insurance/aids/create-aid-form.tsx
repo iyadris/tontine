@@ -9,7 +9,7 @@ import { fmt, money } from "@/i18n/format";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Field, Input, Select } from "@/ui";
 import { createAid } from "@app/actions";
-import { amountOr, ExtrasFields } from "@/ui/extras-fields";
+import { amountOr, ExtrasFields, ShareNotice } from "@/ui/extras-fields";
 import { Validated } from "@/ui/validated";
 
 interface EventOption {
@@ -102,6 +102,7 @@ export function CreateAidForm({
           </p>
         </>
       )}
+      {terms && <ShareNotice d={d} share={terms.fixedShare ?? Math.ceil((terms.amount + transport) / Math.max(members.length, 1))} members={members.length} />}
       <Field label={`${d.events.delay} (${d.common.months})`}>
         <Input
           id="delayMonths"

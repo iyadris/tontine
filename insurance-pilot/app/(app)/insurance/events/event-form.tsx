@@ -8,7 +8,7 @@ import type { Dict } from "@/i18n";
 import { fmt, money } from "@/i18n/format";
 import { ActionForm, SubmitButton, type FormAction, AmountInput } from "@/ui/client";
 import { cn, Field, Input, Select } from "@/ui";
-import { amountOr, ExtrasFields } from "@/ui/extras-fields";
+import { amountOr, ExtrasFields, ShareNotice } from "@/ui/extras-fields";
 import { termsText } from "./terms-text";
 
 export interface TermsDefaults {
@@ -72,6 +72,7 @@ export function TermsFields({ d, prefix, activeMembers, association, defaults }:
         {!useFixed && transport > 0 && <span className="block font-bold">{fmt(d.extras.breakdown, { a: money(d, toInt(amount)), t: money(d, transport), s: money(d, total) })}</span>}
         {preview}
       </p>
+      <ShareNotice d={d} share={useFixed ? toInt(share) : toInt(amount) ? Math.ceil(total / n) : 0} members={activeMembers} />
       <Field label={`${d.events.delay} (${d.common.months})`} hint={d.events.delayHint}>
         <Input id={`${prefix}-delay`} name="delayMonths" type="number" min={0} step={1} defaultValue={defaults?.delayMonths ?? 6} required />
       </Field>

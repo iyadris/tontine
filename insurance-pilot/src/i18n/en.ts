@@ -42,6 +42,7 @@ export const en: Dict = {
     hint: "For beneficiary aid only. An event or a request can replace them.",
     transportHint: "Added to the aid; every member repays it.",
     penaltyHint: "Taken from an absent member's account; kept by the association.",
+    eachPays: "Each of the {n} members active today will pay",
     breakdown: "Aid {a} + transport {t} = {s}",
   },
   attendance: {

@@ -40,6 +40,7 @@ export const fr = {
     hint: "Pour les aides au bénéficiaire seulement. Un événement ou une demande peut les remplacer.",
     transportHint: "S'ajoute à l'aide ; tous les membres le remboursent.",
     penaltyHint: "Retirée du compte d'un membre absent ; gardée par l'association.",
+    eachPays: "Chacun des {n} membres actifs à ce jour paiera",
     breakdown: "Aide {a} + transport {t} = {s}",
   },
   attendance: {
