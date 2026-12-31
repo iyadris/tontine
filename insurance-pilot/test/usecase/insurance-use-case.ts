@@ -1052,10 +1052,10 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.expectError("MEMBER_DELETE_BLOCKED", () => tester.deleteMember("Amina Ndiaye", "Clarisse Mbarga"));
     });
 
-    // ---------- Transport, sanctions et absents (R90 à R93) ----------
+    // ---------- Transport, pénalités et absents (R90 à R93) ----------
 
     const team = ["Amina Ndiaye", "Paul Tchoua", "Clarisse Mbarga", "Joseph Kamga"];
-    /** Quatre membres, un trésorier, et les montants de l'association : transport 15k, sanction 25k. */
+    /** Quatre membres, un trésorier, et les montants de l'association : transport 15k, pénalité 25k. */
     const givenAssociation = async () => {
       await tester.ceiling("2026-01", 500_000, { transport: 15_000, penalty: 25_000 });
       await tester.members(team, 500_000);
@@ -1078,7 +1078,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
         .assurableValueIs(346_250);
     });
 
-    it("INS-63 un événement à part fixe n'a ni transport ni sanction (R90)", async () => {
+    it("INS-63 un événement à part fixe n'a ni transport ni pénalité (R90)", async () => {
       await givenAssociation();
       await tester.event("Naissance", { amount: 0, delay: 1, fixedShare: 5_000, transport: 9_000, penalty: 9_000 });
       const aid = await tester.paidAid("Naissance", "Amina Ndiaye", "Paul Tchoua");
@@ -1107,7 +1107,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.event("Aide parent", { amount: 600_000, delay: 6 });
       await tester.event("Décès", { amount: 400_000, delay: 6, penalty: 40_000 });
 
-      // WHEN l'association passe à 20k et 30k en mars, et la sanction de « Décès » à 50k en février
+      // WHEN l'association passe à 20k et 30k en mars, et la pénalité de « Décès » à 50k en février
       await tester.ceiling("2026-03", 500_000, { transport: 20_000, penalty: 30_000 });
       await tester.changeEvent("Décès", "2026-02", { penalty: 50_000 }, "Paul Tchoua");
 
@@ -1128,7 +1128,7 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       (await tester.result()).aidExtras(apr, { transport: 20_000, penalty: 30_000 });
     });
 
-    it("INS-66 les absents se confirment à partir de la veille ; la sanction sort de leur compte et reste à l'association (R92)", async () => {
+    it("INS-66 les absents se confirment à partir de la veille ; la pénalité sort de leur compte et reste à l'association (R92)", async () => {
       // GIVEN une aide encaissée le jeudi 15, pour un événement le samedi 17
       await givenAssociation();
       await tester.event("Aide parent", { amount: 600_000, delay: 6 });
@@ -1182,13 +1182,13 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.confirmAbsents(aid, ["Clarisse Mbarga"], "Paul Tchoua");
       (await tester.result()).attendance(aid, "DONE", ["Clarisse Mbarga"]).balanceOf("Joseph Kamga", 346_250).balanceOf("Clarisse Mbarga", 321_250).report({ penalties12: 25_000 }).journalTotal("PENALTY", 25_000);
 
-      // THEN confirmer deux fois la même liste ne sanctionne pas deux fois, et Joseph peut redevenir absent
+      // THEN confirmer deux fois la même liste ne pénalise pas deux fois, et Joseph peut redevenir absent
       await tester.confirmAbsents(aid, ["Clarisse Mbarga"], "Paul Tchoua");
       await tester.confirmAbsents(aid, ["Clarisse Mbarga", "Joseph Kamga"], "Paul Tchoua");
       (await tester.result()).attendance(aid, "DONE", ["Joseph Kamga", "Clarisse Mbarga"]).balanceOf("Joseph Kamga", 321_250).balanceOf("Clarisse Mbarga", 321_250);
     });
 
-    it("INS-69 une fois l'aide encaissée, sa sanction ne change plus (R14, R92)", async () => {
+    it("INS-69 une fois l'aide encaissée, sa pénalité ne change plus (R14, R92)", async () => {
       await givenAssociation();
       await tester.event("Aide parent", { amount: 600_000, delay: 6 });
       const aid = await tester.paidAid("Aide parent", "Amina Ndiaye", "Paul Tchoua");

@@ -2,7 +2,7 @@ import type { EventTerms } from "@/insurance/domain/model";
 import type { Dict } from "@/i18n";
 import { fmt, money } from "@/i18n/format";
 
-/** Les conditions en une ligne ; transport et sanction seulement s'ils sont propres à l'événement (R91). */
+/** Les conditions en une ligne ; transport et pénalité seulement s'ils sont propres à l'événement (R91). */
 export function termsText(d: Dict, t: EventTerms): string {
   if (t.fixedShare !== null) return fmt(d.changes.fixedLine, { s: money(d, t.fixedShare), n: t.delayMonths });
   return [

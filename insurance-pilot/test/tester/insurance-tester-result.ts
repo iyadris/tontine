@@ -230,7 +230,7 @@ export class InsuranceTesterResult {
     return this;
   }
 
-  /** R91 : transport et sanction retenus pour une demande. */
+  /** R91 : transport et pénalité retenus pour une demande. */
   aidExtras(aidId: Id, expected: { transport: number; penalty: number }) {
     const a = this.s.aids.find((x) => x.id === aidId);
     expect({ transport: a?.transportDue, penalty: a?.penaltyDue }).toEqual(expected);

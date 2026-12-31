@@ -26,7 +26,7 @@ import type { AttendanceState, PeriodState, Situation, SituationKind } from "../
 
 export type { IdentityConflict, Situation, SituationKind };
 
-/** Conditions saisies : transport et sanction absents = montants de l'association (R91). */
+/** Conditions saisies : transport et pénalité absents = montants de l'association (R91). */
 export type EventTermsInput = Omit<EventTerms, "transport" | "penalty"> & Partial<Pick<EventTerms, "transport" | "penalty">>;
 
 /** Ports entrants : ce que l'interface (BFF) a le droit de demander. */
@@ -49,7 +49,7 @@ export interface EventView extends InsurableEvent {
   usableToday: boolean;
   /** Montant versé si la part est fixe, avec les membres actifs d'aujourd'hui (R8). */
   fixedPayoutPreview: Amount | null;
-  /** R91 : transport et sanction appliqués ce mois-ci, tous niveaux compris. */
+  /** R91 : transport et pénalité appliqués ce mois-ci, tous niveaux compris. */
   transportDue: Amount;
   penaltyDue: Amount;
   /** Versions à venir (mois d'effet futur). */
@@ -287,7 +287,7 @@ export interface GridCell {
   fundBalance: Amount;
   /** Passé du fonds à l'assurance ce mois-là. */
   fundOut: Amount;
-  /** Tout ce qui sort du compte assurance, retraits et sanctions compris. */
+  /** Tout ce qui sort du compte assurance, retraits et pénalités compris. */
   deductions: Amount;
   withdrawals: Amount;
   penalties: Amount;
@@ -418,7 +418,7 @@ export interface MonthEntry {
 
 export interface InsuranceConfigApi {
   get(): Promise<ConfigView>;
-  /** Transport et sanction absents = on garde ceux en vigueur (R91). */
+  /** Transport et pénalité absents = on garde ceux en vigueur (R91). */
   setCeiling(input: { effectiveMonth: Month; amount: Amount; transport?: Amount; penalty?: Amount }): Promise<CeilingVersion>;
   setupFund(input: { suggestedMonthly: Amount }): Promise<CashFund>;
 }

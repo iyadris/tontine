@@ -39,7 +39,7 @@ export const InsuranceValidator = {
     return { amount: fixed ? 0 : t.amount, delayMonths: t.delayMonths, fixedShare: t.fixedShare, ...InsuranceValidator.extras(t, fixed) };
   },
 
-  /** R90, R91 : transport et sanction, facultatifs ; sans objet en part fixe. */
+  /** R90, R91 : transport et pénalité, facultatifs ; sans objet en part fixe. */
   extras(t: { transport?: Amount | null; penalty?: Amount | null }, fixed: boolean): { transport: Amount | null; penalty: Amount | null } {
     if (fixed) return { transport: null, penalty: null };
     const transport = t.transport ?? null;

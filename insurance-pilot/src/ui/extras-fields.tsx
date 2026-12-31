@@ -12,7 +12,7 @@ export interface ExtrasText {
 
 /**
  * Les deux champs restent alignés même si un libellé prend deux lignes (sous-grille).
- * R91 : transport et sanction, facultatifs. Laissés vides, ils reprennent le montant prévu,
+ * R91 : transport et pénalité, facultatifs. Laissés vides, ils reprennent le montant prévu,
  * rappelé dans le champ et dessous ; 0 veut dire « aucun ».
  */
 export function ExtrasFields({
@@ -42,7 +42,7 @@ export function ExtrasFields({
   );
 }
 
-/** R102 : ce que paiera chaque membre actif, et chaque absent (part + sanction), en rouge et bien visible avant de valider. */
+/** R102 : ce que paiera chaque membre actif, et chaque absent (part + pénalité), en rouge et bien visible avant de valider. */
 export function ShareNotice({ d, share, penalty, members }: { d: Dict; share: number; penalty: number; members: number }) {
   if (share <= 0 || members <= 0) return null;
   const amount = "tabular flex-none whitespace-nowrap text-lg font-extrabold leading-tight";

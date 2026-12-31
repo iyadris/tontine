@@ -29,7 +29,7 @@ export function aidRequestWorkflow(ctx: WorkflowContext): AidRequestApi {
     return { aid, event, active, payout: computePayout(terms, active, currentMonth(ctx), nowIso(ctx), aid.delayMonths, extras) };
   };
 
-  /** R92 : les membres qui ont payé leur part, sauf le bénéficiaire, et les sanctions en cours. */
+  /** R92 : les membres qui ont payé leur part, sauf le bénéficiaire, et les pénalités en cours. */
   const sheet = async (r: Repositories, id: string) => {
     const aid = await mustGet(r.aids.get(id), "aid", id);
     const state = attendanceState(aid, today(ctx));
@@ -158,7 +158,7 @@ export function aidRequestWorkflow(ctx: WorkflowContext): AidRequestApi {
         };
       }),
 
-    // R92 : une ligne de sanction par absent ; une confirmation refaite annule les sanctions en trop par une ligne inverse.
+    // R92 : une ligne de pénalité par absent ; une confirmation refaite annule les pénalités en trop par une ligne inverse.
     recordAttendance: (id, { absentIds, validatorId }) =>
       ctx.uow.write(async (r) => {
         const { aid, event, concerned, penalties } = await sheet(r, id);

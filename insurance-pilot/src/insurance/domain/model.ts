@@ -66,7 +66,7 @@ export interface CeilingVersion {
   amount: Amount;
   /** Transport des accompagnants, ajouté à chaque aide au bénéficiaire. */
   transport: Amount;
-  /** Sanction d'un membre absent à un événement. */
+  /** Pénalité d'un membre absent à un événement. */
   penalty: Amount;
   createdAt: string;
 }
@@ -80,7 +80,7 @@ export interface EventTerms {
   delayMonths: number;
   /** Part fixe par membre (R8). Null = aide au bénéficiaire (R90). */
   fixedShare: Amount | null;
-  /** Transport et sanction propres à l'événement (R91). Null = montants de l'association. */
+  /** Transport et pénalité propres à l'événement (R91). Null = montants de l'association. */
   transport: Amount | null;
   penalty: Amount | null;
 }
@@ -135,11 +135,11 @@ export interface Payout {
   fixedShare: boolean;
   /** Transport compris dans `paidAmount` (R90). */
   transport: Amount;
-  /** Sanction due par chaque absent (R92) ; 0 = pas de pointage. */
+  /** Pénalité due par chaque absent (R92) ; 0 = pas de pointage. */
   penalty: Amount;
 }
 
-/** R92 : les absents ont été confirmés par un valideur. Les sanctions sont dans le journal assurance. */
+/** R92 : les absents ont été confirmés par un valideur. Les pénalités sont dans le journal assurance. */
 export interface Attendance {
   validatorId: Id;
   at: string;
@@ -156,7 +156,7 @@ export interface AidRequest {
   eventDate: string;
   /** Délai retenu pour cette aide : celui de l'événement, ou un autre confirmé à la création. */
   delayMonths: number;
-  /** Transport et sanction propres à cette demande (R91). Null = ceux de l'événement. */
+  /** Transport et pénalité propres à cette demande (R91). Null = ceux de l'événement. */
   transport: Amount | null;
   penalty: Amount | null;
   status: AidStatus;

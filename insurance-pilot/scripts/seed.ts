@@ -109,7 +109,7 @@ async function main() {
       const a = await apis.aids.create({ eventId: death.id, memberId: id("Ibrahim"), eventDate: `${month}-17` });
       await apis.aids.validate(a.id, id("Clarisse"));
       await apis.aids.pay(a.id);
-      // R92 : deux absents sanctionnés.
+      // R92 : deux absents pénalisés.
       await apis.aids.recordAttendance(a.id, { absentIds: [id("Joseph"), id("Sandrine")], validatorId: id("Clarisse") });
       await apis.config.setCeiling({ effectiveMonth: addMonths(month, 1), amount: 70_000 });
     }

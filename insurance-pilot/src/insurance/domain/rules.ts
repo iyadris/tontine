@@ -150,7 +150,7 @@ export interface Extras {
 
 /**
  * R91 : le plus précis l'emporte : la demande, puis l'événement, puis l'association au mois de l'événement.
- * R90 : un événement à part fixe n'a ni transport ni sanction.
+ * R90 : un événement à part fixe n'a ni transport ni pénalité.
  */
 export function extrasFor(terms: EventTerms, versions: CeilingVersion[], month: Month, own?: { transport: Amount | null; penalty: Amount | null }): Extras {
   if (terms.fixedShare !== null) return { transport: 0, penalty: 0 };
@@ -197,7 +197,7 @@ export function computePayout(
 
 // ---------- Absents (R92) ----------
 
-/** `NONE` : pas de sanction ; `SOON` : trop tôt ; `OPEN` : à confirmer ; `DONE` : confirmé. */
+/** `NONE` : pas de pénalité ; `SOON` : trop tôt ; `OPEN` : à confirmer ; `DONE` : confirmé. */
 export type AttendanceState = "NONE" | "SOON" | "OPEN" | "DONE";
 
 /** Les absents se connaissent la veille de l'événement. */
@@ -209,7 +209,7 @@ export function attendanceState(aid: AidRequest, today: string): AttendanceState
   return today >= attendanceFrom(aid) ? "OPEN" : "SOON";
 }
 
-/** Sanctions d'une aide encore dues (une sanction annulée par un correctif ne compte plus). */
+/** Pénalités d'une aide encore dues (une pénalité annulée par un correctif ne compte plus). */
 export function activePenalties(aidId: Id, movements: InsuranceMovement[]): InsuranceMovement[] {
   const own = movements.filter((m) => m.type === "PENALTY" && m.aidId === aidId);
   return own.filter((m) => !m.reversesId && remainingOf(m, own) > 0);

@@ -21,13 +21,13 @@ export interface TermsDefaults {
 
 const toInt = (v: string) => Number(v.replace(/[\s\u00a0\u202f]/g, "")) || 0;
 
-/** R91 : transport et sanction de l'association pour un mois. */
+/** R91 : transport et pénalité de l'association pour un mois. */
 const associationExtras = (ceilings: CeilingVersion[], month: string) => {
   const v = ceilingVersionAt(ceilings, month);
   return { transport: v?.transport ?? 0, penalty: v?.penalty ?? 0 };
 };
 
-/** Aide au bénéficiaire (montant, transport, sanction) ou part fixe, et délai, avec l'aperçu du versement (R7, R8, R90). */
+/** Aide au bénéficiaire (montant, transport, pénalité) ou part fixe, et délai, avec l'aperçu du versement (R7, R8, R90). */
 export function TermsFields({ d, prefix, activeMembers, association, defaults }: { d: Dict; prefix: string; activeMembers: number; association: { transport: number; penalty: number }; defaults?: TermsDefaults }) {
   const [useFixed, setUseFixed] = useState(defaults?.fixedShare != null);
   const [amount, setAmount] = useState(defaults?.amount ? String(defaults.amount) : "");
