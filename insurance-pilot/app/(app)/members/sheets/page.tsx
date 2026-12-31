@@ -23,13 +23,13 @@ export default async function MemberSheetsPage({ searchParams }: { searchParams:
     <>
       <SheetHeader
         d={d}
-        title={d.nav.sheets}
-        module={d.modules.members.title}
+        title={d.nav.generalSheet}
+        module={d.nav.generalSheet}
         view={view}
         period={period}
         base="/members/sheets"
         landscape={view === "year"}
-        action={<PrintButton label={fmt(d.sheets.printAll, { n: presentRows(g).length })} fileName={`${d.modules.members.title} - ${periodLabel(d, period, view)}`} />}
+        action={<PrintButton label={fmt(d.sheets.printAll, { n: presentRows(g).length })} fileName={`${d.nav.generalSheet} - ${periodLabel(d, period, view)}`} />}
       />
       <AllMemberSheets d={d} g={g} view={view} period={period} hasFund={!!config.fund} entries={journal?.entries ?? []} />
     </>

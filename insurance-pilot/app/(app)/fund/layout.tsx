@@ -13,7 +13,7 @@ export default async function FundLayout({ children }: { children: ReactNode }) 
       icon={<PiggyBank className="h-4 w-4" />}
       items={[
         { href: "/fund", label: d.fund.overview, icon: <PiggyBank className={i} />, exact: true },
-        { href: "/fund/sheets", label: d.nav.sheets, icon: <FileText className={i} /> },
+        { href: "/fund/sheets", label: d.nav.fundSheet, icon: <FileText className={i} /> },
         { href: "/fund/settings", label: d.fund.settings, icon: <Settings className={i} /> },
       ]}
     >

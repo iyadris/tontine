@@ -14,7 +14,7 @@ export default async function FundSheetsPage({ searchParams }: { searchParams: P
   const g = await (await insurance()).reports.grid({ from: period.from, to: period.to });
   return (
     <>
-      <SheetHeader d={d} title={d.nav.sheets} module={d.modules.fund.title} view={view} period={period} base="/fund/sheets" landscape={view === "year"} />
+      <SheetHeader d={d} title={d.nav.fundSheet} module={d.nav.fundSheet} view={view} period={period} base="/fund/sheets" landscape={view === "year"} />
       {view === "year" ? <YearSheet d={d} g={g} year={period.month.slice(0, 4)} ledger="FUND" /> : <FundMonthSheet d={d} g={g} month={period.month} />}
     </>
   );

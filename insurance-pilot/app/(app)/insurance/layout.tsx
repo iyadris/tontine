@@ -17,7 +17,7 @@ export default async function InsuranceLayout({ children }: { children: ReactNod
         { href: "/insurance/events", label: d.nav.events, icon: <Sparkles className={i} /> },
         { href: "/insurance/withdrawals", label: d.nav.withdrawals, icon: <Wallet className={i} /> },
         { href: "/insurance/aids", label: d.nav.aids, icon: <HandCoins className={i} /> },
-        { href: "/insurance/sheets", label: d.nav.sheets, icon: <FileText className={i} /> },
+        { href: "/insurance/sheets", label: d.nav.insuranceSheet, icon: <FileText className={i} /> },
         { href: "/insurance/reports", label: d.nav.reports, icon: <BarChart3 className={i} /> },
       ]}
     >

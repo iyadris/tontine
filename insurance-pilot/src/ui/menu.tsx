@@ -83,7 +83,7 @@ export function ModuleSwitcher({ modules, homeLabel, label }: { modules: ModuleE
       trigger={
         <>
           <LayoutGrid className="h-[18px] w-[18px] flex-none text-bar-mute" />
-          <span className="text-[15px] font-semibold">{current?.title ?? homeLabel}</span>
+          <span className="truncate text-[15px] font-semibold max-sm:max-w-[33vw]">{current?.title ?? homeLabel}</span>
         </>
       }
     >

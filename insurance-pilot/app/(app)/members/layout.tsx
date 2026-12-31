@@ -13,7 +13,7 @@ export default async function MembersLayout({ children }: { children: ReactNode 
       icon={<Users className="h-4 w-4" />}
       items={[
         { href: "/members", label: d.nav.members, icon: <Users className={i} />, exclude: ["/members/positions", "/members/import", "/members/sheets"] },
-        { href: "/members/sheets", label: d.nav.sheets, icon: <FileText className={i} /> },
+        { href: "/members/sheets", label: d.nav.generalSheet, icon: <FileText className={i} /> },
         { href: "/members/positions", label: d.nav.positions, icon: <Briefcase className={i} /> },
         { href: "/members/import", label: d.nav.takeover, icon: <DatabaseBackup className={i} /> },
       ]}

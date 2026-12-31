@@ -22,8 +22,8 @@ export default async function InsuranceSheetsPage({ searchParams }: { searchPara
     <>
       <SheetHeader
         d={d}
-        title={d.nav.sheets}
-        module={d.modules.insurance.title}
+        title={d.nav.insuranceSheet}
+        module={d.nav.insuranceSheet}
         view={view}
         period={period}
         base="/insurance/sheets"
