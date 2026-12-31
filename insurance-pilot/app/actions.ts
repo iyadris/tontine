@@ -152,6 +152,14 @@ export async function renameAssociation(_: ActionResult, fd: FormData) {
   });
 }
 
+/** R101 */
+export async function setShortAmounts(_: ActionResult, fd: FormData) {
+  return run(async () => {
+    await (await insurance()).association.setShortAmounts(str(fd, "shortAmounts") === "1");
+    return (await getDict()).common.saved;
+  });
+}
+
 export async function importMembers(_: ActionResult, fd: FormData) {
   return run(async () => {
     const rows = JSON.parse(str(fd, "rows") || "[]") as ImportRow[];

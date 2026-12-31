@@ -171,7 +171,7 @@ function MemberName({ d, row, view, month }: { d: Dict; row: Row; view: SheetVie
 /** Membres déjà là pendant la période. */
 export const presentRows = (g: GridView) => g.rows.filter((r) => r.cells.some((c) => c.member));
 
-function Deducted({ d, c }: { d: Dict; c: Pick<GridCell, "deductions" | "withdrawals" | "penalties"> }) {
+function Deducted({ d, c }: { d: Dict; c: GridCell }) {
   return (
     <>
       <span className={c.deductions ? "text-bad" : "text-mute"}>{signed(d, c.deductions, "−")}</span>
@@ -454,37 +454,54 @@ function Block({ d, title, tag, figures, note, entries }: { d: Dict; title: stri
   );
 }
 
-/** Deux colonnes au plus par module : ce qui bouge, puis où l'on en est. */
-function MovesCell({ d, paid, c }: { d: Dict; paid: number; c: Pick<GridCell, "deductions" | "withdrawals" | "penalties"> }) {
+/** R98 : les montants d'un module se lisent de haut en bas, dans une seule colonne : versé, sorti, puis ce qui reste. */
+function StackCell({ d, paid, out, outLabel, end, endLabel, detail, className }: { d: Dict; paid: number; out: number; outLabel: string; end: number; endLabel: string; detail?: ReactNode; className?: string }) {
+  const label = "mr-1.5 text-xs font-normal text-mute";
   return (
-    <td className={right}>
-      {(paid !== 0 || c.deductions === 0) && <div className={paid ? "" : "text-mute"}>{signed(d, paid, "+")}</div>}
-      {c.deductions !== 0 && <Deducted d={d} c={c} />}
-    </td>
-  );
-}
-
-function BalanceCell({ d, c }: { d: Dict; c: GridCell }) {
-  return (
-    <td className={right}>
-      <div className="flex flex-col-reverse items-end justify-end gap-x-3 gap-y-1 sm:flex-row sm:items-center">
-        <SituationTag d={d} s={c.situation} />
-        <span className="font-semibold sm:min-w-20">{money(d, c.balance)}</span>
+    <td className={cn(right, className)}>
+      <div className={paid ? "" : "text-mute"}>{signed(d, paid, "+")}</div>
+      {out !== 0 && (
+        <div className="text-bad">
+          <span className={label}>{outLabel.toLowerCase()}</span>
+          {signed(d, out, "−")}
+        </div>
+      )}
+      {detail}
+      <div className="font-bold">
+        <span className={label}>{endLabel.toLowerCase()}</span>
+        {money(d, end)}
       </div>
     </td>
   );
 }
 
-function FundCell({ d, paid, out, balance }: { d: Dict; paid: number; out: number; balance: number }) {
-  const moves = [paid !== 0 && fmt(d.sheets.paidIn, { a: signed(d, paid, "+") }), out !== 0 && fmt(d.sheets.movedOut, { a: signed(d, out, "−") })].filter(Boolean).join(" · ");
+function InsuranceCells({ d, cells, situation }: { d: Dict; cells: GridCell[]; situation: boolean }) {
+  const last = cells[cells.length - 1]!;
+  const withdrawals = sum(cells, (c) => c.withdrawals);
+  const penalties = sum(cells, (c) => c.penalties);
   return (
-    <td className={`${right} border-l`}>
-      <div className="flex flex-col-reverse items-end justify-end gap-x-3 sm:flex-row sm:items-baseline">
-        <span className="text-xs font-normal text-mute max-sm:whitespace-normal">{moves}</span>
-        <span className="font-semibold sm:min-w-20">{money(d, balance)}</span>
-      </div>
-    </td>
+    <>
+      <StackCell
+        d={d}
+        paid={sum(cells, (c) => c.insurance)}
+        out={sum(cells, (c) => c.deductions)}
+        outLabel={d.sheets.deducted}
+        end={last.balance}
+        endLabel={d.sheets.balance}
+        detail={
+          <>
+            {withdrawals > 0 && <div className="text-xs font-normal text-mute">{fmt(d.sheets.withdrawal, { a: money(d, withdrawals) })}</div>}
+            {penalties > 0 && <div className="text-xs font-normal text-mute">{fmt(d.member.penalty, { a: money(d, penalties) })}</div>}
+          </>
+        }
+      />
+      <td className={cell}>{situation && <SituationTag d={d} s={last.situation} />}</td>
+    </>
   );
+}
+
+function FundCells({ d, cells }: { d: Dict; cells: GridCell[] }) {
+  return <StackCell className="border-l" d={d} paid={sum(cells, (c) => c.fund)} out={sum(cells, (c) => c.fundOut)} outLabel={d.sheets.transferred} end={cells[cells.length - 1]!.fundBalance} endLabel={d.fund.balance} />;
 }
 
 /** En-têtes : le module, puis ses colonnes. */
@@ -505,11 +522,9 @@ function ModuleHeads({ d, label, hasFund }: { d: Dict; label: string; hasFund: b
       <tr>
         <th className={head}>{label}</th>
         <th className={head}>
-          <div className="text-right">{d.sheets.moves}</div>
+          <div className="text-right">{d.sheets.insuranceLine}</div>
         </th>
-        <th className={head}>
-          <div className="text-right">{d.sheets.balance}</div>
-        </th>
+        <th className={head}>{d.sheets.situation}</th>
         {hasFund && (
           <th className={`${head} border-l`}>
             <div className="text-right">{d.sheets.fundLine}</div>
@@ -520,15 +535,8 @@ function ModuleHeads({ d, label, hasFund }: { d: Dict; label: string; hasFund: b
   );
 }
 
-const totals = (cells: GridCell[]) => ({
-  deductions: sum(cells, (c) => c.deductions),
-  withdrawals: sum(cells, (c) => c.withdrawals),
-  penalties: sum(cells, (c) => c.penalties),
-});
-
 function MemberYear({ d, row, hasFund }: { d: Dict; row: Row; hasFund: boolean }) {
   const cells = row.cells.filter((c) => c.member);
-  const last = cells[cells.length - 1]!;
   return (
     <div className={frame}>
       <table className="w-full border-collapse text-[15px] max-sm:text-[13px] print:text-[12px]">
@@ -541,16 +549,14 @@ function MemberYear({ d, row, hasFund }: { d: Dict; row: Row; hasFund: boolean }
                   {monthLabel(d, c.month)}
                 </Link>
               </td>
-              <MovesCell d={d} paid={c.insurance} c={c} />
-              <BalanceCell d={d} c={c} />
-              {hasFund && <FundCell d={d} paid={c.fund} out={c.fundOut} balance={c.fundBalance} />}
+              <InsuranceCells d={d} cells={[c]} situation />
+              {hasFund && <FundCells d={d} cells={[c]} />}
             </tr>
           ))}
           <tr className="break-inside-avoid bg-primary-soft/60 font-bold">
             <td className={cell}>{d.common.total}</td>
-            <MovesCell d={d} paid={sum(cells, (c) => c.insurance)} c={totals(cells)} />
-            <td className={right}>{money(d, last.balance)}</td>
-            {hasFund && <FundCell d={d} paid={sum(cells, (c) => c.fund)} out={sum(cells, (c) => c.fundOut)} balance={last.fundBalance} />}
+            <InsuranceCells d={d} cells={cells} situation={false} />
+            {hasFund && <FundCells d={d} cells={cells} />}
           </tr>
         </tbody>
       </table>
@@ -570,19 +576,15 @@ export function AllMemberSheets({ d, g, view, period, hasFund, entries }: { d: D
         <table className="w-full border-collapse text-[15px] max-sm:text-[13px]">
           <ModuleHeads d={d} label={d.common.member} hasFund={hasFund} />
           <tbody>
-            {rows.map((r) => {
-              const last = r.cells[r.cells.length - 1]!;
-              return (
-                <tr key={r.member.id}>
-                  <td className={cell}>
-                    <MemberName d={d} row={r} view={view} month={period.month} />
-                  </td>
-                  <MovesCell d={d} paid={sum(r.cells, (c) => c.insurance)} c={totals(r.cells)} />
-                  <BalanceCell d={d} c={last} />
-                  {hasFund && <FundCell d={d} paid={sum(r.cells, (c) => c.fund)} out={sum(r.cells, (c) => c.fundOut)} balance={last.fundBalance} />}
-                </tr>
-              );
-            })}
+            {rows.map((r) => (
+              <tr key={r.member.id}>
+                <td className={cell}>
+                  <MemberName d={d} row={r} view={view} month={period.month} />
+                </td>
+                <InsuranceCells d={d} cells={r.cells} situation />
+                {hasFund && <FundCells d={d} cells={r.cells} />}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

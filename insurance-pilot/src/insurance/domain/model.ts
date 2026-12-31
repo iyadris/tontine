@@ -36,6 +36,8 @@ export interface OpeningWaiver {
 /** R46 : réglages de l'association. Le module Assurance n'a plus d'activation (R72). */
 export interface AssociationSettings {
   name: string;
+  /** R101 : 10 000 F affiché « 10k F ». Non par défaut. */
+  shortAmounts: boolean;
 }
 
 /** Poste du bureau, créé librement (R24). */

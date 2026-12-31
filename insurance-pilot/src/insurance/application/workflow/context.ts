@@ -41,6 +41,6 @@ export async function assertValidator(ctx: WorkflowContext, r: Repositories, val
 }
 
 /** R42 : réglages par défaut d'une association qui démarre. */
-export const DEFAULT_SETTINGS: AssociationSettings = { name: "" };
+export const DEFAULT_SETTINGS: AssociationSettings = { name: "", shortAmounts: false };
 
 export const loadSettings = async (r: Repositories): Promise<AssociationSettings> => (await r.settings.get()) ?? DEFAULT_SETTINGS;

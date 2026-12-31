@@ -5,7 +5,7 @@ import { money } from "@/i18n/format";
 import { insurance } from "@/server/container";
 import { ActionForm, SubmitButton } from "@/ui/client";
 import { Badge, Card, CardTitle, Field, Input, PageHeader } from "@/ui";
-import { renameAssociation } from "@app/actions";
+import { renameAssociation, setShortAmounts } from "@app/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -20,18 +20,36 @@ export default async function AssociationPage() {
     <>
       <PageHeader title={d.association.title} subtitle={d.association.subtitle} />
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="h-fit">
-          <CardTitle>{d.association.name}</CardTitle>
-          <ActionForm action={renameAssociation} resetOnSuccess={false} className="flex flex-col gap-4 sm:flex-row sm:items-end">
-            <Field label={d.association.name} className="flex-1">
-              <Input id="association-name" name="name" defaultValue={settings.name} placeholder={d.association.namePlaceholder} required />
-            </Field>
-            <SubmitButton>
-              <Save className="h-4 w-4" />
-              {d.common.save}
-            </SubmitButton>
-          </ActionForm>
-        </Card>
+        <div className="flex flex-col gap-6">
+          <Card className="h-fit">
+            <CardTitle>{d.association.name}</CardTitle>
+            <ActionForm action={renameAssociation} resetOnSuccess={false} className="flex flex-col gap-4 sm:flex-row sm:items-end">
+              <Field label={d.association.name} className="flex-1">
+                <Input id="association-name" name="name" defaultValue={settings.name} placeholder={d.association.namePlaceholder} required />
+              </Field>
+              <SubmitButton>
+                <Save className="h-4 w-4" />
+                {d.common.save}
+              </SubmitButton>
+            </ActionForm>
+          </Card>
+          <Card className="h-fit">
+            <CardTitle hint={d.association.amountsHint}>{d.association.amounts}</CardTitle>
+            <ActionForm action={setShortAmounts} resetOnSuccess={false} className="flex flex-col items-start gap-4">
+              <label className="flex min-h-11 items-start gap-3">
+                <input key={String(settings.shortAmounts)} id="short-amounts" name="shortAmounts" value="1" type="checkbox" defaultChecked={settings.shortAmounts} className="mt-0.5 h-5 w-5 flex-none accent-[var(--p)]" />
+                <span>
+                  <span className="block text-sm font-semibold">{d.association.shortAmounts}</span>
+                  <span className="block text-xs text-mute">{d.association.shortAmountsHint}</span>
+                </span>
+              </label>
+              <SubmitButton>
+                <Save className="h-4 w-4" />
+                {d.common.save}
+              </SubmitButton>
+            </ActionForm>
+          </Card>
+        </div>
 
         <Card className="h-fit">
           <CardTitle hint={d.association.modulesHint}>{d.association.modules}</CardTitle>

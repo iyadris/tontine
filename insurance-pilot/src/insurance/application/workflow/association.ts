@@ -15,6 +15,14 @@ export function associationWorkflow(ctx: WorkflowContext): AssociationApi {
         return settings;
       }),
 
+    // R101 : un affichage, aucun montant enregistré ne change.
+    setShortAmounts: (shortAmounts) =>
+      ctx.uow.write(async (r) => {
+        const settings = { ...(await loadSettings(r)), shortAmounts };
+        await r.settings.save(settings);
+        return settings;
+      }),
+
     // R73 : un état des lieux, jamais une condition.
     setup: () =>
       ctx.uow.read(async (r) => {

@@ -31,6 +31,7 @@ export const SCHEMA: string[] = [
   `CREATE TABLE IF NOT EXISTS association_settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     name TEXT NOT NULL DEFAULT '',
+    short_amounts INTEGER NOT NULL DEFAULT 0,
     insurance_active INTEGER NOT NULL DEFAULT 0,
     insurance_start_month TEXT,
     insurance_activated_at TEXT

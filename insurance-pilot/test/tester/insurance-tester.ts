@@ -88,6 +88,14 @@ export abstract class InsuranceTester {
     await this.apis.association.rename(name);
   }
 
+  async shortAmounts(on: boolean) {
+    await this.apis.association.setShortAmounts(on);
+  }
+
+  async settings() {
+    return this.apis.association.get();
+  }
+
   async setup() {
     return this.apis.association.setup();
   }

@@ -1269,5 +1269,16 @@ export function insuranceUseCase(suite: string, makeTester: () => InsuranceTeste
       await tester.transferFund("Amina Ndiaye", 2_500);
       (await tester.result("2026-01")).gridCell("Amina Ndiaye", "2026-01", { insurance: 2_500, balance: 2_500, fund: 4_000, fundOut: 2_500, fundBalance: 1_500 });
     });
+
+    it("INS-77 les montants courts sont un choix de l'association, non par défaut (R101)", async () => {
+      await tester.renameAssociation("Mutuelle des Amis");
+      expect(await tester.settings()).toEqual({ name: "Mutuelle des Amis", shortAmounts: false });
+      await tester.shortAmounts(true);
+      // Renommer ne perd pas le réglage, et inversement.
+      await tester.renameAssociation("Les Amis");
+      expect(await tester.settings()).toEqual({ name: "Les Amis", shortAmounts: true });
+      await tester.shortAmounts(false);
+      expect(await tester.settings()).toEqual({ name: "Les Amis", shortAmounts: false });
+    });
   });
 }

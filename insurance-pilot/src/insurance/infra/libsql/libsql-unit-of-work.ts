@@ -27,8 +27,8 @@ function repositories(db: Executor): Repositories {
       get: () => one("SELECT * FROM association_settings WHERE id = 1", RowConverter.settings, []),
       save: async (v) => {
         await db.execute({
-          sql: "INSERT INTO association_settings (id, name) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name",
-          args: [v.name],
+          sql: "INSERT INTO association_settings (id, name, short_amounts) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, short_amounts = excluded.short_amounts",
+          args: [v.name, v.shortAmounts ? 1 : 0],
         });
       },
     },
@@ -328,8 +328,9 @@ async function openLegacyPeriod(client: Client) {
   });
 }
 
-/** R90 à R93 : colonnes ajoutées aux tables existantes. */
+/** R90 à R93, R101 : colonnes ajoutées aux tables existantes. */
 const ADDED_COLUMNS: Record<string, [name: string, type: string][]> = {
+  association_settings: [["short_amounts", "INTEGER NOT NULL DEFAULT 0"]],
   member: [["diaspora", "INTEGER NOT NULL DEFAULT 0"]],
   ceiling_version: [["transport", "INTEGER NOT NULL DEFAULT 0"], ["penalty", "INTEGER NOT NULL DEFAULT 0"]],
   insurable_event: [["transport", "INTEGER"], ["penalty", "INTEGER"]],

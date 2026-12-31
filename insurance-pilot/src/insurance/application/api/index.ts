@@ -538,6 +538,8 @@ export interface InsuranceReportApi {
 export interface AssociationApi {
   get(): Promise<AssociationSettings>;
   rename(name: string): Promise<AssociationSettings>;
+  /** R101 */
+  setShortAmounts(on: boolean): Promise<AssociationSettings>;
   setup(): Promise<SetupView>;
 }
 

@@ -28,7 +28,7 @@ export default async function MemberSheetsPage({ searchParams }: { searchParams:
         view={view}
         period={period}
         base="/members/sheets"
-        landscape={view === "year"}
+        landscape={false}
         action={<PrintButton label={fmt(d.sheets.printAll, { n: presentRows(g).length })} fileName={`${d.nav.generalSheet} - ${periodLabel(d, period, view)}`} />}
       />
       <AllMemberSheets d={d} g={g} view={view} period={period} hasFund={!!config.fund} entries={journal?.entries ?? []} />

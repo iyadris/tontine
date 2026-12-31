@@ -339,7 +339,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
     const [g, journal] = await Promise.all([api.reports.grid({ from: period.from, to: period.to }), view === "month" ? api.reports.journal(period.month) : null]);
     return (
       <>
-        <SheetHeader compact d={d} title={m.name} module={`${d.nav.generalSheet} · ${m.name}`} view={view} period={period} base={`/members/${m.id}`} extra={{ tab: "sheet" }} landscape={view === "year"} />
+        <SheetHeader compact d={d} title={m.name} module={`${d.nav.generalSheet} · ${m.name}`} view={view} period={period} base={`/members/${m.id}`} extra={{ tab: "sheet" }} landscape={false} />
         <MemberSheet d={d} g={g} row={g.rows.find((r) => r.member.id === m.id)!} view={view} hasFund={!!config.fund} entries={(journal?.entries ?? []).filter((e) => e.memberId === m.id)} />
       </>
     );

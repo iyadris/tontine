@@ -366,10 +366,8 @@ export const fr = {
     balance: "Solde",
     situation: "Situation",
     withdrawal: "dont retrait {a}",
-    moves: "Versé / Prélevé",
+    insuranceLine: "Versé, prélevé, solde",
     fundLine: "Versé, transféré, cumul",
-    paidIn: "versé {a}",
-    movedOut: "transféré {a}",
     paidYear: "Versé",
     operations: "Opérations du mois",
     paidHint: "Versé : cotisations, solde d'ouverture et crédits venus du fonds de caisse.",
@@ -640,6 +638,10 @@ export const fr = {
     modules: "Modules",
     modulesHint: "Tous les modules sont ouverts. Un réglage manquant est signalé ici.",
     alwaysOn: "Toujours actif",
+    amounts: "Affichage des montants",
+    amountsHint: "Seul l'affichage change : les montants enregistrés restent exacts.",
+    shortAmounts: "Raccourcir les grands montants",
+    shortAmountsHint: "À partir de 10 000 F : 10 000 F devient 10k F, 74 500 F devient 74,5k F, 1 500 000 F devient 1,5M F. Jamais d'arrondi : un montant comme 12 345 F reste en entier.",
   },
   wizard: {
     title: "Nouveau membre",
@@ -807,4 +809,5 @@ export const fr = {
   },
 };
 
-export type Dict = typeof fr;
+/** `shortAmounts` : réglage de l'association, porté par le dictionnaire pour suivre chaque montant affiché (R101). */
+export type Dict = typeof fr & { shortAmounts?: boolean };

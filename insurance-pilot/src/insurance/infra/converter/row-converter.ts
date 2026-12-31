@@ -29,6 +29,7 @@ const nn = (v: unknown): number | null => (v === null || v === undefined ? null 
 export const RowConverter = {
   settings: (r: Row): AssociationSettings => ({
     name: s(r.name),
+    shortAmounts: n(r.short_amounts) === 1,
   }),
 
   waiver: (r: Row): OpeningWaiver => ({
