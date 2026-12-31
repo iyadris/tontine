@@ -1,5 +1,6 @@
 import { ChevronDown, CornerDownRight, Lock, PencilLine, Plus, Save, Undo2, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { EntryLine } from "@/insurance/application/api";
 import { getDict, type Dict } from "@/i18n";
 import { dateLabel, fmt, money, monthLabel } from "@/i18n/format";
@@ -141,6 +142,7 @@ export default async function EntriesPage({
             <Total label={d.entries.totalMonth} value={fmt(d.entries.paidCount, { n: paid.length, t: groups.length })} />
           </div>
           <p className="-mt-2 mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-mute">
+            <span>{d.entries.monthLegend}</span>
             <span>{d.entries.balanceLegend}</span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-ok" />
@@ -319,13 +321,20 @@ function LineBadges({ d, l }: { d: Dict; l: EntryLine }) {
 /** Une ligne par membre ; déroulée, ses saisies du mois, chaque correctif sous la ligne qu'il corrige. */
 function MemberGroup({ d, g, hasFund, canEdit, base, month }: { d: Dict; g: Group; hasFund: boolean; canEdit: boolean; base: string; month: string }) {
   const amounts = (
-    <div className="tabular ml-8 flex flex-1 flex-wrap items-center gap-x-5 gap-y-2 text-sm sm:ml-0 sm:flex-none sm:flex-nowrap sm:gap-8">
-      <div className="min-w-24 text-right" title={g.missing > 0 ? fmt(d.entries.missing, { a: money(d, g.missing) }) : d.entries.covered}>
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">{d.entries.balance}</div>
-        <div className={`font-bold ${g.missing > 0 ? "text-bad" : "text-ok"}`}>{money(d, g.balance)}</div>
-        <div className={`text-[11px] font-medium ${g.missing > 0 ? "text-bad" : "text-ok"}`}>{balanceNote(d, g)}</div>
-      </div>
-      <Amount label={d.entries.monthInsurance} value={g.lines.some((l) => l.ledger === "INSURANCE") ? money(d, g.insurance) : "—"} />
+    <div className="tabular ml-8 flex flex-1 flex-wrap items-start gap-x-5 gap-y-2 text-sm sm:ml-0 sm:flex-none sm:flex-nowrap sm:gap-8">
+      {/* R96 : une colonne par module ; le montant saisi ce mois d'abord, le reste dessous. */}
+      <Amount
+        label={d.entries.ledger.INSURANCE}
+        value={g.lines.some((l) => l.ledger === "INSURANCE") ? money(d, g.insurance) : "—"}
+        detail={
+          <>
+            <div>
+              {d.sheets.balance.toLowerCase()} <span className={`font-bold ${g.missing > 0 ? "text-bad" : "text-ok"}`}>{money(d, g.balance)}</span>
+            </div>
+            <div className={g.missing > 0 ? "text-bad" : "text-ok"}>{balanceNote(d, g)}</div>
+          </>
+        }
+      />
       {hasFund && <Amount label={d.entries.ledger.FUND} value={g.lines.some((l) => l.ledger === "FUND") ? money(d, g.fund) : "—"} detail={fmt(d.entries.cumulative, { a: money(d, g.fundBalance) })} />}
     </div>
   );
@@ -382,12 +391,12 @@ function MemberGroup({ d, g, hasFund, canEdit, base, month }: { d: Dict; g: Grou
   );
 }
 
-function Amount({ label, value, detail }: { label: string; value: string; detail?: string }) {
+function Amount({ label, value, detail }: { label: string; value: string; detail?: ReactNode }) {
   return (
-    <div className="min-w-20 text-right">
+    <div className="min-w-24 text-right">
       <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">{label}</div>
-      <div className="font-semibold">{value}</div>
-      {detail && <div className="text-[11px] font-medium text-mute">{detail}</div>}
+      <div className="text-[15px] font-bold">{value}</div>
+      {detail && <div className="text-xs font-medium text-mute">{detail}</div>}
     </div>
   );
 }
