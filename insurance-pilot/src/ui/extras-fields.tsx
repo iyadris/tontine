@@ -45,7 +45,7 @@ export function ExtrasFields({
 /** R102 : ce que paiera chaque membre actif, et chaque absent (part + sanction), en rouge et bien visible avant de valider. */
 export function ShareNotice({ d, share, penalty, members }: { d: Dict; share: number; penalty: number; members: number }) {
   if (share <= 0 || members <= 0) return null;
-  const amount = "tabular whitespace-nowrap text-lg font-extrabold leading-tight";
+  const amount = "tabular flex-none whitespace-nowrap text-lg font-extrabold leading-tight";
   const row = "flex items-center justify-between gap-3";
   return (
     <div className="flex flex-col gap-2 rounded-xl border-2 border-bad bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] px-3 py-2.5 text-sm font-bold text-bad">
